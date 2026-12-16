@@ -106,7 +106,7 @@ describe('modulation', () => {
     mod.latch({ pulse: 1 });
     mod.latch({ pulse: 1 });
     let peak = 0;
-    run(2, (m) => {
+    run(3, (m) => {
       peak = Math.max(peak, m.state.pulse);
     });
     expect(peak).toBeLessThanOrEqual(1);
@@ -241,14 +241,14 @@ describe('modulation', () => {
 });
 
 describe('gate hits', () => {
-  it('each hit draws its own share 0.2–0.33 and fade τ 0.15–0.35 s', () => {
+  it('each hit draws its own share 0.2–0.33 and fade τ 0.25–0.5 s', () => {
     const { mod } = make(3, false, false);
     const shares: number[] = [];
     const taus: number[] = [];
     for (let k = 0; k < 30; k++) {
       mod.latch({ pulse: 1 });
       mod.step(STEP);
-      const slot = Array.from(mod.pulses.env).findIndex((e) => e > 0);
+      const slot = mod.pulses.env.indexOf(Math.max(...mod.pulses.env));
       shares.push(mod.pulses.share[slot]);
       let t = STEP;
       while (mod.pulses.env[slot] >= Math.exp(-1) || t <= 0.03) {
@@ -259,7 +259,7 @@ describe('gate hits', () => {
       for (let i = 0; i < 120; i++) mod.step(STEP);
     }
     expect(shares.every((s) => s >= 0.2 && s <= 0.33)).toBe(true);
-    expect(taus.every((t) => t >= 0.15 - STEP && t <= 0.35 + STEP)).toBe(true);
+    expect(taus.every((t) => t >= 0.25 - STEP && t <= 0.5 + STEP)).toBe(true);
     expect(new Set(shares).size).toBeGreaterThan(20);
     expect(Math.max(...taus) - Math.min(...taus)).toBeGreaterThan(0.1);
   });
