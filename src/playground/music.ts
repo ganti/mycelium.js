@@ -1,6 +1,6 @@
-import type { MusicConfig } from '../src/audio/index';
-import { connectedCvs } from '../src/audio/index';
-import type { ModulateValues } from '../src/index';
+import type { MusicConfig } from '../audio/index';
+import { connectedCvs } from '../audio/index';
+import type { ModulateValues } from '../index';
 import { toModulate, type Values } from './fields';
 import { h, ICONS, icon } from './panel';
 

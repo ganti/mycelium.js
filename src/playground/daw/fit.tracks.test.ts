@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import { analyze } from '../../src/audio/index';
+import { analyze } from '../../audio/index';
 // biome reads a bare autofit() call as a focused test
 import { fit as autofit } from './fit';
 

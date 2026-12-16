@@ -1,4 +1,4 @@
-import type { Analysis, Trigger } from '../../src/audio/index';
+import type { Analysis, Trigger } from '../../audio/index';
 import { hitGlow, hitsUpTo } from './draw';
 import type { Dev } from './model';
 

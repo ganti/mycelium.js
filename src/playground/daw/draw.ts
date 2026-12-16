@@ -1,4 +1,4 @@
-import type { Analysis, SignalWindow } from '../../src/audio/index';
+import type { Analysis, SignalWindow } from '../../audio/index';
 import type { Dev, Sig } from './model';
 
 export interface Lane {

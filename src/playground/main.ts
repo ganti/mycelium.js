@@ -1,4 +1,4 @@
-import { version } from '../package.json';
+import { version } from '../../package.json';
 import {
   attachMusic,
   fromHash,
@@ -6,8 +6,8 @@ import {
   type MusicHandle,
   normalizeConfig,
   toHash,
-} from '../src/audio/index';
-import { createMycelium, type Mycelium } from '../src/index';
+} from '../audio/index';
+import { createMycelium, type Mycelium } from '../index';
 import { createDaw, type DawTrack } from './daw/daw';
 import { fit as fitTriggers } from './daw/fit';
 import { embedCode } from './embed';

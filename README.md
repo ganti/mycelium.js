@@ -153,7 +153,7 @@ Needs Git and Node.js 22 or newer.
 git clone https://github.com/ganti/mycelium.js.git
 cd mycelium.js
 npm install
-npm run dev            # playground at http://localhost:5173/playground/
+npm run dev            # playground at http://localhost:5173/
 npm test
 npm run check          # format + lint + type checks
 npm run fix            # auto-fix formatting and lint

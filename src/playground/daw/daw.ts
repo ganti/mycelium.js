@@ -4,7 +4,7 @@ import type {
   MusicHandle,
   Program,
   Trigger,
-} from '../../src/audio/index';
+} from '../../audio/index';
 import { trackTags } from '../covers';
 import { fallbackCover } from '../id3';
 import {

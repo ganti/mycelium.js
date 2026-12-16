@@ -1,4 +1,4 @@
-import type { CvKey, GateKey, Source } from '../../src/audio/index';
+import type { CvKey, GateKey, Source } from '../../audio/index';
 
 type Curve = Exclude<Source, 'beats' | 'onsets'>;
 export type Range = [number, number];

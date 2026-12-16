@@ -1,4 +1,4 @@
-import type { ModulationState } from '../src/index';
+import type { ModulationState } from '../index';
 import {
   FIELDS,
   type Field,
