@@ -633,7 +633,7 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
   const [tInfo, tPop] = help(
     'help-trigger',
     'Trigger',
-    'One-off effects. Burst sends a bright wave of nuclei out from the start. Pulse briefly speeds up the stream; Flash lights up the joins. Keys: B, P and F (not while typing in a field).',
+    'One-off effects. Burst sends a bright wave of nuclei out from the start. Pulse lights the nuclei in a few random branches; Flash lights a few random joins. Keys: B, P and F (not while typing in a field).',
     'Each press is one hit · The lamps show the live level',
   );
   const status = h('span', { className: 'autostatus' });

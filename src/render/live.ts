@@ -1,7 +1,7 @@
 import { hash01 } from '../noise';
 import { NUCLEUS_VARIANTS, type Palette } from '../options';
 import type { Growth } from '../sim/growth';
-import type { Modulation } from '../sim/modulation';
+import { HITS, type Hits, type Modulation } from '../sim/modulation';
 import { lateralRoom, type Transport } from '../sim/transport';
 import { glow, ofHypha, WALL, WOBBLE } from './hyphae';
 import { GLOW_LEVELS, type Sprites } from './sprites';
@@ -25,6 +25,17 @@ const IDENTITY: View = { zoom: 1, ox: 0, oy: 0 };
 const GLOW_MAX = 35; // longest fusion glow: life 30 s + fade 5 s
 const SENS_SALT = 0x6a09e667;
 const SENS_MIN = 0.4;
+const LIVE = 0.01; // a weaker hit lights nothing
+const NONE: Hits = {
+  env: new Float64Array(HITS),
+  share: new Float64Array(HITS),
+  salt: new Int32Array(HITS),
+};
+// per hit slot: the element lit when its pick holds no living one (key −1: none)
+const pulseFb = new Float64Array(HITS);
+const flashFbKind = new Int32Array(HITS);
+const flashFbKey = new Float64Array(HITS);
+const fbHash = new Float64Array(HITS);
 
 /** How strongly nucleus `uid` takes the glow, swell and pulse: 0.8–1 for 80 %, the rest 0.4–0.7. */
 export function sensitivity(uid: number): number {
@@ -34,7 +45,8 @@ export function sensitivity(uid: number): number {
 
 /**
  * Nuclei, growing tips and fading fusion glows. `time` is the simulation time (s) the
- * fusion glows age by; omitted, none is drawn. `mod` (glow, swell, pulse, flash, m) is neutral when omitted.
+ * fusion glows age by; omitted, none is drawn. `mod` (glow, swell, the pulse and flash hits, m)
+ * is neutral when omitted.
  */
 export function drawLive(
   ctx: CanvasRenderingContext2D,
@@ -58,8 +70,10 @@ export function drawLive(
   ctx.globalCompositeOperation = 'lighter';
   const glowCv = mod ? mod.state.glow : 0;
   const swell = mod ? mod.state.swell : 0;
-  const pulse = mod ? mod.state.pulse : 0;
   const speed = mod ? mod.m : 1;
+  const ps = mod ? mod.pulses : NONE;
+  const fs = mod ? mod.flashes : NONE;
+  fallbacks(g, ps, fs);
 
   let mw = 0;
   if (tr.count > 0)
@@ -82,6 +96,14 @@ export function drawLive(
     clipUnder(ctx, g, sg, x, y, r, wallW, k, ex, ey);
     sideClip(ctx, g, sg, 1, x, y, r, wallW, k, ex, ey, far + r);
     sideClip(ctx, g, sg, 0, x, y, r, wallW, k, ex, ey, far + r);
+    const key = g.hyphaKey[g.segHypha[sg]];
+    let pulse = 0;
+    for (let j = 0; j < HITS; j++)
+      if (
+        ps.env[j] > Math.max(LIVE, pulse) &&
+        (picked(ps, j, key, 0) || pulseFb[j] === key)
+      )
+        pulse = ps.env[j];
     drawNucleus(
       ctx,
       g,
@@ -161,8 +183,9 @@ export function drawLive(
 
   // Fusion glows: full for a keyed 3–30 s, then a smoothstep fade over 1.5–5 s.
   // fusionTime is sorted: binary-search the first fusion younger than GLOW_MAX.
-  // A flash lights every living fusion in view, older ones too, at max(own glow, flash).
-  const flash = mod && mod.state.flash > 0.01 ? mod.state.flash : 0;
+  // A flash lights the living fusions in its pick, older ones too, at max(own glow, flash).
+  let flashOn = false;
+  for (let j = 0; j < HITS; j++) if (fs.env[j] > LIVE) flashOn = true;
   const ft = g.fusionTime;
   let lo = 0;
   let hi = ft.length;
@@ -171,48 +194,145 @@ export function drawLive(
     if (time - ft[mid] < GLOW_MAX) hi = mid;
     else lo = mid + 1;
   }
-  for (let i = flash > 0 ? 0 : lo; i < ft.length; i++) {
-    // a dying or dead fusion has no glow (`?.`: hand-built test graphs carry no death fields)
-    if (g.segDeath?.[g.fusionSeg[i]] >= 0) continue;
+  for (let i = flashOn ? 0 : lo; i < ft.length; i++) {
+    if (!fusionAlive(g, i)) continue;
     const key = g.fusionKey[i];
     const u =
       (time - ft[i] - (3 + 27 * hash01(key, 4))) / (1.5 + 3.5 * hash01(key, 5));
     let f = u >= 1 ? 0 : u <= 0 ? 1 : 1 - u * u * (3 - 2 * u);
+    let fl = 0;
+    for (let j = 0; j < HITS; j++)
+      if (fs.env[j] > Math.max(LIVE, fl) && flashLit(fs, j, key, 0))
+        fl = fs.env[j];
     const n = g.fusionNode[i];
     let r = 1.5 * g.fusionWidth[i];
     // a flash lights a fusion with a halo up to twice its own glow's size
     if (
-      flash > f &&
-      inView(g.nodeX[n], g.nodeY[n], r * (1 + flash), view, width, height)
+      fl > f &&
+      inView(g.nodeX[n], g.nodeY[n], r * (1 + fl), view, width, height)
     ) {
-      f = flash;
-      r *= 1 + flash;
+      f = fl;
+      r *= 1 + fl;
     }
     if (f <= 0) continue; // spent; a later fusion may still shine
     glow(ctx, sprites.glow, key, g.nodeX[n], g.nodeY[n], r, f);
   }
-  if (flash <= 0) return;
+  if (!flashOn) return;
 
-  // A flash also lights every living branch point (a branch's first segment starts at its bud
-  // node) and crossing.
+  // A flash also lights the living branch points and crossings in its pick.
   for (let s = 0; s < g.segA.length; s++) {
+    if (!branchPoint(g, s)) continue;
     const h = g.segHypha[s];
-    const ps = g.hyphaParentSeg[h];
-    if (ps < 0 || Math.abs(g.segPos[s] - g.segLen[s]) >= 1e-6) continue;
-    if (g.segDeath?.[s] >= 0) continue;
+    const key = g.hyphaKey[h];
+    let fl = 0;
+    for (let j = 0; j < HITS; j++)
+      if (fs.env[j] > Math.max(LIVE, fl) && flashLit(fs, j, key, 1))
+        fl = fs.env[j];
+    if (fl <= 0) continue;
     const n = g.segA[s];
-    const r = 1.5 * (1 + flash) * Math.max(g.segWidth[s], g.segWidth[ps]);
+    const w = Math.max(g.segWidth[s], g.segWidth[g.hyphaParentSeg[h]]);
+    const r = 1.5 * (1 + fl) * w;
     if (!inView(g.nodeX[n], g.nodeY[n], r, view, width, height)) continue;
-    glow(ctx, sprites.glow, g.hyphaKey[h], g.nodeX[n], g.nodeY[n], r, flash);
+    glow(ctx, sprites.glow, key, g.nodeX[n], g.nodeY[n], r, fl);
   }
   for (let c = 0; c < g.crossOver.length; c++) {
-    const o = g.crossOver[c];
-    const u = g.crossUnder[c];
-    if (g.segDeath?.[o] >= 0 || g.segDeath?.[u] >= 0) continue;
-    const r = 1.5 * (1 + flash) * Math.max(g.segWidth[o], g.segWidth[u]);
+    if (!crossAlive(g, c)) continue;
+    const key = g.crossKey[c];
+    let fl = 0;
+    for (let j = 0; j < HITS; j++)
+      if (fs.env[j] > Math.max(LIVE, fl) && flashLit(fs, j, key, 2))
+        fl = fs.env[j];
+    if (fl <= 0) continue;
+    const w = Math.max(g.segWidth[g.crossOver[c]], g.segWidth[g.crossUnder[c]]);
+    const r = 1.5 * (1 + fl) * w;
     if (!inView(g.crossX[c], g.crossY[c], r, view, width, height)) continue;
-    glow(ctx, sprites.glow, g.crossKey[c], g.crossX[c], g.crossY[c], r, flash);
+    glow(ctx, sprites.glow, key, g.crossX[c], g.crossY[c], r, fl);
   }
+}
+
+/** Whether hit k of h picks element `key` of `kind` (pulse 0; flash: fusion 0, branch point 1, crossing 2). */
+function picked(h: Hits, k: number, key: number, kind: number): boolean {
+  return hash01(key, h.salt[k] + kind) < h.share[k];
+}
+
+/** Whether flash hit k lights junction `key` of `kind`: picked, or its fallback. */
+function flashLit(fs: Hits, k: number, key: number, kind: number): boolean {
+  return (
+    picked(fs, k, key, kind) ||
+    (flashFbKey[k] === key && flashFbKind[k] === kind)
+  );
+}
+
+// `?.`: hand-built test graphs carry no death fields
+function fusionAlive(g: Growth, i: number): boolean {
+  return !(g.segDeath?.[g.fusionSeg[i]] >= 0);
+}
+
+function crossAlive(g: Growth, c: number): boolean {
+  return !(
+    g.segDeath?.[g.crossOver[c]] >= 0 || g.segDeath?.[g.crossUnder[c]] >= 0
+  );
+}
+
+/** Whether s is a living branch's first segment: a branch point at its bud node. */
+function branchPoint(g: Growth, s: number): boolean {
+  return (
+    g.hyphaParentSeg[g.segHypha[s]] >= 0 &&
+    Math.abs(g.segPos[s] - g.segLen[s]) < 1e-6 &&
+    !(g.segDeath?.[s] >= 0)
+  );
+}
+
+/**
+ * For each live hit whose pick holds no living element, the one with the smallest hash: into
+ * pulseFb (living hyphae) and flashFbKey/flashFbKind (living junctions).
+ */
+function fallbacks(g: Growth, ps: Hits, fs: Hits): void {
+  for (let k = 0; k < HITS; k++) {
+    pulseFb[k] = -1;
+    if (ps.env[k] > LIVE) {
+      fbHash[k] = 1;
+      for (let h = 0; h < g.hyphaKey.length; h++) {
+        if (g.hyphaDeath?.[h] >= 0) continue;
+        const v = hash01(g.hyphaKey[h], ps.salt[k]);
+        if (v < ps.share[k]) {
+          pulseFb[k] = -1;
+          break;
+        }
+        if (v < fbHash[k]) {
+          fbHash[k] = v;
+          pulseFb[k] = g.hyphaKey[h];
+        }
+      }
+    }
+    flashFbKey[k] = -1;
+    fbHash[k] = 1;
+    if (fs.env[k] > LIVE && flashPick(g, fs, k)) flashFbKey[k] = -1;
+  }
+}
+
+/** Whether flash hit k picks a living junction; on the way, the smallest hash into the fallback. */
+function flashPick(g: Growth, fs: Hits, k: number): boolean {
+  for (let i = 0; i < g.fusionKey.length; i++)
+    if (fusionAlive(g, i) && seen(fs, k, g.fusionKey[i], 0)) return true;
+  for (let s = 0; s < g.segA.length; s++)
+    if (branchPoint(g, s) && seen(fs, k, g.hyphaKey[g.segHypha[s]], 1))
+      return true;
+  for (let c = 0; c < g.crossOver.length; c++)
+    if (crossAlive(g, c) && seen(fs, k, g.crossKey[c], 2)) return true;
+  return false;
+}
+
+/** Whether flash hit k picks junction `key` of `kind`; else it may become the fallback. */
+function seen(fs: Hits, k: number, key: number, kind: number): boolean {
+  const v = hash01(key, fs.salt[k] + kind);
+  if (v < fs.share[k]) return true;
+  if (v < fbHash[k]) {
+    fbHash[k] = v;
+    flashFbKey[k] = key;
+    flashFbKind[k] = kind;
+  }
+  return false;
 }
 
 /** Whether a glow of base radius r at world (x, y) reaches the view; glow() draws up to 1.4 r. */
@@ -330,7 +450,7 @@ function clipUnder(
 }
 
 /**
- * Draws nucleus i at alpha a0 and glow min(1, burst glow + s·(glow CV + 0.4·pulse)): a cross-fade
+ * Draws nucleus i at alpha a0 and glow min(1, burst glow + s·(glow CV + pulse)): a cross-fade
  * of the two nearest baked glow levels in one box, so integer levels match the single baked draw
  * under 'lighter'.
  * The box: size, squish, swell, stretch, wobble, focus, angle and the tube cap.
