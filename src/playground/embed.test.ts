@@ -24,21 +24,24 @@ const cfg = (cv: string) =>
 describe('embedCode', () => {
   it('carries every option', () => {
     const v = decodeHash('seed=7&growth=0.8&theme=ember');
-    const s = embedCode(v, null, h, '1.2.3');
+    const s = embedCode(v, null, h);
     expect(json(s, 'createMycelium(el, ')).toEqual(toOptions(v));
     expect(s).not.toContain('ember');
   });
 
   it('without music has no audio', () => {
-    const s = embedCode(decodeHash('seed=7'), null, h, '1.2.3');
+    const s = embedCode(decodeHash('seed=7'), null, h);
     for (const x of ['attachMusic', '<audio', 'audio.js'])
       expect(s).not.toContain(x);
-    expect(s).toContain('mycelium@1.2.3/dist/mycelium.js');
+    expect(s).toContain(
+      "import { createMycelium } from 'http://x/mycelium.js';",
+    );
   });
 
   it('with music', () => {
-    const s = embedCode(decodeHash('seed=7'), DEFAULT_CONFIG, h, '1.2.3');
+    const s = embedCode(decodeHash('seed=7'), DEFAULT_CONFIG, h);
     expect(s).toContain('<audio src="YOUR-SONG.mp3">');
+    expect(s).toContain("import { attachMusic } from 'http://x/audio.js';");
     expect(s).toContain('{ autoplay: true }');
     expect(json(s, "el.querySelector('audio'), ")).toEqual(
       normalizeConfig(DEFAULT_CONFIG),
@@ -48,16 +51,27 @@ describe('embedCode', () => {
   it('driven CVs are not pinned', () => {
     const v = decodeHash('seed=7&mod.flow=0.7&mod.glow=0.2');
     const pinned = (m: ReturnType<typeof cfg> | null) =>
-      json(embedCode(v, m, h, '1'), 'm.modulate(');
+      json(embedCode(v, m, h), 'm.modulate(');
     expect(pinned(cfg('flow'))).toEqual({ glow: 0.2 });
     expect(pinned(null)).toEqual({ flow: 0.7, glow: 0.2 });
-    expect(embedCode(decodeHash('seed=7'), null, h, '1')).not.toContain(
+    expect(embedCode(decodeHash('seed=7'), null, h)).not.toContain(
       'm.modulate',
     );
   });
 
+  it('loads the library from the page folder', () => {
+    for (const href of [
+      'https://ganti.github.io/mycelium.js/index.html#seed=7',
+      'https://ganti.github.io/mycelium.js/#a/b',
+    ]) {
+      const s = embedCode(decodeHash('seed=7'), null, href);
+      expect(s).toContain('https://ganti.github.io/mycelium.js/mycelium.js');
+      expect(s).not.toContain('jsdelivr');
+    }
+  });
+
   it('the link comment stays one comment', () => {
-    const s = embedCode(decodeHash('seed=7'), null, 'http://x/#a=--b', '1');
+    const s = embedCode(decodeHash('seed=7'), null, 'http://x/#a=--b');
     const first = s.split('\n')[0];
     expect(first.endsWith('-->')).toBe(true);
     expect(first).toContain('-%2Db');

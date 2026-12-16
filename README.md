@@ -6,7 +6,7 @@ A living mycelium for your canvas. Red hyphae grow from a single point, branch a
 [![mycelium.js](docs/hero.png)](https://PLAYGROUND-URL)
 -->
 
-**Playground** (online soon): grow your own, play it to your music, and keep every setting in the link.
+**[Playground](https://ganti.github.io/mycelium.js/)**: grow your own, play it to your music, and keep every setting in the link.
 
 - **No dependencies.** Drop it into any `div`, as an ES module or with a script tag.
 - **Playable.** `burst()` and `modulate()` take beats, audio levels or anything else you feed them.
@@ -154,6 +154,7 @@ git clone https://github.com/ganti/mycelium.js.git
 cd mycelium.js
 npm install
 npm run dev            # playground at http://localhost:5173/
+npm run build:playground  # the playground site into playground/
 npm test
 npm run check          # format + lint + type checks
 npm run fix            # auto-fix formatting and lint
