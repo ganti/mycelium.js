@@ -140,7 +140,7 @@ function stepHits(h: HitSlots) {
     h.peak[k] = h.io[4];
     h.io[4] = 0;
     h.share[k] = 0.2 + 0.13 * hash01(h.key[1], h.key[0]);
-    h.tau[k] = 0.15 + 0.2 * hash01(h.key[1], h.key[0] ^ 1);
+    h.tau[k] = 0.25 + 0.25 * hash01(h.key[1], h.key[0] ^ 1);
     h.salt[k] = (hash01(h.key[1], h.key[0] ^ 2) * 4294967296) | 0;
     h.key[1]++;
   }
