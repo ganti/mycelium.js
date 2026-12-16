@@ -1,4 +1,4 @@
-import { noise1 } from '../noise';
+import { hash01, noise1 } from '../noise';
 import { createRandom } from '../random';
 
 export type CvKey = 'flow' | 'glow' | 'hue' | 'swell' | 'cluster';
@@ -17,8 +17,26 @@ export interface ModulationState {
   flash: number;
   burstLock: number;
 }
+export const HITS = 4;
+/** A gate's live hits, HITS slots: envelope 0–1 (0 = free), share of elements lit, pick salt. */
+export interface Hits {
+  readonly env: Float64Array;
+  readonly share: Float64Array;
+  readonly salt: Int32Array;
+}
+interface HitSlots extends Hits {
+  readonly age: Float64Array;
+  readonly peak: Float64Array;
+  readonly tau: Float64Array;
+  /** [strongest envelope, rise, hold, dt, pending strength]: a double passed to or returned from a function boxes. */
+  readonly io: Float64Array;
+  /** [seed for the pick draws, hit counter]: the seed is not a Smi, so an argument would box. */
+  readonly key: Int32Array;
+}
 export interface Modulation {
   readonly state: ModulationState;
+  readonly pulses: Hits;
+  readonly flashes: Hits;
   /** Motion factor: 2^(2·flow − 1) below 0.5, 1.5^(2·flow − 1) above (×0.5–×1.5). */
   readonly m: number;
   /** Only latches; null releases every CV. */
@@ -69,9 +87,9 @@ const DRIFT: readonly (readonly [number, number, number, number] | null)[] = [
 const E_PERIOD = 45;
 const SALT_E = 0x68e31da4;
 const PULSE_RISE = 0.03;
-const PULSE_TAU = 0.2;
 const FLASH_HOLD = 0.04;
-const FLASH_TAU = 0.4;
+const PULSE_SALT = 0x3c6ef372;
+const FLASH_SALT = 0xa54ff53a;
 const FLASH_GAP = 0.333;
 const BURST_TAU = 0.25;
 // shortcut: no lockout between bursts for now (was 1.5 s); restore the value if rapid bursts look too busy
@@ -89,6 +107,58 @@ function hit(v: unknown): number {
     : 0;
 }
 
+function createHits(rise: number, hold: number): HitSlots {
+  const io = new Float64Array(5);
+  io[1] = rise;
+  io[2] = hold;
+  return {
+    env: new Float64Array(HITS),
+    share: new Float64Array(HITS),
+    salt: new Int32Array(HITS),
+    age: new Float64Array(HITS).fill(Number.POSITIVE_INFINITY),
+    peak: new Float64Array(HITS),
+    tau: new Float64Array(HITS),
+    io,
+    key: new Int32Array(2),
+  };
+}
+
+function freeHits(h: HitSlots, key: number) {
+  h.key[0] = key;
+  h.key[1] = 0;
+  h.io[4] = 0;
+  h.age.fill(Number.POSITIVE_INFINITY);
+  h.env.fill(0);
+}
+
+/** Starts the pending hit io[4] if any, ages every slot, frees the spent ones, leaves the strongest envelope in io[0]; io[3] is dt. */
+function stepHits(h: HitSlots) {
+  if (h.io[4] > 0) {
+    let k = 0;
+    for (let i = 1; i < HITS; i++) if (h.age[i] > h.age[k]) k = i;
+    h.age[k] = 0;
+    h.peak[k] = h.io[4];
+    h.io[4] = 0;
+    h.share[k] = 0.2 + 0.13 * hash01(h.key[1], h.key[0]);
+    h.tau[k] = 0.15 + 0.2 * hash01(h.key[1], h.key[0] ^ 1);
+    h.salt[k] = (hash01(h.key[1], h.key[0] ^ 2) * 4294967296) | 0;
+    h.key[1]++;
+  }
+  h.io[0] = 0;
+  for (let i = 0; i < HITS; i++) {
+    if (h.age[i] === Number.POSITIVE_INFINITY) continue;
+    h.age[i] += h.io[3];
+    h.env[i] = h.peak[i];
+    if (h.age[i] < h.io[1]) h.env[i] *= h.age[i] / h.io[1];
+    if (h.age[i] > h.io[1] + h.io[2])
+      h.env[i] *= Math.exp(-(h.age[i] - h.io[1] - h.io[2]) / h.tau[i]);
+    if (h.env[i] < 1e-3) {
+      h.age[i] = Number.POSITIVE_INFINITY;
+      h.env[i] = 0;
+    } else if (h.env[i] > h.io[0]) h.io[0] = h.env[i];
+  }
+}
+
 export function createModulation(
   seed: number,
   drift: boolean,
@@ -100,14 +170,15 @@ export function createModulation(
   const pins = new Float64Array(CVS.length).fill(Number.NaN); // NaN = released
   const cv = Float64Array.from(REST);
   let rand = createRandom(seed ^ AUTO_SALT);
-  let pulseRising = false;
+  const pulses = createHits(PULSE_RISE, 0);
+  const flashes = createHits(0, FLASH_HOLD);
+  pulses.key[0] = seed ^ PULSE_SALT;
+  flashes.key[0] = seed ^ FLASH_SALT;
   // object fields, not closure lets: a double stored in a closure slot allocates
   const c = {
     t: 0,
     lastExternal: Number.NEGATIVE_INFINITY,
     lastFlash: Number.NEGATIVE_INFINITY,
-    flashHold: 0,
-    pulsePeak: 0,
     pendBurst: 0,
     pendPulse: 0,
     pendFlash: 0,
@@ -129,6 +200,8 @@ export function createModulation(
 
   const mod = {
     state,
+    pulses,
+    flashes,
     m: 1,
     latch(values: ModulateValues | null) {
       if (values === undefined) return;
@@ -180,27 +253,18 @@ export function createModulation(
       // capped at ×1.5: at ×2 the bead share leaves the steady state
       mod.m = (state.flow < 0.5 ? 3 : 2) ** (2 * state.flow - 1);
 
-      if (c.pendPulse > 0) {
-        c.pulsePeak = Math.max(state.pulse, c.pendPulse);
-        pulseRising = true;
-        c.pendPulse = 0;
-      }
-      if (pulseRising) {
-        state.pulse = Math.min(
-          c.pulsePeak,
-          state.pulse + (c.pulsePeak / PULSE_RISE) * dt,
-        );
-        pulseRising = state.pulse < c.pulsePeak;
-      } else state.pulse *= Math.exp(-dt / PULSE_TAU);
-
-      c.flashHold -= dt;
-      if (c.flashHold <= 0) state.flash *= Math.exp(-dt / FLASH_TAU);
+      pulses.io[4] = c.pendPulse;
+      c.pendPulse = 0;
       if (c.pendFlash > 0 && c.t - c.lastFlash >= FLASH_GAP) {
-        state.flash = Math.max(state.flash, c.pendFlash);
-        c.flashHold = FLASH_HOLD;
+        flashes.io[4] = c.pendFlash;
         c.lastFlash = c.t;
       }
       c.pendFlash = 0;
+      pulses.io[3] = flashes.io[3] = dt;
+      stepHits(pulses);
+      stepHits(flashes);
+      state.pulse = pulses.io[0];
+      state.flash = flashes.io[0];
 
       // the snap absorbs the float error of summed 1/60 s steps
       state.burstLock = state.burstLock - dt > 1e-9 ? state.burstLock - dt : 0;
@@ -228,9 +292,9 @@ export function createModulation(
       c.t = 0;
       rand = createRandom(seed ^ AUTO_SALT);
       c.lastExternal = c.lastFlash = Number.NEGATIVE_INFINITY;
-      c.flashHold = c.pulsePeak = 0;
+      freeHits(pulses, seed ^ PULSE_SALT);
+      freeHits(flashes, seed ^ FLASH_SALT);
       c.pendBurst = c.pendPulse = c.pendFlash = 0;
-      pulseRising = false;
       state.burst = state.pulse = state.flash = state.burstLock = 0;
     },
   };
