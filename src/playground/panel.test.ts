@@ -225,6 +225,9 @@ describe('panel', () => {
     const a = p.el.querySelector('a.wm') as HTMLAnchorElement;
     expect(a.href).toBe('https://github.com/ganti/mycelium.js');
     expect(a.target).toBe('_blank');
+    expect(p.el.querySelector('header .phone-note')?.textContent).toBe(
+      'This playground is not made for mobile devices. You can watch the mycelium here, but to play around you need a bigger screen.',
+    );
   });
   it('zoom row sits in Look, steps, resets, and shows the value', () => {
     const e = ev();

@@ -815,6 +815,11 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
         ),
         toggle,
       ),
+      h(
+        'p',
+        { className: 'phone-note' },
+        'This playground is not made for mobile devices. You can watch the mycelium here, but to play around you need a bigger screen.',
+      ),
     ),
     main,
   );
