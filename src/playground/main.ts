@@ -33,6 +33,11 @@ const app = document.getElementById('app') as HTMLElement;
 const dawEl = document.getElementById('daw') as HTMLElement;
 const stats = document.getElementById('stats') as HTMLElement;
 const status = document.getElementById('status') as HTMLElement;
+// smartphones (short side under 600 px, touch) only watch: no settings, no DAW; tablets get everything
+const phone = matchMedia(
+  '(pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 599px)',
+).matches;
+document.documentElement.classList.toggle('phone', phone);
 const zoomDef = FIELDS.find((f) => f.key === 'zoom')?.def as number;
 
 let v = decodeHash(location.hash.slice(1));
@@ -291,6 +296,7 @@ const daw = createDaw(dawEl, {
 // The same #app moves between full screen and the preview, so the mycelium and the music run on.
 let view: View = 'mycelium';
 function setView(next: View) {
+  if (phone) next = 'mycelium';
   view = next;
   const inDaw = next === 'daw';
   if (inDaw) daw.previewSlot.append(app);
@@ -303,6 +309,7 @@ function setView(next: View) {
 }
 
 function openDaw() {
+  if (phone) return;
   setView('daw');
   // shortcut: clicks the DAW's cover to open its track list; give the DAW an openList() once its work settles
   if (!handle) dawEl.querySelector<HTMLElement>('.coverbtn')?.click();
