@@ -52,9 +52,10 @@ describe('embedCode', () => {
     const v = decodeHash('seed=7&mod.flow=0.7&mod.glow=0.2');
     const pinned = (m: ReturnType<typeof cfg> | null) =>
       json(embedCode(v, m, h), 'm.modulate(');
-    expect(pinned(cfg('flow'))).toEqual({ glow: 0.2 });
-    expect(pinned(null)).toEqual({ flow: 0.7, glow: 0.2 });
-    expect(embedCode(decodeHash('seed=7'), null, h)).not.toContain(
+    const rest = { hue: 0.5, swell: 0, cluster: 0 };
+    expect(pinned(cfg('flow'))).toEqual({ glow: 0.2, ...rest });
+    expect(pinned(null)).toEqual({ flow: 0.7, glow: 0.2, ...rest });
+    expect(embedCode(decodeHash('seed=7&drift=1'), null, h)).not.toContain(
       'm.modulate',
     );
   });

@@ -72,11 +72,20 @@ describe('toOptions', () => {
 });
 
 describe('modulation fields', () => {
-  it('toModulate maps unset to null', () => {
-    expect(toModulate({ seed: 1, 'mod.flow': 0.7, 'mod.hue': 0 })).toEqual({
+  it('toModulate holds unset CVs at their defaults: flow 0.15, hue 0.5, the rest 0', () => {
+    expect(toModulate({ seed: 1, 'mod.glow': 0.7 })).toEqual({
+      flow: 0.15,
+      glow: 0.7,
+      hue: 0.5,
+      swell: 0,
+      cluster: 0,
+    });
+  });
+  it('with drift on, toModulate releases the unset CVs to wander', () => {
+    expect(toModulate({ seed: 1, drift: 1, 'mod.flow': 0.7 })).toEqual({
       flow: 0.7,
       glow: null,
-      hue: 0,
+      hue: null,
       swell: null,
       cluster: null,
     });
@@ -265,6 +274,6 @@ describe('music keys', () => {
     );
     expect('flow' in o).toBe(false);
     expect('hue' in o).toBe(false);
-    expect(o.glow).toBeNull();
+    expect(o.glow).toBe(0);
   });
 });

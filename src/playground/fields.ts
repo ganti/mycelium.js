@@ -61,7 +61,7 @@ const range = (
   def,
 });
 
-const cv = (k: string, label: string, help: string): Field =>
+const cv = (k: string, label: string, help: string, def = 0): Field =>
   range(
     `mod.${k}`,
     label,
@@ -72,6 +72,7 @@ const cv = (k: string, label: string, help: string): Field =>
     0,
     1,
     0.01,
+    def,
   );
 
 export const FIELDS: Field[] = [
@@ -284,7 +285,8 @@ export const FIELDS: Field[] = [
   cv(
     'flow',
     'Flow',
-    'How fast the nuclei stream through the threads, from half speed (0) to one and a half times (1).',
+    'How fast the nuclei stream through the threads, from a third of normal speed (0) to one and a half times (1).',
+    0.15,
   ),
   cv(
     'glow',
@@ -295,6 +297,7 @@ export const FIELDS: Field[] = [
     'hue',
     'Hue',
     'Hue is the kind of color: red, orange, purple. This turns the colors of everything that moves (nuclei, tips, glows, flashes) around the color wheel, up to 40° either way; 0.5 leaves them as they are. Drift never moves it.',
+    0.5,
   ),
   cv(
     'swell',
@@ -390,7 +393,7 @@ export function toOptions(v: Values): MyceliumOptions {
 
 const CVS = ['flow', 'glow', 'hue', 'swell', 'cluster'] as const;
 
-/** Pinned CVs as numbers; unset ones as null, which releases them. Driven CVs are left out. */
+/** Set CVs as numbers; unset ones at their default, or null (released) while Drift is on. Driven CVs are left out. */
 export function toModulate(
   v: Values,
   driven?: ReadonlySet<CvKey>,
@@ -399,7 +402,12 @@ export function toModulate(
   for (const k of CVS) {
     if (driven?.has(k)) continue;
     const x = v[`mod.${k}`];
-    o[k] = typeof x === 'number' ? x : null;
+    o[k] =
+      typeof x === 'number'
+        ? x
+        : v.drift === 1
+          ? null
+          : (FIELDS.find((f) => f.key === `mod.${k}`)?.def as number);
   }
   return o;
 }

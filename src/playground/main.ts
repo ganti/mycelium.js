@@ -95,7 +95,10 @@ function change(key: string, value: Value | undefined, final: boolean) {
         say('Regrown');
       }, 200);
   } else if (key.startsWith('mod.')) sendModulate();
-  else m.set(toOptions(v));
+  else {
+    m.set(toOptions(v));
+    if (key === 'drift') sendModulate(); // Drift releases or holds the unset sliders
+  }
   panel.refresh(v);
   writeHash();
 }
