@@ -1508,9 +1508,25 @@
 }
 @media (prefers-reduced-motion: reduce) {
   #daw .dstatus.wait .prog i,
-  #daw .nowp.busy .coverbtn::before {
+  #daw .nowp.busy .coverbtn::before,
+  #daw.loading::after {
     animation: none;
   }
+}
+/* first pick: a spinner in the middle of the blur until the analysis is ready */
+#daw.loading::after {
+  content: "";
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  border: 3px solid rgb(255 255 255 / 0.2);
+  border-top-color: #fff;
+  animation: daw-spin 0.8s linear infinite;
+  z-index: 10;
 }
 /* trigger rows: track header + clip */
 #daw .dev {

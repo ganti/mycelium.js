@@ -128,6 +128,8 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   // No track yet: everything but the track list is blurred, and the list stays open.
   let picking = true;
   let unblur: ReturnType<typeof setTimeout> | undefined;
+  // after the first pick the blur waits for the analysis, so play starts with the lanes drawn
+  let waiting = false;
   root.classList.add('picking');
   coverImg.src = noCover;
   coverImg.hidden = false;
@@ -1104,6 +1106,17 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
       else sizeCv(scrub); // resizing clears the old waveform
     }
     showStatus();
+    if (waiting && (A || status === 'error')) {
+      waiting = false;
+      root.classList.remove('loading');
+      // the blur fades for 0.6 s; play starts 0.5 s after
+      unblur = setTimeout(() => {
+        root.classList.remove('picking');
+        unblur = setTimeout(() => {
+          if (A && audio.paused) audio.play().catch(() => {});
+        }, 1100);
+      }, 300);
+    }
     if (root.hidden) return;
     if (key() !== built) buildUI();
     else {
@@ -1132,15 +1145,14 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
       picking = !t;
       if (!t) {
         clearTimeout(unblur);
+        waiting = false;
+        root.classList.remove('loading');
         root.classList.add('picking');
-      } else if (first)
-        // the blur lifts a second after the first pick and fades for 0.6 s; play starts 0.5 s later
-        unblur = setTimeout(() => {
-          root.classList.remove('picking');
-          unblur = setTimeout(() => {
-            if (audio.paused) audio.play().catch(() => {});
-          }, 1100);
-        }, 1000);
+      } else if (first) {
+        waiting = true;
+        root.classList.add('loading');
+        refresh();
+      }
       q('.title').textContent = t?.title ?? '';
       q('.artist').textContent = t?.artist ?? '';
       const n = Number.parseInt(t?.track ?? '', 10);
