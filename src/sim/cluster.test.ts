@@ -14,7 +14,6 @@ const STEP = 1 / 60;
 const stub = (cluster: number) =>
   ({
     m: 1,
-    P: 1,
     state: { ...NEUTRAL_STATE, cluster },
   }) as unknown as Modulation;
 

@@ -42,7 +42,6 @@ describe('modulation', () => {
     run(10);
     for (const k of CVS) expect(mod.state[k]).toBe(REST[k]);
     expect(mod.m).toBe(1);
-    expect(mod.P).toBe(1);
     expect(fires).toHaveLength(0);
   });
 
@@ -133,27 +132,14 @@ describe('modulation', () => {
     const { fires, run } = make(1, false);
     let flashHits = 0;
     let prevFlash = 0;
-    let maxP = 0;
     run(2, (m) => {
       m.latch({ pulse: 1, flash: 1, burst: 1 });
       if (prevFlash < 1 && m.state.flash === 1) flashHits++;
       prevFlash = m.state.flash;
-      maxP = Math.max(maxP, m.P);
     });
-    expect(maxP).toBeLessThanOrEqual(3.5);
     expect(flashHits).toBeGreaterThan(1);
     expect(flashHits).toBeLessThanOrEqual(7);
     expect(fires).toHaveLength(120); // one per step: no lockout
-  });
-
-  it('a full pulse peaks at P = 3.5', () => {
-    const { mod, run } = make(1, false, false);
-    mod.latch({ pulse: 1 });
-    let maxP = 0;
-    run(0.1, (m) => {
-      maxP = Math.max(maxP, m.P);
-    });
-    expect(maxP).toBeCloseTo(3.5, 12);
   });
 
   it('glow and swell drift around 0.15, never below 0', () => {

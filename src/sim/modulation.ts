@@ -21,8 +21,6 @@ export interface Modulation {
   readonly state: ModulationState;
   /** Motion factor: 2^(2·flow − 1) below 0.5, 1.5^(2·flow − 1) above (×0.5–×1.5). */
   readonly m: number;
-  /** Pulse factor P = 1 + 2.5 · pulse envelope. */
-  readonly P: number;
   /** Only latches; null releases every CV. */
   latch(values: ModulateValues | null): void;
   /** Burst request at `strength`; false while locked or when nothing fired. external = gate or burst(). */
@@ -132,7 +130,6 @@ export function createModulation(
   const mod = {
     state,
     m: 1,
-    P: 1,
     latch(values: ModulateValues | null) {
       if (values === undefined) return;
       if (values === null) {
@@ -195,7 +192,6 @@ export function createModulation(
         );
         pulseRising = state.pulse < c.pulsePeak;
       } else state.pulse *= Math.exp(-dt / PULSE_TAU);
-      mod.P = 1 + 2.5 * state.pulse;
 
       c.flashHold -= dt;
       if (c.flashHold <= 0) state.flash *= Math.exp(-dt / FLASH_TAU);
@@ -236,7 +232,6 @@ export function createModulation(
       c.pendBurst = c.pendPulse = c.pendFlash = 0;
       pulseRising = false;
       state.burst = state.pulse = state.flash = state.burstLock = 0;
-      mod.P = 1;
     },
   };
   return mod;

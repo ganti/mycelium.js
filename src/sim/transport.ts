@@ -183,8 +183,8 @@ export function createTransport(
   mod?: Modulation,
 ): Transport {
   const p = { ...params };
-  // flow m and min(3, m·P) for outward motion, read once per step (fields: closure doubles box)
-  const mf = { m: 1, out: 1, cluster: 0.5 };
+  // flow m, read once per step (fields: closure doubles box)
+  const mf = { m: 1, cluster: 0.5 };
   const timer = new Float32Array(MAX_NUCLEI);
   const noAdopt = new Uint8Array(MAX_NUCLEI); // 1 = ignore flow adoption until the next re-roll
   const flowTimer: number[] = [];
@@ -608,12 +608,7 @@ export function createTransport(
   }
 
   function free(i: number): number {
-    const k =
-      g.segDeath[tr.seg[i]] >= 0
-        ? 1
-        : tr.bound[i] > 0 && !(recoil[i] > 0)
-          ? mf.out
-          : mf.m;
+    const k = g.segDeath[tr.seg[i]] >= 0 ? 1 : mf.m;
     return Math.min(VMAX * p.scale, tr.vel[i]) * k;
   }
 
@@ -866,7 +861,6 @@ export function createTransport(
 
   function step(dt: number) {
     mf.m = mod ? mod.m : 1;
-    mf.out = Math.min(3, mf.m * (mod ? mod.P : 1));
     mf.cluster = mod ? mod.state.cluster : 0.5;
     if (g.compactions !== compactions) {
       if (primed && g.compactions - compactions > 1)
@@ -1315,7 +1309,7 @@ export function createTransport(
         g.hyphaDeath[h] >= 0
           ? -Math.max(DRAIN_V * p.scale, conv.len[h] / (FADE_S - 2))
           : sf *
-            mf.out *
+            mf.m *
             (g.hyphaOrder[h] === 0
               ? U_TRUNK
               : U_SIDE * (0.7 + 0.6 * hash01(g.hyphaKey[h], 11)));

@@ -34,7 +34,7 @@ export function sensitivity(uid: number): number {
 
 /**
  * Nuclei, growing tips and fading fusion glows. `time` is the simulation time (s) the
- * fusion glows age by; omitted, none is drawn. `mod` (glow, swell, pulse, flash, m, P) is neutral when omitted.
+ * fusion glows age by; omitted, none is drawn. `mod` (glow, swell, pulse, flash, m) is neutral when omitted.
  */
 export function drawLive(
   ctx: CanvasRenderingContext2D,
@@ -59,7 +59,7 @@ export function drawLive(
   const glowCv = mod ? mod.state.glow : 0;
   const swell = mod ? mod.state.swell : 0;
   const pulse = mod ? mod.state.pulse : 0;
-  const speed = mod ? mod.m * mod.P : 1;
+  const speed = mod ? mod.m : 1;
 
   let mw = 0;
   if (tr.count > 0)
