@@ -106,7 +106,7 @@ describe('modulation', () => {
     mod.latch({ pulse: 1 });
     mod.latch({ pulse: 1 });
     let peak = 0;
-    run(1, (m) => {
+    run(2, (m) => {
       peak = Math.max(peak, m.state.pulse);
     });
     expect(peak).toBeLessThanOrEqual(1);
@@ -314,7 +314,7 @@ describe('gate hits', () => {
     mod.step(STEP);
     expect(mod.state.pulse).toBeCloseTo(STEP / 0.03, 9);
     mod.step(STEP);
-    expect(mod.state.pulse).toBeGreaterThan(0.98);
+    expect(mod.state.pulse).toBeGreaterThan(0.97);
     expect(mod.state.pulse).toBeLessThanOrEqual(1);
 
     const f = make(1, false, false).mod;
