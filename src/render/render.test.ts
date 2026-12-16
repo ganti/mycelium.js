@@ -145,8 +145,8 @@ function perNucleus(f: ReturnType<typeof fakeCtx>, count: number) {
   return out;
 }
 
-const modOf = (cv: Partial<ModulationState>, m = 1, P = 1) =>
-  ({ state: { ...NEUTRAL_STATE, ...cv }, m, P }) as unknown as Modulation;
+const modOf = (cv: Partial<ModulationState>, m = 1) =>
+  ({ state: { ...NEUTRAL_STATE, ...cv }, m }) as unknown as Modulation;
 
 describe('render', () => {
   const mkSprites = (scale = 1) =>
@@ -228,9 +228,7 @@ describe('render', () => {
                   tr.lat[0] = off ? sign : 0;
                   if (swollen) tr.glow[0] = 1;
                 },
-                swollen
-                  ? modOf({ swell: 1, glow: 1, pulse: 1 }, 1, 2.5)
-                  : undefined,
+                swollen ? modOf({ swell: 1, glow: 1, pulse: 1 }, 1) : undefined,
               );
               // drawn centre (translation f) plus the rotated half extent of the visible box
               const L = img[3] / 1.4 / 2;
@@ -1193,7 +1191,7 @@ describe('render', () => {
   it('a pulse adds glow on top of the burst glow, capped at the top level', () => {
     const b = busy();
     const z = levels(b);
-    const p = levels(b, modOf({ pulse: 1 }, 1, 3.5));
+    const p = levels(b, modOf({ pulse: 1 }, 1));
     for (let i = 0; i < b.tr.count; i++) {
       if (!(z[i].a > 0)) continue;
       const s = sensitivity(b.tr.uid[i]);
@@ -1219,11 +1217,11 @@ describe('render', () => {
     const b = busy();
     b.tr.glow.fill(0); // a burst swell above the pulse's would win by max
     const real0 = perNucleus(drawn(b), b.tr.count);
-    const real1 = perNucleus(drawn(b, modOf({ pulse: 1 }, 1, 3.5)), b.tr.count);
+    const real1 = perNucleus(drawn(b, modOf({ pulse: 1 }, 1)), b.tr.count);
     // wide tubes: no nucleus touches the cap
     b.g.segWidth.fill(400);
     const z = perNucleus(drawn(b), b.tr.count);
-    const p = perNucleus(drawn(b, modOf({ pulse: 1 }, 1, 3.5)), b.tr.count);
+    const p = perNucleus(drawn(b, modOf({ pulse: 1 }, 1)), b.tr.count);
     for (let i = 0; i < b.tr.count; i++) {
       const k = 1 + 0.4 * 0.25 - 1e-9;
       // a dividing nucleus's stretch also wins by max along the tube
@@ -1275,7 +1273,7 @@ describe('render', () => {
     const b = busy();
     b.tr.vel.fill(200);
     const all = perNucleus(
-      drawn(b, modOf({ swell: 1, glow: 1, pulse: 1 }, 1.5, 2.5)),
+      drawn(b, modOf({ swell: 1, glow: 1, pulse: 1 }, 1.5)),
       b.tr.count,
     );
     expect(b.tr.count).toBeGreaterThan(50);
@@ -1303,8 +1301,8 @@ describe('render', () => {
     expect(at(1)).toBeGreaterThanOrEqual(at(0));
   });
 
-  it('the speed stretch uses the moving speed |vel|·m·P', () => {
-    const at = (vel: number, m: number, P: number) =>
+  it('the speed stretch uses the moving speed |vel|·m', () => {
+    const at = (vel: number, m: number) =>
       oneNucleus(
         40,
         1,
@@ -1315,11 +1313,10 @@ describe('render', () => {
           tr.vel[0] = vel;
           tr.shape[0] = 0;
         },
-        modOf({}, m, P),
+        modOf({}, m),
       ).img[3];
-    expect(at(30, 2, 1)).toBeCloseTo(at(60, 1, 1), 9);
-    expect(at(60, 0.5, 1)).toBeCloseTo(at(30, 1, 1), 9);
-    expect(at(20, 1.5, 2)).toBeCloseTo(at(60, 1, 1), 9);
+    expect(at(30, 2)).toBeCloseTo(at(60, 1), 9);
+    expect(at(60, 0.5)).toBeCloseTo(at(30, 1), 9);
   });
 
   it('the cross-fade composites like the old single baked draw', () => {
