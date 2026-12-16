@@ -3,20 +3,22 @@
 A living mycelium for your canvas. Red hyphae grow from a single point, branch and fuse, while glowing nuclei stream through them in pulses. One seed, one mycelium: the same number always grows the same network.
 
 <!-- Hero image, linked to the playground once it is online:
-[![mycelium.js](docs/hero.png)](https://PLAYGROUND-URL)
+[![mycelium.js](docs/hero.png)](https://ganti.github.io/mycelium.js/)
 -->
 
 **[Playground](https://ganti.github.io/mycelium.js/)**: grow your own, play it to your music, and keep every setting in the link.
 
 - **No dependencies.** Drop it into any `div`, as an ES module or with a script tag.
 - **Playable.** `burst()` and `modulate()` take beats, audio levels or anything else you feed them.
-- **Music-ready.** `mycelium/audio` analyses a track and plays the mycelium along with it.
+- **Music-ready.** `audio.js` analyses a track and plays the mycelium along with it.
 - **Polite.** Pauses off screen, stays still with `prefers-reduced-motion`.
 
 ## Install
 
-```bash
-npm install mycelium
+No install needed: load it from the playground's site. The npm package is not published yet.
+
+```js
+import { createMycelium } from 'https://ganti.github.io/mycelium.js/mycelium.js';
 ```
 
 ## Usage
@@ -30,7 +32,7 @@ Give it a container with a size; it fills it.
 ### Standalone
 
 ```js
-import { createMycelium } from 'mycelium';
+import { createMycelium } from 'https://ganti.github.io/mycelium.js/mycelium.js';
 
 createMycelium(document.getElementById('hero'), {
   seed: Math.random() * 2 ** 32, // a new mycelium on every reload; a fixed number keeps one
@@ -39,16 +41,16 @@ createMycelium(document.getElementById('hero'), {
 });
 ```
 
-Without a bundler, the script tag exposes a global `Mycelium`:
+In a plain HTML page, use a module script:
 
 ```html
-<script src="https://unpkg.com/mycelium"></script>
-<script>
-  Mycelium.createMycelium(document.getElementById('hero'));
+<script type="module">
+  import { createMycelium } from 'https://ganti.github.io/mycelium.js/mycelium.js';
+  createMycelium(document.getElementById('hero'));
 </script>
 ```
 
-The API is not stable yet: pin a version in production, e.g. `https://unpkg.com/mycelium@<version>`.
+The API is not stable yet, and the site always serves the latest version. To keep one, copy `mycelium.js` (and `audio.js`) to your own server.
 
 ### With music
 
@@ -62,7 +64,7 @@ The API is not stable yet: pin a version in production, e.g. `https://unpkg.com/
 </div>
 ```
 
-The embed code uses `attachMusic(m, audio, config, { autoplay })` from `mycelium/audio`, which analyses the track and follows `audio.currentTime`. With `autoplay` (the default) the music starts at once, or on the visitor's first click or key press if the browser blocks that. With `autoplay: false` your site calls `audio.play()` and `pause()`. If the source is still `YOUR-SONG.mp3`, a message on the mycelium says no song is set. It returns a handle: `ready` rejects if the track fails to load (the mycelium keeps running), and `detach()` stops the music. Setting `audio.src` re-analyses.
+The embed code uses `attachMusic(m, audio, config, { autoplay })` from `audio.js` on the playground's site, which analyses the track and follows `audio.currentTime`. With `autoplay` (the default) the music starts at once, or on the visitor's first click or key press if the browser blocks that. With `autoplay: false` your site calls `audio.play()` and `pause()`. If the source is still `YOUR-SONG.mp3`, a message on the mycelium says no song is set. It returns a handle: `ready` rejects if the track fails to load (the mycelium keeps running), and `detach()` stops the music. Setting `audio.src` re-analyses.
 
 ## Options
 
