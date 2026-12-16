@@ -83,7 +83,7 @@ function fakeAudio() {
 }
 
 function setup(duration = N * DT, ready = true) {
-  const a = ready ? { ...analysis(), duration } : null;
+  let a: Analysis | null = ready ? { ...analysis(), duration } : null;
   let cfg: MusicConfig = DEFAULT_CONFIG;
   const handle = {
     ready: Promise.resolve(),
@@ -112,7 +112,11 @@ function setup(duration = N * DT, ready = true) {
     onBack,
   });
   daw.show();
-  return { root, daw, audio, setConfig, onBack };
+  const analysed = () => {
+    a = { ...analysis(), duration };
+    daw.refresh();
+  };
+  return { root, daw, audio, setConfig, onBack, analysed };
 }
 
 const using = (triggers: Trigger[]) => {
@@ -571,8 +575,8 @@ describe('createDaw', () => {
     expect(last.getAttribute('role')).toBeNull();
   });
 
-  it('no track: blurred, the list stays open, Esc goes back; a track lifts it after 1 s, then plays', () => {
-    const { root, daw, onBack, audio } = setup();
+  it('no track: blurred, the list stays open, Esc goes back; a track spins until analysed, then lifts and plays', () => {
+    const { root, daw, onBack, audio, analysed } = setup(N * DT, false);
     expect(root.classList.contains('picking')).toBe(true);
     expect(root.querySelector('.title')?.textContent).toBe('');
     expect(
@@ -585,13 +589,16 @@ describe('createDaw', () => {
     expect(onBack).toHaveBeenCalledOnce();
     expect(document.querySelector('.tracklist')).toBeNull();
     vi.useFakeTimers();
+    const play = vi.spyOn(audio, 'play');
     daw.setTrack({ title: 'One' });
-    vi.advanceTimersByTime(900);
+    expect(root.classList.contains('loading')).toBe(true);
+    vi.advanceTimersByTime(5000);
     expect(root.classList.contains('picking')).toBe(true);
     daw.setTrack({ title: 'One', artist: 'A' }); // the tags arrive: no restart
-    vi.advanceTimersByTime(100);
+    analysed();
+    expect(root.classList.contains('loading')).toBe(false);
+    vi.advanceTimersByTime(300);
     expect(root.classList.contains('picking')).toBe(false);
-    const play = vi.spyOn(audio, 'play');
     vi.advanceTimersByTime(1000);
     expect(play).not.toHaveBeenCalled();
     vi.advanceTimersByTime(100);
