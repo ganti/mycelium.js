@@ -10,7 +10,7 @@ import {
   type MusicHandle,
   normalizeConfig,
   type Trigger,
-} from '../../src/audio/index';
+} from '../../audio/index';
 import { createDaw } from './daw';
 import { drawLane } from './draw';
 import { createFront } from './front';
@@ -536,7 +536,7 @@ describe('createDaw', () => {
   });
 
   it('the front is a grid of equal rows without the untriggered outputs; lamps share one size and gap', () => {
-    const css = readFileSync('playground/daw/outputs.css', 'utf8');
+    const css = readFileSync('src/playground/daw/outputs.css', 'utf8');
     expect(css).toMatch(
       /#daw \.app:not\(\.back\) \.obus \{[^}]*grid-template-rows: repeat\(var\(--rows\), var\(--rh\)\)/,
     );
@@ -1145,7 +1145,7 @@ describe('front', () => {
     expect(m.querySelector('.pick')?.getAttribute('aria-haspopup')).toBe(
       'menu',
     );
-    expect(readFileSync('playground/daw/front.css', 'utf8')).toMatch(
+    expect(readFileSync('src/playground/daw/front.css', 'utf8')).toMatch(
       /\.tname \.pick::after \{\s*content: "▾"/,
     );
     expect(m.querySelector('.rm')?.textContent).toBe('×');
@@ -1221,7 +1221,7 @@ describe('front', () => {
   });
 
   it('the kind label is sized to fit the shortest module', () => {
-    const css = readFileSync('playground/daw/front.css', 'utf8');
+    const css = readFileSync('src/playground/daw/front.css', 'utf8');
     // 12 letters of 8px italic with 0.1em spacing stay under the 104 px gate module
     expect(css).toMatch(
       /\.vert \{[^}]*font: italic 800 8px[^}]*letter-spacing: 0\.1em/,

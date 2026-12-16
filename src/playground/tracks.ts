@@ -5,11 +5,14 @@ export interface Track {
   url: string;
 }
 
-const files = import.meta.glob<string>('/docs/music/*.{mp3,wav,flac,ogg,m4a}', {
-  query: '?url',
-  import: 'default',
-  eager: true,
-});
+const files = import.meta.glob<string>(
+  '../../docs/music/*.{mp3,wav,flac,ogg,m4a}',
+  {
+    query: '?url',
+    import: 'default',
+    eager: true,
+  },
+);
 
 /** Demo tracks; `name` is the file name, which is what `daw.track` holds. */
 export const TRACKS: Track[] = Object.entries(files)

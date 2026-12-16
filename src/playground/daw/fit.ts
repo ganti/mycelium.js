@@ -10,9 +10,9 @@ import {
   type Source,
   type Trigger,
   toHash,
-} from '../../src/audio/index';
-import { createRandom } from '../../src/random';
-import { CVS, SLEW } from '../../src/sim/modulation';
+} from '../../audio/index';
+import { createRandom } from '../../random';
+import { CVS, SLEW } from '../../sim/modulation';
 import {
   CHARACTERS,
   type Characters,

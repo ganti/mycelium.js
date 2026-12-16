@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { NEUTRAL_STATE } from '../src/sim/modulation';
+import { NEUTRAL_STATE } from '../sim/modulation';
 import { createPanel } from './panel';
 
 const ev = () => ({

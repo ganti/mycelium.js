@@ -4,8 +4,8 @@ import type {
   SignalWindow,
   Source,
   Trigger,
-} from '../../src/audio/index';
-import { MAX_PER_OUTPUT } from '../../src/audio/index';
+} from '../../audio/index';
+import { MAX_PER_OUTPUT } from '../../audio/index';
 import {
   drawLane,
   fmtHz,

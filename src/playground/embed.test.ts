@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, normalizeConfig } from '../src/audio/index';
+import { DEFAULT_CONFIG, normalizeConfig } from '../audio/index';
 import { embedCode } from './embed';
 import { decodeHash, toOptions } from './fields';
 

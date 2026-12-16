@@ -3,7 +3,7 @@ import {
   type MusicConfig,
   normalizeConfig,
   SONG_PLACEHOLDER,
-} from '../src/audio/index';
+} from '../audio/index';
 import { toModulate, toOptions, type Values } from './fields';
 
 /** Where embeds load mycelium from; `@<version>/dist/…` is appended. */

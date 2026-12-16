@@ -4,7 +4,8 @@
   "exclude": [
     "src/**/*.test.ts",
     "src/sim/test-utils.ts",
-    "src/audio/mockup-reference.js"
+    "src/audio/mockup-reference.js",
+    "src/playground"
   ],
   "compilerOptions": {
     "noEmit": false,

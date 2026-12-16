@@ -1,4 +1,4 @@
-import type { Source, Trigger, TriggerResult } from '../../src/audio/index';
+import type { Source, Trigger, TriggerResult } from '../../audio/index';
 
 export type Rule = Trigger['rule'];
 export type Kind = 'gate' | 'cv';

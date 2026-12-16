@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { fromHash, normalizeConfig } from '../src/audio/index';
+import { fromHash, normalizeConfig } from '../audio/index';
 import { createMusicSection, sidebarModulate } from './music';
 
 const ev = () => ({ stop: vi.fn(), openDaw: vi.fn() });

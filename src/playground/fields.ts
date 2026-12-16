@@ -1,5 +1,5 @@
-import type { CvKey } from '../src/audio/index';
-import type { ModulateValues, MyceliumOptions } from '../src/index';
+import type { CvKey } from '../audio/index';
+import type { ModulateValues, MyceliumOptions } from '../index';
 import { type ColorKey, EXTRA, THEME_NAMES, themeColors } from './themes';
 
 export type Tier = 0 | 1 | 2; // simple, advanced, expert
