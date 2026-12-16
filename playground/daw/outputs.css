@@ -1,0 +1,401 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: front, then back */
+#daw .outputs {
+  min-width: 0;
+  display: flex;
+  gap: 7px;
+  align-items: stretch;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #232427, #1a1b1d);
+}
+#daw .obus {
+  display: flex;
+  height: var(--bus, 270px);
+  gap: 7px;
+  align-items: stretch;
+}
+#daw .obox {
+  display: flex;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #1b1c1e, #141516);
+  cursor: pointer;
+  --g0: #3d1a05;
+  --g1: #b9581a;
+  --g2: #f6a83a;
+  --g3: #fff1cf;
+}
+#daw .obox.ocv .k em {
+  font-size: 8px;
+}
+#daw .obox .k {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font: 700 13px var(--mono);
+  color: #eee;
+}
+#daw .obox .k em {
+  font: 700 9px var(--mono);
+  font-style: normal;
+  letter-spacing: 0.1em;
+  color: var(--g2);
+}
+/* --rows rows of --rh stacked from the top column by column; --rh also sizes the lamps and tubes */
+#daw .app:not(.back) .obus {
+  display: grid;
+  grid-template-rows: repeat(var(--rows), var(--rh));
+  grid-auto-flow: column;
+  align-content: start;
+  min-width: 0;
+}
+#daw .app:not(.back) .obox {
+  min-height: 0;
+  align-items: center;
+  gap: 10px;
+}
+#daw .app:not(.back) .obox.empty {
+  display: none;
+}
+/* the last resort, when even the rows do not fit */
+@media (width < 1200px) {
+  /* the strip's left padding joins the scroller, so the scroll clip does not cut the first lamps' glow */
+  #daw .app:not(.back) .obus {
+    overflow-x: auto;
+    margin-left: -14px;
+    padding-left: 14px;
+  }
+}
+/* the type tag heads the name */
+#daw .app:not(.back) .obox .k {
+  width: 52px;
+  flex: none;
+  flex-direction: column-reverse;
+  gap: 2px;
+  font-size: 12px;
+}
+#daw .app:not(.back) .obox .k em {
+  font-size: 9px;
+}
+#daw .ofront {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* one lamp size and gap whatever the count: lamp k stands under lamp k of the row above */
+#daw .lights {
+  display: flex;
+  gap: 10px;
+}
+#daw .jl {
+  --on: 0;
+  --s: min(36px, var(--rh) - 14px);
+  position: relative;
+  width: var(--s);
+  height: var(--s);
+  flex: none;
+  isolation: isolate;
+}
+#daw .cup {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: calc(var(--s) * 0.09);
+  background: radial-gradient(circle at 50% 30%, #2a2b2e, #0a0a0b 70%);
+  box-shadow:
+    inset 0 2px 3px #000,
+    0 0 0 2px #55585e,
+    0 0 0 3px #0a0a0b,
+    0 1px 0 3px rgb(255 255 255 / 0.1);
+}
+/* tinted glass: dark when off, the colour still faintly there */
+#daw .dome {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 62%,
+    color-mix(in srgb, var(--g1) 18%, #040404),
+    #020202 80%
+  );
+  box-shadow: inset 0 0 4px rgb(0 0 0 / 0.9);
+}
+#daw .glow {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  opacity: var(--on);
+  filter: blur(calc(var(--s) * 0.06));
+  background: radial-gradient(
+    circle at 50% 56%,
+    var(--g3) 0,
+    var(--g2) 30%,
+    var(--g1) 62%,
+    transparent 82%
+  );
+}
+/* the filament is white-hot only near full */
+#daw .hot {
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  opacity: calc(var(--on) * var(--on));
+  filter: blur(calc(var(--s) * 0.05));
+  background: #fff;
+}
+#daw .dome::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      ellipse 30% 18% at 38% 24%,
+      rgb(255 255 255 / 0.38),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 60% 22% at 50% 92%,
+      color-mix(in srgb, var(--g2) calc(18% + var(--on) * 40%), transparent),
+      transparent 70%
+    );
+}
+/* light spilling onto the panel */
+#daw .jl::after {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: -1;
+  opacity: calc(var(--on) * 0.75);
+  filter: blur(calc(var(--s) * 0.22));
+  background: radial-gradient(circle, var(--g2), transparent 60%);
+}
+/* printed on the bulb, under the glass highlight */
+#daw .dome b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 max(9px, calc(var(--s) * 0.4)) var(--mono);
+  color: color-mix(in srgb, var(--g2) calc(var(--on) * 100%), #6a3c16);
+  text-shadow: 0 0 calc(var(--on) * 6px) var(--g2);
+}
+#daw .ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--g2);
+  opacity: 0;
+  pointer-events: none;
+  filter: blur(0.6px);
+}
+/* the gradient is sized to the tube, so high levels look hotter */
+#daw .meter {
+  --v: 0;
+  --pk: 0;
+  flex: none;
+  position: relative;
+  width: 80px;
+  height: clamp(16px, calc(var(--rh) * 0.4), 40px);
+  border-radius: 4px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #08090a, #121416 50%, #08090a);
+  box-shadow:
+    inset 0 2px 6px #000,
+    0 0 0 1px #050606,
+    0 1px 0 #2a2c2f;
+}
+#daw .meter::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--v) * 100%);
+  background:
+    linear-gradient(
+      180deg,
+      rgb(0 0 0 / 0.35),
+      transparent 30%,
+      rgb(255 255 255 / 0.1) 55%,
+      transparent 75%,
+      rgb(0 0 0 / 0.35)
+    ),
+    linear-gradient(
+      90deg,
+      var(--g0) 0%,
+      var(--g1) 35%,
+      var(--g2) 70%,
+      var(--g3) 100%
+    )
+    left / var(--len, 200px) 100% no-repeat;
+  box-shadow:
+    1px 0 0 var(--g3),
+    6px 0 14px color-mix(in srgb, var(--g2) 55%, transparent);
+}
+#daw .meter::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--pk) * 100%);
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  background: var(--g3);
+  opacity: 0.7;
+  box-shadow: 0 0 6px var(--g2);
+}
+#daw .obox .val {
+  width: 36px;
+  text-align: right;
+  font: 700 13px var(--mono);
+  color: #eee;
+}
+#daw .orear {
+  display: none;
+}
+/* the back: the I/O panel the cables plug into */
+#daw .app.back .outputs {
+  position: relative;
+  padding-top: 26px;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(0 0 0 / 0.25)), #2c2e31;
+}
+#daw .app.back .outputs::before {
+  content: "TO MYCELIUM · TRIGGER INPUTS";
+  position: absolute;
+  left: 14px;
+  top: 7px;
+  font: 800 9px var(--mono);
+  letter-spacing: 0.2em;
+  color: #e9e9e9;
+}
+/* the label's extra 16 px come off the bus, so the back keeps the front's 1x height; it has no preview to grow */
+#daw .app.back .obus {
+  flex: 0 1 auto;
+  height: 254px;
+  gap: 8px;
+  min-width: 0;
+}
+#daw .app.back .obox,
+#daw .app.back .obox.empty {
+  position: relative;
+  display: block;
+  flex: 0 1 110px;
+  width: 110px;
+  min-width: 0;
+  padding: 0;
+  border: 2px solid #eceded;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #d6d7d8, #c2c4c6);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+  cursor: default;
+}
+#daw .app.back .obox .k {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  gap: 4px;
+  top: 7px;
+  color: #1b1b1b;
+}
+#daw .app.back .obox.empty {
+  flex: 0 0 36px;
+  width: 36px;
+}
+#daw .app.back .obox.empty .k {
+  display: block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  left: 10px;
+  right: auto;
+  top: 10px;
+  font-size: 10px;
+  color: #6a6d72;
+}
+#daw .app.back .ofront {
+  display: none;
+}
+#daw .app.back .orear {
+  position: absolute;
+  inset: 24px 0 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+#daw .orear .lamps {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+#daw .orear .lr {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 22px;
+}
+#daw .orear .lr > :last-child {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  translate: 0 -50%;
+}
+/* the lamp is centred, so it may grow to the jack's left edge (8 + 22 px from the right) minus 3 px */
+#daw .app.back .obox.ogate {
+  container-type: inline-size;
+}
+#daw .orear .lr .jl {
+  --fit: calc(100cqi - 66px);
+}
+#daw .orear .lr .jl {
+  --s: min(40px, var(--fit));
+}
+#daw .orear .lr .dome b {
+  font-size: max(8px, calc(var(--s) * 0.36));
+}
+#daw .orear .jacks {
+  margin-top: auto;
+  align-self: stretch;
+  display: flex;
+  justify-content: space-around;
+  padding: 0 4px;
+}
+#daw .orear .drum {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  margin-top: 4px;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.6));
+}
+#daw .app.back .obox.ogate .k {
+  font-size: 12px;
+}
+#daw .app.back .obox.ogate .k em {
+  font-size: 8px;
+}
+#daw .app.back .obox .k em {
+  color: #9a6a1c;
+}
+#daw .app.back .obox.ocv .k em {
+  color: #2a6f93;
+}
+/* a narrow back: the name scales to fit its plate and the tag drops under it */
+#daw .app.back .obox.ocv {
+  container-type: inline-size;
+}
+#daw .app.back .obox:not(.empty) .k {
+  left: clamp(2px, 50cqi - 33px, 7px);
+  right: clamp(2px, 50cqi - 33px, 7px);
+  flex-wrap: wrap;
+  row-gap: 0;
+  font-size: min(12px, (100cqi - 4px) / var(--n) / 0.61);
+}

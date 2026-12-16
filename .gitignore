@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.idea/
+.DS_Store
+docs/music/unsure/
+.claude/
+.superpowers/
+CLAUDE.md
+docs/superpowers/

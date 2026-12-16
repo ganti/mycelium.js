@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>mycelium.js playground</title>
+    <link rel="stylesheet" href="./daw/daw.css" />
+    <link rel="stylesheet" href="./daw/outputs.css" />
+    <link rel="stylesheet" href="./daw/front.css" />
+    <style>
+      /* biome-ignore-all lint/style/noDescendingSpecificity: styles are grouped by component, not by specificity */
+      :root {
+        color-scheme: dark;
+        --surface: rgb(22 21 20 / 0.92);
+        --surface-solid: #161514;
+        --pop: #211f1d;
+        --line: rgb(255 255 255 / 0.08);
+        --line-2: rgb(255 255 255 / 0.14);
+        --field: rgb(255 255 255 / 0.05);
+        --field-hover: rgb(255 255 255 / 0.09);
+        --raise: rgb(255 255 255 / 0.13);
+        --text-1: #f3f0ea;
+        --text-2: #c2bdb5;
+        --text-3: #9a958e;
+        --fill: rgb(243 240 234 / 0.6);
+        --track: rgb(255 255 255 / 0.12);
+        --warn: #f0b54a;
+        --focus: #f3f0ea;
+        --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+        --shadow: 0 12px 40px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.05);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: #000; color: var(--text-2);
+        font: 13px/18px var(--font); -webkit-font-smoothing: antialiased;
+      }
+      #app { width: 100vw; height: 100vh; cursor: crosshair; }
+      .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+      button, input, select { font: inherit; color: inherit; }
+
+      /* readout and focus marker */
+      #stats {
+        position: fixed; left: 12px; bottom: 12px; padding: 4px 8px; border-radius: 6px;
+        background: rgb(12 11 10 / 0.6); color: var(--text-2); text-shadow: 0 1px 2px #000;
+        font: 11px/16px var(--mono); font-variant-numeric: tabular-nums; white-space: pre; pointer-events: none;
+      }
+      .marker {
+        position: fixed; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%;
+        border: 1.5px solid rgb(255 255 255 / 0.9); pointer-events: none; animation: ping 0.7s ease-out forwards;
+      }
+      .marker::after {
+        content: ''; position: absolute; inset: 0; margin: auto; width: 4px; height: 4px; border-radius: 50%; background: #fff;
+      }
+      @keyframes ping { from { scale: 0.5; } 60% { opacity: 1; } to { scale: 1.25; opacity: 0; } }
+
+      /* panel box: fixed zone (header, tabs) over the scrolling body */
+      #mpanel {
+        position: fixed; top: 12px; right: 12px; width: 304px; max-height: calc(100dvh - 24px);
+        display: flex; flex-direction: column;
+        background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+      }
+      #mpanel[hidden] { display: none; }
+      #mp-main { display: flex; flex-direction: column; min-height: 0; }
+      #mpanel [hidden] { display: none; }
+      #mpanel svg {
+        width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
+        stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+      }
+      /* header: same size and positions open and collapsed */
+      #mpanel header { flex: none; padding: 4px 8px 6px 16px; }
+      .bar { display: flex; align-items: center; gap: 2px; height: 40px; }
+      .wm {
+        display: flex; align-items: center; gap: 4px; min-height: 24px; margin-right: auto; padding: 4px 0; border-radius: 6px;
+        color: var(--text-1); font: 600 15px/1 var(--font); letter-spacing: -0.01em; white-space: nowrap; text-decoration: none;
+      }
+      #mpanel .wm svg { width: 12px; height: 12px; color: var(--text-3); transition: color 0.12s; }
+      .wm:hover svg { color: var(--text-1); }
+      .zoom { display: flex; align-items: center; flex: none; }
+      #mpanel .zoom .ib { width: 28px; height: 28px; }
+      #mpanel .zoom .ib[hidden] { display: inline-grid; visibility: hidden; }
+      .ib[aria-disabled='true'] { opacity: 0.35; cursor: default; background: none; }
+      .zv { width: 4.5ch; color: var(--text-1); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+      .ib {
+        display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; flex: none;
+        border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer;
+        transition: background-color 0.12s, color 0.12s;
+      }
+      .ib:hover:not([aria-disabled='true']) { background: var(--field-hover); color: var(--text-1); }
+      .ib[aria-pressed='true'] { background: var(--raise); color: var(--text-1); }
+      @media (pointer: coarse) { #mpanel .bar .ib { width: 40px; height: 40px; } .bar { height: 44px; } }
+      .tabs { margin: 4px 16px 12px; flex: none; }
+      #mpanel .body {
+        min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 16px;
+        border-top: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.15) transparent;
+      }
+
+      /* groups */
+      details + details { border-top: 1px solid var(--line); }
+      summary {
+        position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; height: 36px;
+        margin: 0 -16px; padding: 0 16px; list-style: none; cursor: pointer; background: var(--surface-solid);
+        color: var(--text-3); font: 600 11px/1 var(--font); letter-spacing: 0.08em; text-transform: uppercase;
+      }
+      summary::-webkit-details-marker { display: none; }
+      summary:hover { color: var(--text-2); }
+      summary > span:first-child { flex: 1; }
+      #mpanel summary > svg { width: 12px; height: 12px; }
+      summary > svg { transition: rotate 0.15s; }
+      details:not([open]) > summary > svg { rotate: -90deg; }
+
+      /* rows: label cluster | control | reserved reset slot, then full-width parts */
+      .row {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto 24px; align-items: center;
+        gap: 4px; padding: 6px 0;
+      }
+      .row > .reset { grid-column: 3; }
+      .row > input[type='range'], .row > .grid, .row > .xy, .row > .place, .row > .over, .row > .strip { grid-column: 1 / -1; }
+      .lblc { display: flex; align-items: center; gap: 2px; min-width: 0; }
+      .lbl { overflow: hidden; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
+      .row.set .lbl, .row.set .val { color: var(--text-1); }
+      .info, .reset {
+        display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; flex: none;
+        border: 0; border-radius: 6px; background: none; color: var(--text-3); cursor: pointer;
+      }
+      .info:hover, .reset:hover { background: var(--field-hover); color: var(--text-1); }
+      #mpanel .info svg, #mpanel .reset svg { width: 14px; height: 14px; }
+      #mpanel .row > .reset[hidden] { display: inline-grid; visibility: hidden; }
+      .edited {
+        margin-left: 4px; padding: 0 6px; border-radius: 9px; background: var(--field-hover);
+        color: var(--text-2); font: 500 11px/18px var(--font);
+      }
+      .over { margin: 0; color: var(--warn); font-size: 12px; }
+      .over button {
+        min-height: 24px; padding: 0 2px; border: 0; background: none; color: var(--text-1); cursor: pointer;
+        text-decoration: underline; text-underline-offset: 2px;
+      }
+      .row.overridden input[type='range'] { opacity: 0.5; }
+
+      /* values */
+      .valw { display: flex; align-items: baseline; gap: 3px; justify-self: end; }
+      .val { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+      .unit { color: var(--text-3); font-size: 11px; }
+      input.val {
+        width: 6ch; height: 24px; padding: 0 4px; border: 1px solid transparent; border-radius: 6px;
+        background: none; text-align: right;
+      }
+      input.val:hover { background: var(--field); }
+      input.val:focus { border-color: var(--line-2); background: var(--field); }
+      input.val::placeholder { color: var(--text-3); opacity: 1; }
+      #mpanel input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+      #mpanel input[type='number']::-webkit-inner-spin-button,
+      #mpanel input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+      .seedw { display: flex; align-items: center; gap: 4px; }
+      #mpanel .seedw .ib { width: 28px; height: 28px; }
+      .seed, #mpanel select {
+        height: 28px; border: 1px solid var(--line); border-radius: 6px; background-color: var(--field);
+        color: var(--text-1); font-size: 12px;
+      }
+      .seed { width: 13ch; padding: 0 8px; font-variant-numeric: tabular-nums; }
+      .seed:hover, #mpanel select:hover { border-color: var(--line-2); }
+      #mpanel select {
+        appearance: none; max-width: 160px; padding: 0 28px 0 10px; cursor: pointer;
+        background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%239a958e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 8px center / 12px;
+      }
+      #mpanel option { background: var(--pop); color: var(--text-1); }
+
+      /* sliders */
+      #mpanel input[type='range'] {
+        --p: 0; -webkit-appearance: none; appearance: none; width: 100%; height: 24px; margin: 0;
+        background: none; cursor: pointer;
+      }
+      #mpanel input[type='range']:focus-visible { outline: none; }
+      #mpanel input[type='range']::-webkit-slider-runnable-track {
+        height: 4px; border-radius: 2px;
+        background: linear-gradient(90deg, var(--fill) calc(7px + (100% - 14px) * var(--p)), var(--track) 0);
+      }
+      #mpanel input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+      #mpanel input[type='range']::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--fill); }
+      #mpanel input[type='range']::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border: 0; border-radius: 50%;
+        background: var(--text-1); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.6);
+      }
+      #mpanel input[type='range']::-moz-range-thumb {
+        width: 14px; height: 14px; border: 0; border-radius: 50%;
+        background: var(--text-1); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.6);
+      }
+      #mpanel input[type='range']:hover::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgb(243 240 234 / 0.12), 0 1px 3px rgb(0 0 0 / 0.6); }
+      #mpanel input[type='range']:hover::-moz-range-thumb { box-shadow: 0 0 0 4px rgb(243 240 234 / 0.12), 0 1px 3px rgb(0 0 0 / 0.6); }
+      #mpanel input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 4px var(--focus); }
+      #mpanel input[type='range']:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 4px var(--focus); }
+
+      /* segmented controls: tabs, Grows, Crossings */
+      .seg {
+        display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--field);
+      }
+      .seg > * {
+        position: relative; flex: 1; display: grid; place-items: center; min-height: 24px; padding: 0 10px;
+        border: 0; border-radius: 6px; background: none; color: var(--text-2); cursor: pointer;
+        font: 500 12px/1 var(--font); transition: background-color 0.12s, color 0.12s;
+      }
+      .seg > :hover { color: var(--text-1); }
+      .seg > [aria-selected='true'], .seg > label:has(:checked) {
+        background: var(--raise); color: var(--text-1);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.06);
+      }
+      .tabs > * { min-height: 28px; }
+      .seg input { position: absolute; margin: 0; opacity: 0; pointer-events: none; }
+      .seg label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+      /* positions: 3x3 map on Simple/Advanced, x/y sliders on Expert */
+      .grid {
+        display: grid; grid-template: repeat(3, 26px) / repeat(3, 40px); width: max-content;
+        border: 1px solid var(--line-2); border-radius: 8px;
+        background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat,
+          linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat, var(--field);
+      }
+      .grid label { display: grid; place-items: center; border-radius: 6px; cursor: pointer; }
+      .grid input {
+        width: 5px; height: 5px; margin: 0; border-radius: 50%; appearance: none;
+        background: var(--text-3); cursor: pointer; transition: background-color 0.12s;
+      }
+      .grid label:hover input:not(:checked) { background: var(--text-1); }
+      .grid input:checked {
+        width: 10px; height: 10px; background: var(--text-1);
+        box-shadow: 0 0 0 4px rgb(243 240 234 / 0.14), 0 0 10px rgb(243 240 234 / 0.35);
+      }
+      [data-key='to'] .grid input:checked { width: 12px; height: 12px; border: 2px solid var(--text-1); background: none; }
+      .grid input:focus-visible { outline: none; }
+      .grid label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+      .place { color: var(--text-3); font-size: 11px; line-height: 14px; }
+      .xy { display: grid; grid-template-columns: auto 1fr auto 1fr; align-items: center; gap: 0 8px; }
+      .xy > span { color: var(--text-3); font-size: 11px; }
+      #mpanel[data-tier='2'] .pos > .grid, #mpanel[data-tier='2'] .pos > .place,
+      #mpanel:not([data-tier='2']) .pos > .xy, #mpanel:not([data-tier='2']) .pos > .val { display: none; }
+      #mpanel:not([data-tier='2']) .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
+
+      /* color swatches */
+      .strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+      .sw { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 2px; }
+      .sw input {
+        width: 100%; height: 24px; padding: 0; border: 1px solid var(--line-2); border-radius: 6px;
+        background: none; cursor: pointer;
+      }
+      .sw input::-webkit-color-swatch-wrapper { padding: 0; }
+      .sw input::-webkit-color-swatch { border: 0; border-radius: 5px; }
+      .sw input::-moz-color-swatch { border: 0; border-radius: 5px; }
+      .cap { display: flex; align-items: center; gap: 2px; max-width: 100%; height: 24px; overflow: hidden; color: var(--text-3); font-size: 11px; white-space: nowrap; }
+      button.cap { padding: 0 4px; border: 0; border-radius: 6px; background: none; color: var(--text-1); cursor: pointer; }
+      button.cap:hover { background: var(--field-hover); }
+      #mpanel .cap svg { width: 11px; height: 11px; }
+
+      /* modulation: an unpinned CV shows a hollow thumb that follows the live value */
+      #mpanel [data-key^='mod.']:not(.set) input[type='range']::-webkit-slider-thumb { background: var(--surface-solid); box-shadow: inset 0 0 0 2px var(--text-2); }
+      #mpanel [data-key^='mod.']:not(.set) input[type='range']::-webkit-slider-runnable-track { background: var(--track); }
+      #mpanel [data-key^='mod.']:not(.set) input[type='range']::-moz-range-progress { background: none; }
+      #mpanel [data-key^='mod.']:not(.set) input[type='range']::-moz-range-thumb { background: var(--surface-solid); box-shadow: inset 0 0 0 2px var(--text-2); }
+      .row > .gatebar { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .gate {
+        display: flex; align-items: center; justify-content: center; gap: 7px; height: 30px; padding: 0 8px;
+        border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text-1); cursor: pointer;
+        font: 500 12px/1 var(--font);
+      }
+      .gate:hover { border-color: var(--line-2); background: var(--field-hover); }
+      .gate kbd { color: var(--text-3); font: 11px/1 var(--mono); }
+      .lamp { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--track); }
+      .lamp::before {
+        content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: var(--a, 0);
+        background: var(--text-1); box-shadow: 0 0 6px var(--text-1);
+      }
+      .row > .autostatus { grid-column: 1 / -1; color: var(--text-3); font: 11px/1 var(--mono); }
+      .lockring { position: relative; }
+      .lockring::after {
+        content: ''; position: absolute; border-radius: 50%; pointer-events: none;
+        background: conic-gradient(var(--text-2) calc(var(--lock, 0) * 1turn), transparent 0);
+        mask: radial-gradient(closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+      }
+      .lamp.lockring::after { inset: -4px; }
+      .shake { animation: shake 0.3s; }
+      @keyframes shake { 25% { translate: -3px 0; } 50% { translate: 3px 0; } 75% { translate: -2px 0; } }
+
+      /* bottom actions: under a line, outside the scroll */
+      .actions { flex: none; display: flex; justify-content: space-between; padding: 8px; border-top: 1px solid var(--line); }
+      .act {
+        display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px;
+        border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer;
+      }
+      .act:hover:not(:disabled) { background: var(--field-hover); color: var(--text-1); }
+      .act:disabled { opacity: 0.4; cursor: default; }
+      .zoomrow > .zoom { grid-column: 2 / -1; }
+
+      /* music group: without a track the header leads into the DAW */
+      .mhint { display: flex; align-items: center; gap: 4px; color: var(--text-2); letter-spacing: 0.02em; text-transform: none; font-weight: 500; }
+      #mpanel .mhint svg { width: 12px; height: 12px; }
+      .music.empty > summary > svg:last-child { display: none; }
+      .music.empty > summary:hover .mhint { color: var(--text-1); }
+      .mstatus { margin: 4px 0; color: var(--text-3); font-size: 12px; }
+      .mstatus.err { color: var(--warn); }
+      .player { display: grid; gap: 4px; padding: 2px 0 8px; user-select: none; }
+      .np {
+        display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0 -8px; padding: 6px 8px; text-align: left;
+        border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer;
+      }
+      .np:hover { background: var(--field-hover); }
+      .np > span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+      #mpanel .np > svg { rotate: -90deg; color: var(--text-3); }
+      .np:hover > svg { color: var(--text-1); }
+      .cover { width: 40px; height: 40px; flex: none; border-radius: 4px; object-fit: cover; }
+      .mtitle, .martist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .mtitle { color: var(--text-1); }
+      .martist { color: var(--text-3); font-size: 12px; }
+      .transport { display: flex; align-items: center; gap: 6px; margin: 0 -8px; }
+      .transport input { flex: 1; min-width: 0; }
+      .mtime { color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+      /* help popovers (native, top layer); main position is set in panel.ts */
+      #mpanel .pop {
+        position: fixed; inset: auto; width: max-content; max-width: min(18rem, calc(100vw - 32px)); margin: 0;
+        padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--pop);
+        box-shadow: var(--shadow); color: var(--text-2); font: 13px/1.45 var(--font);
+        transition: opacity 0.12s, translate 0.12s, display 0.12s allow-discrete, overlay 0.12s allow-discrete;
+      }
+      @starting-style { #mpanel .pop:popover-open { opacity: 0; translate: 4px 0; } }
+      .pop p { margin: 0; }
+      .pop .foot { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 11px; line-height: 16px; }
+
+      @media (max-width: 599px) {
+        #mpanel { top: 8px; right: 8px; max-height: 65dvh; }
+        #mpanel { left: 8px; width: auto; }
+        #mpanel .pop { width: auto; max-width: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .marker, .shake { animation: none; }
+        #mpanel *, #mpanel .pop { transition: none; }
+      }
+      /* embed button and dialog */
+      .act.embed { flex: none; justify-content: center; margin: 0 8px 8px; }
+      #embed {
+        width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0;
+        background: var(--surface-solid); color: var(--text-1); font: 13px/1.5 var(--font);
+        border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+      }
+      #embed::backdrop { backdrop-filter: blur(6px); background: rgb(0 0 0 / 0.35); }
+      #embed > div { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 16px; }
+      #embed header { display: flex; align-items: center; justify-content: space-between; }
+      #embed h2 { margin: 0; font-size: 15px; font-weight: 600; }
+      #embed p { margin: 0; color: var(--text-2); }
+      #embed svg {
+        width: 16px; height: 16px; fill: none; stroke: currentColor;
+        stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+      }
+      #embed .seg { margin-right: auto; }
+      #embed .seg > label { grid-auto-flow: column; gap: 6px; white-space: nowrap; }
+      #embed .code { display: flex; flex-direction: column; gap: 4px; }
+      #embed .code > div { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: var(--text-2); }
+      #embed pre {
+        margin: 0; max-height: 50dvh; overflow: hidden auto; padding: 12px;
+        white-space: pre-wrap; overflow-wrap: anywhere;
+        background: var(--field); border: 1px solid var(--line); border-radius: 8px;
+        font: 12px/1.5 var(--mono); color: var(--text-1);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <section id="daw" hidden></section>
+    <div id="stats" hidden></div>
+    <div id="status" class="sr" role="status"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

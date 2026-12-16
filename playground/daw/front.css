@@ -1,0 +1,920 @@
+#daw {
+  --low: #c4593f;
+  --mid: #c0922c;
+  --high: #3f86c0;
+}
+/* the front: every row is a rack unit, instruments are chassis holding their trigger modules */
+#daw .front {
+  /* keeps the playheads and menus below the sticky top bar */
+  isolation: isolate;
+  position: relative;
+  padding: 0 16px;
+  background: #1c1d1f;
+  user-select: none;
+}
+#daw .front::before,
+#daw .front::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+  background:
+    radial-gradient(circle at 8px 11px, #0b0b0c 2.5px, transparent 3px) 0 0 /
+    16px 22px,
+    linear-gradient(90deg, #3a3c40, #5a5d62 50%, #3a3c40);
+}
+#daw .front::before {
+  left: 0;
+}
+#daw .front::after {
+  right: 0;
+}
+#daw .front .fu {
+  position: relative;
+  display: grid;
+}
+#daw .front .face {
+  position: relative;
+  min-width: 0;
+  padding: 10px 16px 10px 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+#daw .front .face::before,
+#daw .front .face::after,
+#daw .front .chassis:has(> .tmod)::after,
+#daw .front .xo::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d9dadc, #6b6e73 70%);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.6);
+}
+#daw .front .face::before {
+  top: 9px;
+}
+#daw .front .face::after {
+  bottom: 9px;
+}
+#daw .front .lane {
+  position: relative;
+  padding: 8px 10px 8px 0;
+}
+#daw .front .screen {
+  position: relative;
+  height: 100%;
+  background: #0a0b0c;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 2px 5px #000,
+    0 1px 0 rgb(255 255 255 / 0.12);
+  overflow: hidden;
+  cursor: pointer;
+}
+#daw .front canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#daw .front .ph {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #f2f2f2;
+  box-shadow: 0 0 4px #fff;
+  pointer-events: none;
+  z-index: 5;
+}
+/* a gate hit's dot, lit while the playhead passes it */
+#daw .front .hp {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff1cf;
+  box-shadow:
+    0 0 4px 1px #f6a83a,
+    0 0 10px 3px rgb(246 168 58 / 0.6);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* open, the pulse is the marker line flashing */
+#daw .front .tmod:not(.mini) .hp {
+  width: 1.5px;
+  height: calc(100% - 4px);
+  border-radius: 0;
+}
+
+/* time ruler */
+#daw .front .rul {
+  height: 18px;
+  background: #151617;
+}
+#daw .front .rul .face {
+  padding: 0;
+}
+#daw .front .rul .face::before,
+#daw .front .rul .face::after {
+  display: none;
+}
+#daw .front .rul .lane {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+#daw .front .rscreen {
+  position: relative;
+  height: 100%;
+  cursor: pointer;
+}
+
+/* silver instrument chassis */
+#daw .front .chassis {
+  color: #1b1b1b;
+  padding-bottom: 6px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.05) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(180deg, #d8d9db, #bfc1c4);
+  box-shadow: 0 2px 0 #000;
+}
+#daw .front .chassis:not(:has(.tmod)) {
+  padding-bottom: 0;
+}
+/* with triggers, the lower screw sits below them at the chassis bottom */
+#daw .front .chassis:has(> .tmod),
+#daw .front .xo {
+  position: relative;
+  padding-bottom: 12px;
+}
+#daw .front .chassis:has(> .tmod)::after,
+#daw .front .xo::after {
+  bottom: 4px;
+}
+#daw .front .chassis:has(> .tmod) > .fu > .iface::after,
+#daw .front .xface::after {
+  display: none;
+}
+#daw .front .gapu {
+  height: 12px;
+  background: #0e0f10;
+  box-shadow: inset 0 2px 4px #000;
+}
+#daw .front .nm {
+  font: italic 800 22px var(--font);
+  color: #24478f;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+#daw .front .cap {
+  font: 700 9px var(--mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #4a4d52;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#daw .front .badge {
+  font: 800 8px var(--mono);
+  letter-spacing: 0.16em;
+  background: #2b2c2e;
+  color: #e9e9e9;
+  padding: 2px 5px;
+  border-radius: 1px;
+  white-space: nowrap;
+}
+#daw .front .iface {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto 1fr;
+  column-gap: 6px;
+  padding: 8px 8px 8px 34px;
+}
+#daw .front .iface > :not(.row) {
+  grid-column: 1;
+}
+#daw .front .ttl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#daw .front .iface .addw {
+  align-self: end;
+}
+#daw .front .iface .row {
+  grid-row: 1 / 4;
+  grid-column: 2;
+  align-self: center;
+  display: flex;
+  gap: 2px;
+}
+#daw .front .iface .knob {
+  width: 42px;
+}
+#daw .front .iface .knob .kl,
+#daw .front .iface .knob .kv {
+  font: 700 8px var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #2b2c2e;
+}
+#daw .front .iface .knob .kv {
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#daw .front .iface .row.bpmcol {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  padding-right: 2px;
+}
+#daw .front .bpm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  /* grows upward to the spectrum's top edge, the buttons below stay put */
+  margin-top: -9px;
+  padding: 3px 6px 3px 5px;
+  border-radius: 2px;
+  background: radial-gradient(120% 90% at 40% 60%, #1a0e07, #070605 70%);
+  box-shadow:
+    inset 0 2px 4px #000,
+    0 1px 0 rgb(255 255 255 / 0.55);
+}
+#daw .front .tube {
+  position: relative;
+  width: 25px;
+  height: 35px;
+  border-radius: 12px 12px 3px 3px;
+  overflow: hidden;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.07),
+      rgb(255 255 255 / 0) 30%,
+      rgb(255 255 255 / 0) 70%,
+      rgb(255 255 255 / 0.05)
+    ),
+    radial-gradient(
+      80% 60% at 50% 55%,
+      rgb(255 120 30 / 0.22),
+      rgb(0 0 0 / 0) 70%
+    ),
+    #0d0908;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 220 190 / 0.12),
+    inset 0 -3px 0 #000,
+    0 1px 0 rgb(255 255 255 / 0.06);
+}
+#daw .front .tube::before {
+  content: "";
+  position: absolute;
+  inset: 3px 3px 5px;
+  border-radius: 9px 9px 1px 1px;
+  background:
+    repeating-linear-gradient(
+      60deg,
+      rgb(160 140 120 / 0.13) 0 1px,
+      transparent 1px 3px
+    ),
+    repeating-linear-gradient(
+      -60deg,
+      rgb(160 140 120 / 0.13) 0 1px,
+      transparent 1px 3px
+    );
+}
+#daw .front .tube::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 4px;
+  height: 14px;
+  border-radius: 3px;
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.16),
+    rgb(255 255 255 / 0)
+  );
+}
+#daw .front .tube i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-top: 3px;
+  font:
+    300 29px / 1 "Avenir Next Condensed",
+    "Avenir Next",
+    sans-serif;
+  font-style: normal;
+  color: rgb(140 110 90 / 0.12);
+}
+#daw .front .tube i.on {
+  z-index: 1;
+  font-weight: 400;
+  color: #ffe0b4;
+  text-shadow:
+    0 0 1px #fff4e0,
+    0 0 3px #ffa040,
+    0 0 6px #ff8020,
+    0 0 12px #ff6a10,
+    0 0 20px rgb(255 90 10 / 0.6);
+}
+#daw .front .bpm small {
+  margin-left: 2px;
+  font: 700 7.5px var(--mono);
+  letter-spacing: 0.14em;
+  color: #7a5f4c;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+#daw .front .dots {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#daw .front .dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #2b1c14;
+  box-shadow: inset 0 0 0 1px rgb(255 200 160 / 0.1);
+}
+#daw .front .dots i.on {
+  background: radial-gradient(circle, #fff1dc, #ff8a3a 60%);
+  box-shadow:
+    0 0 4px 1px #ff7a22,
+    0 0 9px rgb(255 110 30 / 0.7);
+}
+/* the count-up burns bright, then the tubes ease into a steadier glow */
+#daw .front .bpm.settled .tube i.on {
+  color: #f2c99c;
+  text-shadow:
+    0 0 1px #ffe8c8,
+    0 0 3px #ff9a3a,
+    0 0 7px rgb(255 110 25 / 0.55);
+  transition:
+    color 1.2s ease-out,
+    text-shadow 1.2s ease-out;
+}
+#daw .front .bpm.idle .tube i.on {
+  color: #9a6a48;
+  text-shadow: 0 0 4px rgb(255 110 30 / 0.35);
+}
+#daw .front .addt,
+#daw .front .sw button {
+  position: relative;
+  font: 800 10px var(--mono);
+  letter-spacing: 0.12em;
+  padding: 6px 10px 5px;
+  border: 0;
+  border-radius: 2px;
+  color: #161616;
+  background: linear-gradient(180deg, #fdfdfd, #d2d4d7);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 2px 0 #85888d,
+    0 3px 4px rgb(0 0 0 / 0.45);
+  white-space: nowrap;
+  cursor: pointer;
+}
+#daw .front .addt[aria-expanded="true"],
+#daw .front .sw button[aria-pressed="true"] {
+  transform: translateY(1px);
+  background: linear-gradient(180deg, #d4d6d9, #c4c6c9);
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 0.35),
+    0 1px 0 #85888d;
+}
+#daw .front .sw {
+  display: flex;
+  gap: 5px;
+}
+#daw .front .sw button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+}
+#daw .front .sw button::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4c5a52;
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.6);
+}
+#daw .front .sw button[aria-pressed="true"]::before {
+  background: #8ff3b4;
+  box-shadow:
+    0 0 5px #7ee0a1,
+    inset 0 0 1px #fff;
+}
+#daw .front .kb::after {
+  width: 3px;
+  height: 30%;
+  top: 2%;
+  margin-left: -1.5px;
+  box-shadow:
+    0 0 4px rgb(255 255 255 / 0.9),
+    0 0 1px #000;
+}
+#daw .front .iface .knob .kv,
+#daw .front .tmod .knob .kv {
+  font-size: 11px;
+}
+
+/* trigger modules, slotted into their instrument */
+#daw .front .tmod {
+  margin: 0 4px 5px 18px;
+  border-radius: 3px;
+  overflow: hidden;
+  color: #e6e6e6;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.55),
+    0 2px 3px rgb(0 0 0 / 0.45),
+    0 1px 0 1px rgb(255 255 255 / 0.4);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.018) 0 1px,
+      transparent 1px 3px
+    ),
+    #18191b;
+}
+#daw .front .tmod.cvmod {
+  background-color: #26313b;
+}
+#daw .front .tmod .lane {
+  padding-right: 0;
+}
+#daw .front .tmod .screen {
+  border-radius: 0;
+  margin-right: 6px;
+}
+#daw .front .tface {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  padding: 0;
+  gap: 0;
+}
+#daw .front .tface::before,
+#daw .front .tface::after {
+  display: none;
+}
+#daw .front .vert {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: italic 800 8px var(--font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f2a541;
+  background: rgb(0 0 0 / 0.3);
+  box-shadow: inset -1px 0 rgb(255 255 255 / 0.06);
+}
+#daw .front .cvmod .vert {
+  color: #62c9f2;
+}
+/* letter-spacing trails the last letter too; take it back so the letters sit in the middle */
+#daw .front .vert span {
+  margin-inline-end: -0.1em;
+}
+#daw .front .tbody {
+  padding: 8px 10px 8px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+}
+#daw .front .tname {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* the output name is a framed dropdown key; × removes the trigger */
+#daw .front .tname .pick,
+#daw .front .tname .rm {
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #3a3c40, #24262a);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 2px 0 #050505,
+    0 3px 4px rgb(0 0 0 / 0.5);
+  cursor: pointer;
+}
+#daw .front .cvmod .tname :is(.pick, .rm) {
+  background: linear-gradient(180deg, #3a4753, #26313b);
+}
+#daw .front .tname .pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 10px;
+  font: 800 14px var(--mono);
+  letter-spacing: 0.12em;
+  color: #f3f3f3;
+}
+#daw .front .tname .pick::after {
+  content: "▾";
+  font-size: 13px;
+  color: #d5d8dc;
+}
+#daw .front .tname .rm {
+  margin-left: auto;
+  align-self: flex-start;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font: 400 17px / 1 var(--font);
+  color: #d9dcdf;
+}
+#daw .front .tmod.mini .tname {
+  flex: 1;
+}
+#daw .front .tmod.mini,
+#daw .front .tmod:not(.mini) .tname {
+  cursor: pointer;
+}
+#daw .front .tmod.mini .tname .rm {
+  align-self: center;
+}
+#daw .front .tmod.mini .tname .pick {
+  padding: 3px 7px 3px 9px;
+  font-size: 13px;
+}
+#daw .front .tname .rule {
+  font: 700 9px var(--mono);
+  letter-spacing: 0.14em;
+  word-spacing: 0.25em;
+  text-transform: uppercase;
+  color: #8b8e93;
+  cursor: default;
+}
+#daw .front .cvmod .tname .rule {
+  color: #8fa1b1;
+}
+#daw .front .tmod .row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* a CV's shaping knobs sit left, its output range apart on the right */
+#daw .front .cvmod .row {
+  justify-content: flex-start;
+}
+#daw .front .cvmod .row .orange {
+  margin-left: auto;
+}
+#daw .front .tmod .knob {
+  width: auto;
+  min-width: 42px;
+  margin: 0;
+}
+#daw .front .tmod .knob .kl,
+#daw .front .tmod .knob .kv {
+  font: 700 8px var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #8b8e93;
+}
+#daw .front .tmod .knob .kv {
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #e6e6e6;
+}
+#daw .front .tmod.mini .tbody {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 10px 0 12px;
+}
+#daw .front .tmod.mini .tname .rule {
+  white-space: nowrap;
+}
+/* activity: a gate's lettering glows on a fresh hit; a CV strip fills like a meter */
+#daw .front .gatemod .vert.fire {
+  color: #ffd9a0;
+  text-shadow:
+    0 0 6px #ffb347,
+    0 0 14px #ff9a1f;
+}
+#daw .front .cvmod .vert {
+  position: relative;
+  overflow: hidden;
+}
+/* the strip is turned 180°, so its top edge is the visual bottom */
+#daw .front .cvmod .vert i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--v, 0) * 100%);
+  background: linear-gradient(
+    180deg,
+    rgb(98 201 242 / 0.55),
+    rgb(98 201 242 / 0.2)
+  );
+}
+#daw .front .cvmod .vert span {
+  position: relative;
+}
+#daw .front .tmod.mini .vert {
+  font-size: 7.5px;
+  letter-spacing: 0.08em;
+}
+
+/* the output picker, hanging from a trigger's name */
+#daw .front .omenu {
+  position: absolute;
+  z-index: 30;
+  width: 220px;
+  background: #202124;
+  border-radius: 6px;
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / 0.7),
+    0 0 0 1px #000;
+  padding: 6px;
+  font: 12px var(--font);
+}
+#daw .front .omenu .hd {
+  font: 700 9px var(--mono);
+  letter-spacing: 0.16em;
+  color: #6f7378;
+  padding: 4px 8px 6px;
+}
+#daw .front .omenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+#daw .front .omenu .it {
+  color: #e6e6e6;
+  font: 700 12px var(--mono);
+  letter-spacing: 0.1em;
+}
+#daw .front .omenu .it::before {
+  content: "";
+  width: 9px;
+}
+#daw .front .omenu .it.cur {
+  background: #3a2c14;
+  color: #ffd08a;
+}
+#daw .front .omenu .it.cur::before {
+  content: "●";
+  color: #f2a541;
+  font-size: 9px;
+}
+#daw .front .omenu.cvm .it.cur {
+  background: #12303d;
+  color: #9fe3ff;
+}
+#daw .front .omenu.cvm .it.cur::before {
+  color: #62c9f2;
+}
+#daw .front .omenu .it small {
+  margin-left: auto;
+  font: 600 10px var(--mono);
+  color: #6f7378;
+  letter-spacing: 0;
+}
+#daw .front .omenu .it.full {
+  color: #55585c;
+  cursor: default;
+}
+#daw .front .omenu button:is(:hover, :focus-visible):not(.cur, .full) {
+  background: rgb(255 255 255 / 0.06);
+  outline: none;
+}
+#daw .front .omenu .sep {
+  height: 1px;
+  background: #34363a;
+  margin: 5px 2px;
+}
+/* the one-step add list: outputs grouped by kind */
+#daw .front .amenu {
+  width: 236px;
+  padding: 6px 6px 8px;
+}
+#daw .front .amenu .hd {
+  padding-bottom: 2px;
+}
+#daw .front .amenu .grp {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px 4px;
+}
+#daw .front .amenu .gk {
+  font: 800 9px var(--mono);
+  letter-spacing: 0.2em;
+  color: #f2a541;
+}
+#daw .front .amenu .cv .gk {
+  color: #62c9f2;
+}
+#daw .front .amenu .grp em {
+  font: 600 10px var(--font);
+  font-style: normal;
+  color: #7d8187;
+}
+#daw .front .amenu .it.full small {
+  color: #55585c;
+}
+
+/* the Crossover: a cream chassis with a printed frequency scale, the bands slotted in */
+#daw .front .xo {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.06) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(180deg, #ece8dc, #d6cfbd);
+  box-shadow: 0 2px 0 #000;
+}
+#daw .front .xo .chassis {
+  margin: 0 4px 6px 18px;
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.4),
+    0 2px 3px rgb(0 0 0 / 0.35);
+}
+#daw .front .xface .badge {
+  background: #1f3f7a;
+}
+#daw .front .xface .cap {
+  color: #6b6250;
+}
+#daw .front .xl {
+  padding: 8px 24px 8px 10px;
+}
+#daw .front .scale {
+  position: relative;
+  height: 100%;
+}
+#daw .front .scale .names {
+  position: relative;
+  z-index: 1;
+}
+#daw .front .scale .names span {
+  position: absolute;
+  top: 44px;
+  transform: translateX(-50%);
+  color: rgb(255 255 255 / 0.95);
+  font: 800 10px var(--mono);
+  letter-spacing: 0.22em;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.3);
+}
+#daw .front .scale .track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40px;
+  height: 20px;
+  display: flex;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.5);
+}
+#daw .front .scale .track i {
+  display: block;
+  height: 100%;
+  flex: none;
+}
+#daw .front .scale .track i:last-child {
+  flex: 1;
+}
+#daw .front .scale .ticks span {
+  position: absolute;
+  top: 20px;
+  transform: translateX(-50%);
+  font: 600 9px var(--mono);
+  color: #6b6250;
+  padding: 0 0 7px;
+}
+#daw .front .scale .ticks span::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 1px;
+  height: 5px;
+  background: #6b6250;
+}
+#daw .front .cap2 {
+  position: absolute;
+  top: 32px;
+  width: 22px;
+  height: 36px;
+  margin-left: -11px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #f6f6f6, #b9bbbe);
+  box-shadow:
+    0 2px 3px rgb(0 0 0 / 0.55),
+    inset 0 -2px 0 rgb(0 0 0 / 0.15);
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 1;
+}
+#daw .front .cap2::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 16px;
+  height: 2px;
+  background: #1b1b1b;
+}
+#daw .front .scale .val {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  font: 700 10px var(--mono);
+  color: #1b1b1b;
+  white-space: nowrap;
+}
+
+/* the empty unit */
+#daw .front .blank {
+  position: relative;
+  height: 206px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.022) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(180deg, #2d2f32, #222326);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 2px 0 #000;
+}
+#daw .blank .sc {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d9dadc, #6b6e73 70%);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.6);
+}
+#daw .blank .sc::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  top: 4px;
+  height: 1px;
+  background: rgb(0 0 0 / 0.45);
+  transform: rotate(35deg);
+}
+#daw .blank .vent {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template-columns: repeat(3, 230px);
+  gap: 12px 26px;
+}
+#daw .blank .vent b {
+  height: 7px;
+  border-radius: 4px;
+  background: #070708;
+  box-shadow:
+    inset 0 2px 2px #000,
+    0 1px 0 rgb(255 255 255 / 0.08);
+}

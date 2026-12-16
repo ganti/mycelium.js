@@ -1,0 +1,414 @@
+import { hash01 } from '../noise';
+import { NUCLEUS_VARIANTS, type Palette } from '../options';
+import type { Growth } from '../sim/growth';
+import type { Modulation } from '../sim/modulation';
+import { lateralRoom, type Transport } from '../sim/transport';
+import { glow, ofHypha, WALL, WOBBLE } from './hyphae';
+import { GLOW_LEVELS, type Sprites } from './sprites';
+
+const ASPECT = 3.8 / 5.4; // nucleus short axis / long axis
+const DRAWN = 1.4; // sprite box / visible core (soft edge)
+const MAX_FILL = 0.6; // visible short axis ≤ this × local width
+const TIP_BODY = 1.5; // solid bright apex length behind the dome, in widths
+const TIP_FADE = 4; // red fading back into the tube, in widths
+const ANGLE_WOBBLE = (8 * Math.PI) / 180; // angle wobble amplitude
+// burst swell at full glow (a carried nucleus), easing back as the glow fades: mostly along
+// the tube, since across it the cap leaves little room
+const SWELL_LONG = 0.5;
+const SWELL_SHORT = 0.1;
+// a nucleus's drawn reach from its centre, in sprite radii × size: DRAWN, swell and stretch at most
+const REACH = 4;
+
+/** Camera: screen (CSS px) = world × zoom + (ox, oy). */
+export type View = { zoom: number; ox: number; oy: number };
+const IDENTITY: View = { zoom: 1, ox: 0, oy: 0 };
+const GLOW_MAX = 35; // longest fusion glow: life 30 s + fade 5 s
+const SENS_SALT = 0x6a09e667;
+const SENS_MIN = 0.4;
+
+/** How strongly nucleus `uid` takes the glow, swell and pulse: 0.8–1 for 80 %, the rest 0.4–0.7. */
+export function sensitivity(uid: number): number {
+  const h = hash01(uid, SENS_SALT);
+  return h < 0.8 ? 0.8 + 0.2 * (h / 0.8) : SENS_MIN + 0.3 * ((h - 0.8) / 0.2);
+}
+
+/**
+ * Nuclei, growing tips and fading fusion glows. `time` is the simulation time (s) the
+ * fusion glows age by; omitted, none is drawn. `mod` (glow, swell, pulse, flash, m, P) is neutral when omitted.
+ */
+export function drawLive(
+  ctx: CanvasRenderingContext2D,
+  g: Growth,
+  tr: Transport,
+  sprites: Sprites,
+  palette: Palette,
+  width: number,
+  height: number,
+  pixelRatio = 1,
+  view: View = IDENTITY,
+  time = Number.POSITIVE_INFINITY,
+  mod?: Modulation,
+): void {
+  const pr = pixelRatio;
+  ctx.setTransform(pr, 0, 0, pr, 0, 0); // draw in CSS px
+  ctx.clearRect(0, 0, width + 1, height + 1); // +1: the bitmap is round(width × pr) px
+  const k = pr * view.zoom;
+  const ex = pr * view.ox;
+  const ey = pr * view.oy;
+  ctx.globalCompositeOperation = 'lighter';
+  const glowCv = mod ? mod.state.glow : 0;
+  const swell = mod ? mod.state.swell : 0;
+  const pulse = mod ? mod.state.pulse : 0;
+  const speed = mod ? mod.m * mod.P : 1;
+
+  let mw = 0;
+  if (tr.count > 0)
+    for (let s = 0; s < g.segWidth.length; s++)
+      mw = Math.max(mw, g.segWidth[s]);
+  // the longest footprint along an under tube: (w/2)/sin, sin at least 0.15
+  const far = mw / 0.3;
+  const wallW = WALL * sprites.scale;
+
+  for (let i = 0; i < tr.count; i++) {
+    const sg = tr.seg[i];
+    // out of focus (|z| → 1) is dimmer
+    const a = 0.75 + 0.25 * (1 - Math.abs(tr.z[i]));
+    // hidden under a bridge: clipped out of the over tubes on the segments within any footprint's reach
+    // shortcut: the over tube is taken as straight across a footprint; upgrade if bends show seams
+    const x = tr.x[i] + tr.ox[i];
+    const y = tr.y[i] + tr.oy[i];
+    const r = REACH * sprites.radius * tr.size[i];
+    clips = 0;
+    clipUnder(ctx, g, sg, x, y, r, wallW, k, ex, ey);
+    sideClip(ctx, g, sg, 1, x, y, r, wallW, k, ex, ey, far + r);
+    sideClip(ctx, g, sg, 0, x, y, r, wallW, k, ex, ey, far + r);
+    drawNucleus(
+      ctx,
+      g,
+      tr,
+      sprites,
+      i,
+      k,
+      ex,
+      ey,
+      a * tr.fade[i],
+      glowCv,
+      swell,
+      pulse,
+      speed,
+    );
+    if (clips) ctx.restore();
+  }
+  ctx.setTransform(k, 0, 0, k, ex, ey);
+
+  // shortcut: one gradient per tip per frame allocates for the instance's life with renewal > 0;
+  // cache a gradient under a per-tip transform if profiles show GC pauses.
+  // A tip is the tube's own end (a bright dome, a solid apex, red fading back); it follows the
+  // hypha back through its kinks at the lumen's width, so it never leaves the tube.
+  const wall = 2 * WALL * sprites.scale;
+  ctx.globalAlpha = 1;
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = palette.tip;
+  for (let i = 0; i < g.tips.length; i++) {
+    const t = g.tips[i];
+    const h = t.hypha;
+    const last = incoming(g, t.node, h);
+    if (last < 0) continue; // a fresh bud: no tube yet
+    const x = g.nodeX[t.node];
+    const y = g.nodeY[t.node];
+    const tw = g.segWidth[last];
+    const len = g.hyphaLength[h]; // never draw back past the bud
+    const body = Math.min(tw * TIP_BODY, len);
+    const fade = Math.min(tw * TIP_FADE, len);
+    // the path back along the hypha, `fade` px long; the narrowest piece sets the width
+    let minW = tw;
+    let left = fade;
+    let n = t.node;
+    let ex = x;
+    let ey = y;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let s = last; s >= 0 && left > 0; s = incoming(g, n, h)) {
+      const a = g.segA[s];
+      const sl = g.segLen[s];
+      minW = Math.min(minW, g.segWidth[s]);
+      const f = sl > left ? left / sl : 1;
+      ex = g.nodeX[n] + (g.nodeX[a] - g.nodeX[n]) * f;
+      ey = g.nodeY[n] + (g.nodeY[a] - g.nodeY[n]) * f;
+      ctx.lineTo(ex, ey);
+      left -= sl;
+      n = a;
+    }
+    // the lumen: the drawn wall wobbles the outer width by up to −6 %
+    const lw = (1 - WOBBLE) * minW - wall;
+    if (lw <= 0) continue;
+    ctx.lineWidth = lw;
+    if (fade > body) {
+      const grad = ctx.createLinearGradient(x, y, ex, ey);
+      grad.addColorStop(0, palette.tip);
+      grad.addColorStop(body / fade, palette.tip);
+      grad.addColorStop(1, 'rgba(0,0,0,0)'); // adds nothing under 'lighter'
+      ctx.strokeStyle = grad;
+    } else ctx.strokeStyle = palette.tip;
+    ctx.stroke();
+    const an = Math.atan2(y - g.nodeY[g.segA[last]], x - g.nodeX[g.segA[last]]);
+    ctx.beginPath();
+    ctx.arc(x, y, lw / 2, an - Math.PI / 2, an + Math.PI / 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Fusion glows: full for a keyed 3–30 s, then a smoothstep fade over 1.5–5 s.
+  // fusionTime is sorted: binary-search the first fusion younger than GLOW_MAX.
+  // A flash lights every living fusion in view, older ones too, at max(own glow, flash).
+  const flash = mod && mod.state.flash > 0.01 ? mod.state.flash : 0;
+  const ft = g.fusionTime;
+  let lo = 0;
+  let hi = ft.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (time - ft[mid] < GLOW_MAX) hi = mid;
+    else lo = mid + 1;
+  }
+  for (let i = flash > 0 ? 0 : lo; i < ft.length; i++) {
+    // a dying or dead fusion has no glow (`?.`: hand-built test graphs carry no death fields)
+    if (g.segDeath?.[g.fusionSeg[i]] >= 0) continue;
+    const key = g.fusionKey[i];
+    const u =
+      (time - ft[i] - (3 + 27 * hash01(key, 4))) / (1.5 + 3.5 * hash01(key, 5));
+    let f = u >= 1 ? 0 : u <= 0 ? 1 : 1 - u * u * (3 - 2 * u);
+    const n = g.fusionNode[i];
+    let r = 1.5 * g.fusionWidth[i];
+    // a flash lights a fusion with a halo up to twice its own glow's size
+    if (
+      flash > f &&
+      inView(g.nodeX[n], g.nodeY[n], r * (1 + flash), view, width, height)
+    ) {
+      f = flash;
+      r *= 1 + flash;
+    }
+    if (f <= 0) continue; // spent; a later fusion may still shine
+    glow(ctx, sprites.glow, key, g.nodeX[n], g.nodeY[n], r, f);
+  }
+  if (flash <= 0) return;
+
+  // A flash also lights every living branch point (a branch's first segment starts at its bud
+  // node) and crossing.
+  for (let s = 0; s < g.segA.length; s++) {
+    const h = g.segHypha[s];
+    const ps = g.hyphaParentSeg[h];
+    if (ps < 0 || Math.abs(g.segPos[s] - g.segLen[s]) >= 1e-6) continue;
+    if (g.segDeath?.[s] >= 0) continue;
+    const n = g.segA[s];
+    const r = 1.5 * (1 + flash) * Math.max(g.segWidth[s], g.segWidth[ps]);
+    if (!inView(g.nodeX[n], g.nodeY[n], r, view, width, height)) continue;
+    glow(ctx, sprites.glow, g.hyphaKey[h], g.nodeX[n], g.nodeY[n], r, flash);
+  }
+  for (let c = 0; c < g.crossOver.length; c++) {
+    const o = g.crossOver[c];
+    const u = g.crossUnder[c];
+    if (g.segDeath?.[o] >= 0 || g.segDeath?.[u] >= 0) continue;
+    const r = 1.5 * (1 + flash) * Math.max(g.segWidth[o], g.segWidth[u]);
+    if (!inView(g.crossX[c], g.crossY[c], r, view, width, height)) continue;
+    glow(ctx, sprites.glow, g.crossKey[c], g.crossX[c], g.crossY[c], r, flash);
+  }
+}
+
+/** Whether a glow of base radius r at world (x, y) reaches the view; glow() draws up to 1.4 r. */
+function inView(
+  x: number,
+  y: number,
+  r: number,
+  view: View,
+  width: number,
+  height: number,
+): boolean {
+  const m = 1.4 * r * view.zoom;
+  const sx = x * view.zoom + view.ox;
+  const sy = y * view.zoom + view.oy;
+  return sx > -m && sx < width + m && sy > -m && sy < height + m;
+}
+
+/** The segment of hypha h that ends at `node`, or -1. */
+function incoming(g: Growth, node: number, h: number): number {
+  const segs = g.nodeSegs[node];
+  for (let k = 0; k < segs.length; k++) {
+    const s = segs[k];
+    if (g.segB[s] === node && g.segHypha[s] === h) return s;
+  }
+  return -1;
+}
+
+/**
+ * clipUnder over the pieces of s's hypha before (end 1) or after (end 0) it, while the joint
+ * between them lies within `lim` of (x, y).
+ */
+function sideClip(
+  ctx: CanvasRenderingContext2D,
+  g: Growth,
+  s: number,
+  end: number,
+  x: number,
+  y: number,
+  r: number,
+  wall: number,
+  k: number,
+  ex: number,
+  ey: number,
+  lim: number,
+): void {
+  const h = g.segHypha[s];
+  for (;;) {
+    const n = end ? g.segA[s] : g.segB[s];
+    if (Math.hypot(g.nodeX[n] - x, g.nodeY[n] - y) > lim) return;
+    s = ofHypha(g, n, h, end);
+    if (s < 0) return;
+    clipUnder(ctx, g, s, x, y, r, wall, k, ex, ey);
+  }
+}
+
+// clips on the nucleus being drawn; its first clip saves the context
+let clips = 0;
+
+/**
+ * Clips the nucleus at (x, y), reaching r, out of each tube crossing over segment s within its
+ * reach: the over tube's outer band (widest wobble) where it overlaps s's tube, in device px.
+ */
+function clipUnder(
+  ctx: CanvasRenderingContext2D,
+  g: Growth,
+  s: number,
+  x: number,
+  y: number,
+  r: number,
+  wall: number,
+  k: number,
+  ex: number,
+  ey: number,
+): void {
+  if (g.segCross[s] < 0) return;
+  const sl = g.segLen[s] || 1;
+  const ux = (g.nodeX[g.segB[s]] - g.nodeX[g.segA[s]]) / sl;
+  const uy = (g.nodeY[g.segB[s]] - g.nodeY[g.segA[s]]) / sl;
+  // the under tube's widest outer half; with the wall, as the bridge reads it
+  const uw = (g.segWidth[s] / 2) * (1 + WOBBLE) + wall;
+  for (let c = g.segCross[s]; c >= 0; c = g.crossNext[c]) {
+    const o = g.crossOver[c];
+    const ol = g.segLen[o] || 1;
+    const vx = (g.nodeX[g.segB[o]] - g.nodeX[g.segA[o]]) / ol;
+    const vy = (g.nodeY[g.segB[o]] - g.nodeY[g.segA[o]]) / ol;
+    const dx = x - g.crossX[c];
+    const dy = y - g.crossY[c];
+    const ow = (g.segWidth[o] / 2) * (1 + WOBBLE);
+    // the span along the over tube where the two tubes overlap
+    const sin = Math.max(0.15, Math.abs(ux * vy - uy * vx));
+    const len = (uw + ow * Math.abs(ux * vx + uy * vy)) / sin;
+    if (
+      Math.abs(dx * vy - dy * vx) > ow + r ||
+      Math.abs(dx * vx + dy * vy) > len + r
+    )
+      continue;
+    if (clips++ === 0) {
+      ctx.save();
+      ctx.resetTransform();
+    }
+    // the nucleus's box minus the band (even-odd)
+    ctx.beginPath();
+    ctx.rect((x - r) * k + ex, (y - r) * k + ey, 2 * r * k, 2 * r * k);
+    for (let j = 0; j < 4; j++) {
+      const t = j === 1 || j === 2 ? len : -len;
+      const n = j < 2 ? ow : -ow;
+      const px = (g.crossX[c] + vx * t - vy * n) * k + ex;
+      const py = (g.crossY[c] + vy * t + vx * n) * k + ey;
+      if (j) ctx.lineTo(px, py);
+      else ctx.moveTo(px, py);
+    }
+    ctx.closePath();
+    ctx.clip('evenodd');
+  }
+}
+
+/**
+ * Draws nucleus i at alpha a0 and glow min(1, burst glow + s·(glow CV + 0.4·pulse)): a cross-fade
+ * of the two nearest baked glow levels in one box, so integer levels match the single baked draw
+ * under 'lighter'.
+ * The box: size, squish, swell, stretch, wobble, focus, angle and the tube cap.
+ */
+function drawNucleus(
+  ctx: CanvasRenderingContext2D,
+  g: Growth,
+  tr: Transport,
+  sprites: Sprites,
+  i: number,
+  k: number,
+  ex: number,
+  ey: number,
+  a0: number,
+  glowCv: number,
+  swell: number,
+  pulse: number,
+  speed: number,
+): void {
+  const sens = sensitivity(tr.uid[i]);
+  const w = g.segWidth[tr.seg[i]];
+  const sh = tr.shape[i];
+  const focus = 0.9 + 0.1 * (1 - Math.abs(tr.z[i])); // out of focus is smaller
+  let long = 2 * sprites.radius * DRAWN * tr.size[i] * focus;
+  let short = long * ASPECT * (1 - tr.squish[i]) * (1 + 0.1 * Math.sin(sh));
+  const s = sprites.scale;
+  // thin tubes: keep the wall (1.2) and a gap (0.4) on both sides
+  const cap = Math.min(MAX_FILL * w, Math.max(0.3 * w, w - 3.2 * s)) * DRAWN;
+  // off-centre by lat · room: the box across the tube between the walls
+  const side =
+    (w - 2.4 * s - 2 * Math.abs(tr.lat[i]) * lateralRoom(w, tr.size[i], s)) *
+    DRAWN;
+  // rounded before the burst swell and the division, so their elongation still shows;
+  // toward the cap at most, so the cap never shortens a swollen nucleus below neutral
+  short += sens * swell * (Math.min(long, Math.min(cap, side)) - short);
+  // the swell CV's and pulse's growth, the burst swell and the division stretch: the largest
+  // one per axis, not their product
+  const sv = sens * (0.5 * swell + 0.25 * pulse);
+  const gl = Math.min(1, tr.glow[i]);
+  long *= 1 + Math.max(sv, 0.5 * tr.split[i], SWELL_LONG * gl * gl);
+  short *= 1 + Math.max(sv, SWELL_SHORT * gl * gl);
+  // stretched along the motion when fast
+  long *= 1 + 0.35 * Math.min(1, (Math.abs(tr.vel[i]) * speed) / (60 * s));
+  const wob = ANGLE_WOBBLE * Math.sin(0.7 * sh);
+  // tilted by the wobble, the long axis also reaches across the tube
+  const lim = Math.min(
+    cap,
+    side / Math.hypot((long / short) * Math.sin(wob), Math.cos(wob)),
+  );
+  if (short > lim) {
+    long *= lim / short;
+    short = lim;
+  }
+  const an = tr.angle[i] + wob;
+  const c = Math.cos(an);
+  const sn = Math.sin(an);
+  ctx.setTransform(
+    c * k,
+    sn * k,
+    -sn * k,
+    c * k,
+    (tr.x[i] + tr.ox[i]) * k + ex,
+    (tr.y[i] + tr.oy[i]) * k + ey,
+  );
+  const L = Math.min(1, gl + sens * (glowCv + pulse)) * (GLOW_LEVELS - 1);
+  const lo = Math.floor(L);
+  const f = L - lo;
+  const v = lo * NUCLEUS_VARIANTS + tr.bucket[i];
+  ctx.globalAlpha = a0 * (1 - f);
+  ctx.drawImage(sprites.nucleus[v], -long / 2, -short / 2, long, short);
+  if (f > 0) {
+    ctx.globalAlpha = a0 * f;
+    ctx.drawImage(
+      sprites.nucleus[v + NUCLEUS_VARIANTS],
+      -long / 2,
+      -short / 2,
+      long,
+      short,
+    );
+  }
+}
