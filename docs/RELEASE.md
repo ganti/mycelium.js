@@ -2,6 +2,8 @@
 
 Status: planned, not yet published.
 
+The files below are already on `develop` (package.json with the `release` script, `scripts/next-version.js` and its test, `.github/workflows/publish.yml`), but nothing has run them yet. Before step 1, reread each of them against this plan and fix any difference: this plan is what puts them into use.
+
 ## Decisions
 
 - Package name `mycelium` (no `.js`); the repo stays `mycelium.js`. First version 1.0.0.
@@ -37,7 +39,7 @@ Status: planned, not yet published.
 
 ## Steps (after "ready")
 
-1. Finish the files above, then run check, test, build, check:package and a pack dry run. Commit on `npm`, open a PR into develop, then the develop→main PR.
+1. Reread the files above and check them against this plan, then run check, test, build, check:package and a pack dry run. Commit on `npm`, open a PR into develop, then the develop→main PR.
 2. User: first publish by hand from a clean main checkout, `npm publish` with the 2FA code. This gives 1.0.0. It must be manual, because npm offers Trusted Publisher only for a package that already exists.
 3. User: on npmjs.com, open package mycelium → Settings → Trusted Publisher → GitHub Actions. Owner `ganti`, repo `mycelium.js`, workflow `publish.yml`, no environment. Then Publishing access → require 2FA and disallow tokens.
 4. Create the v1.0.0 tag and release by hand for the first publish: `gh release create v1.0.0 --target main --generate-notes`.
