@@ -1,6 +1,6 @@
 # docs/music
 
-Demo tracks for the audio analyzer playground (`npm run dev:audio`). The tracks are committed so the published playground can play them; the npm package ships only `dist/`, so they are never packed.
+Demo tracks for the playground's DAW (`npm run dev`, then press D). The tracks are committed so the published playground can play them; the npm package ships only `dist/`, so they are never packed.
 
 ## What is read from each file
 
