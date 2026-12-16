@@ -28,9 +28,9 @@ interface HitSlots extends Hits {
   readonly age: Float64Array;
   readonly peak: Float64Array;
   readonly tau: Float64Array;
-  /** [strongest envelope, rise, hold, dt, pending strength]: a double passed to or returned from a function boxes. */
+  /** [strongest envelope, rise, hold, dt, pending strength]: doubles in typed arrays, as a non-inlined call boxes double arguments and results. */
   readonly io: Float64Array;
-  /** [seed for the pick draws, hit counter]: the seed is not a Smi, so an argument would box. */
+  /** [seed for the pick draws, hit counter] */
   readonly key: Int32Array;
 }
 export interface Modulation {
@@ -172,8 +172,8 @@ export function createModulation(
   let rand = createRandom(seed ^ AUTO_SALT);
   const pulses = createHits(PULSE_RISE, 0);
   const flashes = createHits(0, FLASH_HOLD);
-  pulses.key[0] = seed ^ PULSE_SALT;
-  flashes.key[0] = seed ^ FLASH_SALT;
+  freeHits(pulses, seed ^ PULSE_SALT);
+  freeHits(flashes, seed ^ FLASH_SALT);
   // object fields, not closure lets: a double stored in a closure slot allocates
   const c = {
     t: 0,

@@ -111,16 +111,16 @@ describe('modulation', () => {
     });
     expect(peak).toBeLessThanOrEqual(1);
     expect(mod.state.pulse).toBeLessThan(0.02);
+    // a frame with no steps keeps the latched hit for the next step
+    mod.latch({ pulse: 0.6 });
+    mod.step(STEP);
+    expect(mod.state.pulse).toBeGreaterThan(0);
+
     mod.reset(1);
     mod.latch({ pulse: 1 });
     mod.latch({ pulse: 1 });
     mod.step(STEP);
     expect(Array.from(mod.pulses.env).filter((e) => e > 0)).toHaveLength(1);
-
-    // a frame with no steps keeps the latched hit for the next step
-    mod.latch({ pulse: 0.6 });
-    mod.step(STEP);
-    expect(mod.state.pulse).toBeGreaterThan(0);
   });
 
   it('a boolean gate is a full hit, false nothing', () => {

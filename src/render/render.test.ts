@@ -1299,6 +1299,16 @@ describe('render', () => {
     expect(off).toBeGreaterThan(0);
   });
 
+  it('a pulse does not light a nucleus on a dying hypha', () => {
+    const b = busy();
+    const { g, tr } = b;
+    const i = levels(b).findIndex((n) => n.a > 0);
+    g.hyphaDeath[g.segHypha[tr.seg[i]]] = 0;
+    const off = perNucleus(drawn(b), tr.count)[i];
+    const on = perNucleus(drawn(b, modOf({}, 1, [[1, 1, 5]])), tr.count)[i];
+    expect(on).toEqual(off);
+  });
+
   it('overlapping pulse hits: a nucleus takes the brighter', () => {
     const b = busy();
     const two = drawn(

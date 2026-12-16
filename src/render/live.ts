@@ -98,7 +98,8 @@ export function drawLive(
     sideClip(ctx, g, sg, 0, x, y, r, wallW, k, ex, ey, far + r);
     const key = g.hyphaKey[g.segHypha[sg]];
     let pulse = 0;
-    for (let j = 0; j < HITS; j++)
+    const dying = g.hyphaDeath?.[g.segHypha[sg]] >= 0;
+    for (let j = 0; j < HITS && !dying; j++)
       if (
         ps.env[j] > Math.max(LIVE, pulse) &&
         (picked(ps, j, key, 0) || pulseFb[j] === key)
@@ -283,10 +284,7 @@ function branchPoint(g: Growth, s: number): boolean {
   );
 }
 
-/**
- * For each live hit whose pick holds no living element, the one with the smallest hash: into
- * pulseFb (living hyphae) and flashFbKey/flashFbKind (living junctions).
- */
+/** For each live hit whose pick holds no living element, the smallest-hash one: into pulseFb and flashFbKey/Kind. */
 function fallbacks(g: Growth, ps: Hits, fs: Hits): void {
   for (let k = 0; k < HITS; k++) {
     pulseFb[k] = -1;
