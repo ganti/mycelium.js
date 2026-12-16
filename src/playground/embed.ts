@@ -6,8 +6,6 @@ import {
 } from '../audio/index';
 import { toModulate, toOptions, type Values } from './fields';
 
-/** Where embeds load mycelium from; `@<version>/dist/…` is appended. */
-export const CDN_BASE = 'https://cdn.jsdelivr.net/npm/mycelium';
 const json = (x: unknown) => JSON.stringify(x, null, 2).replace(/\n/g, '\n  ');
 
 /** The copy-ready embed snippet for the current settings; `music` null means no music. */
@@ -15,7 +13,6 @@ export function embedCode(
   v: Values,
   music: MusicConfig | null,
   href: string,
-  version: string,
 ): string {
   const pinned = Object.fromEntries(
     Object.entries(
@@ -29,11 +26,9 @@ export function embedCode(
     ...(music ? [`  <audio src="${SONG_PLACEHOLDER}"></audio>`] : []),
     '</div>',
     '<script type="module">',
-    `  import { createMycelium } from '${CDN_BASE}@${version}/dist/mycelium.js';`,
+    `  import { createMycelium } from '${new URL('mycelium.js', href)}';`,
     ...(music
-      ? [
-          `  import { attachMusic } from '${CDN_BASE}@${version}/dist/audio.js';`,
-        ]
+      ? [`  import { attachMusic } from '${new URL('audio.js', href)}';`]
       : []),
     "  const el = document.getElementById('mycelium');",
     `  const m = createMycelium(el, ${json(toOptions(v))});`,

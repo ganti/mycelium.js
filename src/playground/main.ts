@@ -1,4 +1,3 @@
-import { version } from '../../package.json';
 import {
   attachMusic,
   fromHash,
@@ -133,12 +132,7 @@ const panel = createPanel(
       openEmbed({
         hasMusic: handle !== null,
         code: (on) =>
-          embedCode(
-            v,
-            on ? (music ?? linkConfig()) : null,
-            location.href,
-            version,
-          ),
+          embedCode(v, on ? (music ?? linkConfig()) : null, location.href),
       });
     },
   },
