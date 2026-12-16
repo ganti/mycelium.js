@@ -60,7 +60,10 @@ const say = (t: string) => {
 };
 
 const flushHash = () => history.replaceState(null, '', `#${encodeHash(v)}`);
+// A bare URL stays bare through boot, so each reload grows a new seed until the first change pins it.
+let linked = location.hash.length > 1;
 function writeHash() {
+  if (!linked) return;
   clearTimeout(hashTimer);
   hashTimer = setTimeout(flushHash, 250);
 }
@@ -427,6 +430,7 @@ if (v.music === '1') {
   const t = TRACKS.find((x) => x.name === v['daw.track']);
   if (t) pickDemo(t, typeof v['daw.dev'] !== 'string');
 }
+linked = true;
 
 // the DAW's track list then shows real covers and titles at once
 addEventListener('load', () => {
