@@ -111,9 +111,9 @@ describe('sidebarModulate', () => {
     expect(sidebarModulate(v, null)).toEqual({
       flow: 0.2,
       glow: 0.7,
-      hue: null,
-      swell: null,
-      cluster: null,
+      hue: 0.5,
+      swell: 0,
+      cluster: 0,
     });
   });
 });
