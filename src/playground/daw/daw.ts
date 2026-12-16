@@ -949,10 +949,13 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   }
 
   let listEl: HTMLElement | null = null;
+  let arrowEl: HTMLElement | null = null;
   function closeList() {
     if (!listEl) return;
     listEl.remove();
     listEl = null;
+    arrowEl?.remove();
+    arrowEl = null;
     libBtn.setAttribute('aria-expanded', 'false');
   }
   libBtn.onclick = () => {
@@ -974,6 +977,19 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     root.append(el);
     listEl = el;
     libBtn.setAttribute('aria-expanded', 'true');
+    const firstOpt = el.querySelector('[role=option]');
+    if (picking && firstOpt) {
+      arrowEl = document.createElement('div');
+      arrowEl.className = 'pickarrow';
+      arrowEl.setAttribute('aria-hidden', 'true');
+      arrowEl.innerHTML =
+        '<svg width="64" height="28" viewBox="0 0 64 28" fill="currentColor"><path d="M0 14 L20 0 V9 H64 V19 H20 V28 Z"/></svg><span>Pick a track to start</span>';
+      const lr = el.getBoundingClientRect();
+      const or = firstOpt.getBoundingClientRect();
+      arrowEl.style.left = `${lr.right + scrollX + 14}px`;
+      arrowEl.style.top = `${or.top + or.height / 2 + scrollY}px`;
+      root.append(arrowEl);
+    }
     for (const b of el.querySelectorAll<HTMLButtonElement>('[role=option]')) {
       const img = b.querySelector('img') as HTMLImageElement;
       trackTags(deps.tracks[Number(b.dataset.k)].url).then((id) => {

@@ -7,6 +7,7 @@ import {
   toHash,
 } from '../audio/index';
 import { createMycelium, type Mycelium } from '../index';
+import { trackTags } from './covers';
 import { createDaw, type DawTrack } from './daw/daw';
 import { fit as fitTriggers } from './daw/fit';
 import { embedCode } from './embed';
@@ -416,3 +417,8 @@ if (v.music === '1') {
   const t = TRACKS.find((x) => x.name === v['daw.track']);
   if (t) pickDemo(t, typeof v['daw.dev'] !== 'string');
 }
+
+// the DAW's track list then shows real covers and titles at once
+addEventListener('load', () => {
+  for (const t of TRACKS) trackTags(t.url);
+});
