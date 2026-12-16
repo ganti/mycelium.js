@@ -1,7 +1,23 @@
 {
-  "name": "mycelium.js",
-  "version": "0.0.0",
+  "name": "mycelium",
+  "version": "1.0.0",
   "description": "Randomly growing mycelium with flowing nuclei, drawn on canvas.",
+  "keywords": [
+    "mycelium",
+    "fungi",
+    "canvas",
+    "generative-art",
+    "animation",
+    "audio-reactive",
+    "music-visualizer"
+  ],
+  "author": "ganti (https://github.com/ganti)",
+  "homepage": "https://ganti.github.io/mycelium.js/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ganti/mycelium.js.git"
+  },
+  "bugs": "https://github.com/ganti/mycelium.js/issues",
   "license": "MIT",
   "type": "module",
   "exports": {
