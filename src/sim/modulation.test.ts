@@ -111,6 +111,11 @@ describe('modulation', () => {
     });
     expect(peak).toBeLessThanOrEqual(1);
     expect(mod.state.pulse).toBeLessThan(0.02);
+    mod.reset(1);
+    mod.latch({ pulse: 1 });
+    mod.latch({ pulse: 1 });
+    mod.step(STEP);
+    expect(Array.from(mod.pulses.env).filter((e) => e > 0)).toHaveLength(1);
 
     // a frame with no steps keeps the latched hit for the next step
     mod.latch({ pulse: 0.6 });
@@ -136,6 +141,9 @@ describe('modulation', () => {
       m.latch({ pulse: 1, flash: 1, burst: 1 });
       if (prevFlash < 1 && m.state.flash === 1) flashHits++;
       prevFlash = m.state.flash;
+      expect(Math.max(...m.pulses.env, ...m.flashes.env)).toBeLessThanOrEqual(
+        1,
+      );
     });
     expect(flashHits).toBeGreaterThan(1);
     expect(flashHits).toBeLessThanOrEqual(7);
@@ -226,7 +234,97 @@ describe('modulation', () => {
     expect(mod.state.burst).toBe(0);
     expect(mod.state.pulse).toBe(0);
     expect(mod.state.flash).toBe(0);
+    expect(Math.max(...mod.pulses.env, ...mod.flashes.env)).toBe(0);
     run(1);
     expect(mod.state.glow).toBe(0.9);
+  });
+});
+
+describe('gate hits', () => {
+  it('each hit draws its own share 0.2–0.33 and fade τ 0.15–0.35 s', () => {
+    const { mod } = make(3, false, false);
+    const shares: number[] = [];
+    const taus: number[] = [];
+    for (let k = 0; k < 30; k++) {
+      mod.latch({ pulse: 1 });
+      mod.step(STEP);
+      const slot = Array.from(mod.pulses.env).findIndex((e) => e > 0);
+      shares.push(mod.pulses.share[slot]);
+      let t = STEP;
+      while (mod.pulses.env[slot] >= Math.exp(-1) || t <= 0.03) {
+        mod.step(STEP);
+        t += STEP;
+      }
+      taus.push(t - 0.03);
+      for (let i = 0; i < 120; i++) mod.step(STEP);
+    }
+    expect(shares.every((s) => s >= 0.2 && s <= 0.33)).toBe(true);
+    expect(taus.every((t) => t >= 0.15 - STEP && t <= 0.35 + STEP)).toBe(true);
+    expect(new Set(shares).size).toBeGreaterThan(20);
+    expect(Math.max(...taus) - Math.min(...taus)).toBeGreaterThan(0.1);
+  });
+
+  it('hits are reproducible: same seed same picks, reset starts over, another seed differs', () => {
+    const picks = (mod: Modulation) => {
+      const out: number[] = [];
+      for (let k = 0; k < 3; k++) {
+        mod.latch({ flash: 1 });
+        for (let i = 0; i < 30; i++) mod.step(STEP);
+        const s = Array.from(mod.flashes.env).findIndex((e, j) => {
+          return e > 0 && !out.includes(mod.flashes.salt[j]);
+        });
+        out.push(mod.flashes.share[s], mod.flashes.salt[s]);
+      }
+      return out;
+    };
+    const a = createModulation(1, false, () => true);
+    const first = picks(a);
+    expect(picks(createModulation(1, false, () => true))).toEqual(first);
+    a.reset(1);
+    expect(picks(a)).toEqual(first);
+    expect(picks(createModulation(2, false, () => true))).not.toEqual(first);
+  });
+
+  it('up to 4 hits live; a fifth takes the oldest slot', () => {
+    const { mod } = make(1, false, false);
+    const salts: number[] = [];
+    for (let k = 0; k < 5; k++) {
+      mod.latch({ pulse: 1 });
+      mod.step(STEP);
+      if (k === 0)
+        salts.push(mod.pulses.salt[mod.pulses.env.findIndex((e) => e > 0)]);
+    }
+    expect(Array.from(mod.pulses.env).every((e) => e > 0)).toBe(true);
+    expect(Array.from(mod.pulses.salt)).not.toContain(salts[0]);
+  });
+
+  it('the readout is the strongest live hit', () => {
+    const { mod } = make(1, false, false);
+    for (let i = 0; i < 12; i++) {
+      if (i === 0) mod.latch({ pulse: 1 });
+      if (i === 3) mod.latch({ pulse: 0.4 });
+      mod.step(STEP);
+      expect(mod.state.pulse).toBe(Math.max(...mod.pulses.env));
+    }
+  });
+
+  it('a pulse rises in 0.03 s; a flash holds 0.04 s at its peak', () => {
+    const { mod } = make(1, false, false);
+    mod.latch({ pulse: 1 });
+    mod.step(STEP);
+    expect(mod.state.pulse).toBeCloseTo(STEP / 0.03, 9);
+    mod.step(STEP);
+    expect(mod.state.pulse).toBeGreaterThan(0.98);
+    expect(mod.state.pulse).toBeLessThanOrEqual(1);
+
+    const f = make(1, false, false).mod;
+    f.latch({ flash: 1 });
+    f.step(STEP);
+    expect(f.state.flash).toBe(1);
+    f.step(STEP);
+    expect(f.state.flash).toBe(1);
+    f.step(STEP);
+    f.step(STEP);
+    expect(f.state.flash).toBeLessThan(1);
   });
 });
