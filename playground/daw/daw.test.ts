@@ -1,0 +1,1818 @@
+// @vitest-environment happy-dom
+
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  type Analysis,
+  compile,
+  DEFAULT_CONFIG,
+  type MusicConfig,
+  type MusicHandle,
+  normalizeConfig,
+  type Trigger,
+} from '../../src/audio/index';
+import { createDaw } from './daw';
+import { drawLane } from './draw';
+import { createFront } from './front';
+import { beatsText, gapText, RULES, SIGNALS, swapOutput } from './model';
+import { createOutputs, drumStep, evenRows, padJack } from './outputs';
+
+// happy-dom has no 2D canvas
+vi.mock('../id3', () => ({ fallbackCover: () => '' }));
+vi.mock('../covers', () => ({
+  trackTags: async (url: string) => ({
+    cover: `blob:cover-${url}`,
+    title: 'Tagged',
+    artist: 'Someone',
+    year: '2021',
+  }),
+}));
+
+const N = 200;
+const DT = 0.02;
+const curve = (f: (i: number) => number) =>
+  Float32Array.from({ length: N }, (_, i) => f(i));
+const wave = curve((i) => 0.5 + 0.5 * Math.sin(i / 7));
+
+function analysis(): Analysis {
+  return {
+    dt: DT,
+    frames: N,
+    duration: N * DT,
+    bpm: 120,
+    beats: Float64Array.from({ length: 8 }, (_, i) => i * 0.5),
+    onsets: Float64Array.from([0.3, 1.1, 2.5]),
+    onsetStrength: Float64Array.from([0.9, 0.6, 0.8]),
+    loud: wave,
+    low: wave,
+    mid: wave,
+    high: wave,
+    bright: wave,
+    flux: wave,
+    rmsDb: curve(() => -12),
+    centroid: curve(() => 1500),
+    spec: new Float32Array(N * 56),
+    specMean: new Float32Array(56),
+    waveMin: curve(() => -0.5),
+    waveMax: curve(() => 0.5),
+    waveRms: curve(() => 0.3),
+    fine: new Float32Array(N * 72),
+    fineHz: new Float32Array(72),
+    crossover: [150, 2000],
+  };
+}
+
+function fakeAudio() {
+  const t = new EventTarget() as EventTarget & {
+    paused: boolean;
+    currentTime: number;
+    currentSrc: string;
+    play(): Promise<void>;
+    pause(): void;
+  };
+  t.paused = true;
+  t.currentTime = 0;
+  t.currentSrc = '';
+  t.play = vi.fn(async () => {
+    t.paused = false;
+  });
+  t.pause = vi.fn(() => {
+    t.paused = true;
+  });
+  return t;
+}
+
+function setup(duration = N * DT, ready = true) {
+  const a = ready ? { ...analysis(), duration } : null;
+  let cfg: MusicConfig = DEFAULT_CONFIG;
+  const handle = {
+    ready: Promise.resolve(),
+    analysis: () => a,
+    program: () => (a ? compile(a, cfg) : null),
+    setConfig: vi.fn(),
+    onStatus: vi.fn(),
+    setTarget: vi.fn(),
+    detach: vi.fn(),
+  } as MusicHandle;
+  const onBack = vi.fn();
+  const setConfig = vi.fn((c: MusicConfig) => {
+    cfg = normalizeConfig(c);
+  });
+  const audio = fakeAudio();
+  const root = document.createElement('section');
+  root.hidden = true;
+  document.body.replaceChildren(root);
+  const daw = createDaw(root, {
+    audio: audio as unknown as HTMLMediaElement,
+    handle: () => handle,
+    config: () => cfg,
+    setConfig,
+    tracks: [{ name: 'A - One.mp3', url: '/a.mp3' }],
+    pickTrack: vi.fn(),
+    onBack,
+  });
+  daw.show();
+  return { root, daw, audio, setConfig, onBack };
+}
+
+const using = (triggers: Trigger[]) => {
+  const s = setup();
+  s.setConfig({ ...DEFAULT_CONFIG, triggers });
+  s.daw.refresh();
+  return s;
+};
+const cross = {
+  source: 'loud',
+  rule: 'cross',
+  output: 'burst',
+  thr: 0.7,
+  gap: 0.333,
+} as const;
+const openT = (root: HTMLElement, i: number) =>
+  (root.querySelector(`.front .tmod[data-i="${i}"]`) as HTMLElement).click();
+const opened = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>('.front .tmod:not(.mini)')].map((m) =>
+    Number(m.dataset.i),
+  );
+const cv = {
+  source: 'loud',
+  rule: 'cv',
+  output: 'glow',
+  att: 0.02,
+  rel: 0.4,
+  omin: 0,
+  omax: 1,
+} as const;
+
+describe('createDaw', () => {
+  it('builds one module row per source and one trigger row per trigger', () => {
+    const { root } = setup();
+    // the overview carries the beats; then onsets, loud, low, mid, high, bright, flux
+    expect(root.querySelectorAll('.h').length).toBe(8);
+    expect(root.querySelectorAll('.dev').length).toBe(
+      DEFAULT_CONFIG.triggers.length,
+    );
+    expect(root.querySelectorAll('.obox').length).toBe(8);
+  });
+
+  it('turning a knob calls setConfig with the new value', () => {
+    const { root, setConfig } = setup();
+    const i = DEFAULT_CONFIG.triggers.findIndex((t) => t.rule === 'cv');
+    openT(root, i);
+    const knob = root.querySelector(
+      `.front .tmod[data-i="${i}"] .knob`,
+    ) as HTMLElement;
+    knob.dispatchEvent(
+      new PointerEvent('pointerdown', { clientY: 100, pointerId: 1 }),
+    );
+    knob.dispatchEvent(
+      new PointerEvent('pointermove', { clientY: 85, pointerId: 1 }),
+    );
+    const c = setConfig.mock.lastCall?.[0] as MusicConfig;
+    const before = DEFAULT_CONFIG.triggers[i] as { att: number };
+    expect((c.triggers[i] as { att: number }).att).toBeGreaterThan(before.att);
+    expect(c.triggers.length).toBe(DEFAULT_CONFIG.triggers.length);
+  });
+
+  it('the playhead stays in view when the time jumps', () => {
+    const { root, daw, audio, setConfig } = setup(300);
+    const ph = () => root.querySelector('.front .ph') as HTMLElement;
+    audio.currentTime = 60;
+    audio.dispatchEvent(new Event('seeked'));
+    expect(ph().hidden).toBe(false);
+    expect(ph().style.left).toBe('33.333%');
+    daw.hide();
+    audio.currentTime = 200;
+    daw.show();
+    expect(ph().hidden).toBe(false);
+    expect(ph().style.left).toBe('33.333%');
+    // panned away while paused: a config change keeps the view
+    const lane = root.querySelector('.front .lane') as HTMLElement;
+    lane.dispatchEvent(
+      Object.assign(
+        new WheelEvent('wheel', {
+          deltaY: 1200,
+          cancelable: true,
+          bubbles: true,
+        }),
+        { shiftKey: true },
+      ),
+    );
+    expect(ph().hidden).toBe(true);
+    const left = ph().style.left;
+    setConfig({ ...DEFAULT_CONFIG, crossover: [200, 2000] });
+    daw.refresh();
+    expect(ph().hidden).toBe(true);
+    expect(ph().style.left).toBe(left);
+  });
+
+  it('show/hide toggle the root', () => {
+    const { root, daw } = setup();
+    expect(root.hidden).toBe(false);
+    daw.hide();
+    expect(root.hidden).toBe(true);
+    daw.show();
+    expect(root.hidden).toBe(false);
+  });
+
+  it('Tab and Space do nothing while hidden', () => {
+    const { root, daw, audio } = setup();
+    const app = root.querySelector('.app') as HTMLElement;
+    const key = (key: string, code = key) =>
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key, code, cancelable: true }),
+      );
+    daw.hide();
+    key('Tab');
+    key(' ', 'Space');
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(app.classList.contains('flip')).toBe(false);
+    daw.show();
+    key(' ', 'Space');
+    expect(audio.play).toHaveBeenCalled();
+    key('Tab');
+    expect(app.classList.contains('flip')).toBe(true);
+  });
+
+  it('Tab turns the rack and keeps focus while a button has it', () => {
+    vi.useFakeTimers();
+    try {
+      const { root } = setup();
+      const btn = root.querySelector('.stop') as HTMLButtonElement;
+      btn.focus();
+      for (const shiftKey of [false, true]) {
+        const ev = new KeyboardEvent('keydown', {
+          key: 'Tab',
+          shiftKey,
+          bubbles: true,
+          cancelable: true,
+        });
+        btn.dispatchEvent(ev);
+        expect(ev.defaultPrevented).toBe(true);
+      }
+      vi.advanceTimersByTime(700);
+      // two turns: back and front again
+      expect(root.querySelector('.app')?.classList.contains('back')).toBe(
+        false,
+      );
+      expect(document.activeElement).toBe(btn);
+      btn.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }),
+      );
+      vi.advanceTimersByTime(700);
+      expect(root.querySelector('.app')?.classList.contains('back')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Space on a focused button plays once and never clicks it', () => {
+    const { root, audio } = setup();
+    const btn = root.querySelector('.stop') as HTMLButtonElement;
+    const click = vi.fn();
+    btn.addEventListener('click', click);
+    btn.focus();
+    for (const type of ['keydown', 'keyup']) {
+      const ev = new KeyboardEvent(type, {
+        key: ' ',
+        code: 'Space',
+        bubbles: true,
+        cancelable: true,
+      });
+      btn.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(true);
+    }
+    expect(audio.play).toHaveBeenCalledTimes(1);
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it('arrows no longer seek', () => {
+    const { audio } = setup();
+    audio.currentTime = 1;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    expect(audio.currentTime).toBe(1);
+  });
+
+  it('no DAW element is a Tab stop', () => {
+    const { root } = setup();
+    (root.querySelector('.coverbtn') as HTMLElement).click();
+    (root.querySelector('.addt') as HTMLElement).click();
+    expect(root.querySelector('[tabindex="0"]')).toBeNull();
+    const btns = [...root.querySelectorAll('button')];
+    expect(btns.length).toBeGreaterThan(10);
+    for (const b of btns) expect(b.tabIndex).toBe(-1);
+  });
+
+  it('the track list swaps in the ID3 cover, title and artist', async () => {
+    const { root } = setup();
+    (root.querySelector('.coverbtn') as HTMLElement).click();
+    await vi.waitFor(() =>
+      expect(
+        root.querySelector('.tracklist [role=option] img')?.getAttribute('src'),
+      ).toBe('blob:cover-/a.mp3'),
+    );
+    const o = root.querySelector('.tracklist [role=option]');
+    expect(o?.querySelector('b')?.textContent).toBe('Tagged');
+    expect(o?.querySelector('small')?.textContent).toBe('Someone · 2021');
+  });
+
+  it('the preview starts docked at the right end of the strip', () => {
+    const { root, daw } = setup();
+    const pv = root.querySelector('.pv') as HTMLElement;
+    expect(pv.classList.contains('dock')).toBe(true);
+    expect(pv.contains(daw.previewSlot)).toBe(true);
+    expect(pv.parentElement?.classList.contains('outputs')).toBe(true);
+    expect(pv.previousElementSibling?.classList.contains('obus')).toBe(true);
+    expect(root.querySelector('.pvbtn')).toBeNull();
+  });
+
+  it('the back shows a rack monitor next to the preview', () => {
+    const { root } = setup();
+    const svg = root.querySelector('.outputs > .tvback > svg');
+    expect(svg?.textContent).toContain('ВИДЕОКОНТРОЛЬНОЕ');
+  });
+
+  it('float and dock move the preview; Back to Mycelium always at the right', () => {
+    const { root, onBack } = setup();
+    const pv = root.querySelector('.pv') as HTMLElement;
+    const bar = () =>
+      [...pv.querySelectorAll<HTMLButtonElement>('.bar button')].filter(
+        (b) => !b.hidden,
+      );
+    expect(bar().map((b) => b.className)).toEqual([
+      'pvgrow',
+      'pvfloat',
+      'pvback',
+    ]);
+    const back = pv.querySelector('.pvback') as HTMLElement;
+    expect(back.textContent).toBe('Back to Mycelium');
+    back.click();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    (pv.querySelector('.pvfloat') as HTMLElement).click();
+    expect(pv.classList.contains('float')).toBe(true);
+    expect(pv.closest('.topbar')).toBeNull();
+    expect(bar().map((b) => b.className)).toEqual(['pvdock', 'pvback']);
+    back.click();
+    expect(onBack).toHaveBeenCalledTimes(2);
+    (pv.querySelector('.pvdock') as HTMLElement).click();
+    expect(pv.classList.contains('dock')).toBe(true);
+    expect(pv.parentElement?.classList.contains('outputs')).toBe(true);
+    expect(bar().map((b) => b.className)).toEqual([
+      'pvgrow',
+      'pvfloat',
+      'pvback',
+    ]);
+  });
+
+  it('dragging the docked preview out floats it; a click does not', () => {
+    const { root } = setup();
+    const pv = root.querySelector('.pv') as HTMLElement;
+    const stage = pv.querySelector('.stage') as HTMLElement;
+    const drag = (to: number) => {
+      stage.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          button: 0,
+          clientX: 100,
+          clientY: 50,
+        }),
+      );
+      window.dispatchEvent(
+        new PointerEvent('pointermove', { clientX: 100 + to, clientY: 50 }),
+      );
+      window.dispatchEvent(new PointerEvent('pointerup'));
+    };
+    drag(3);
+    expect(pv.classList.contains('dock')).toBe(true);
+    drag(20);
+    expect(pv.classList.contains('float')).toBe(true);
+    expect(pv.querySelector<HTMLElement>('.pvback')?.hidden).toBe(false);
+  });
+
+  it('floats while the rows leave no room, then docks again', () => {
+    const { root } = setup();
+    const pv = root.querySelector('.pv') as HTMLElement;
+    const outs = root.querySelector('.outputs') as HTMLElement;
+    const bus = root.querySelector('.obus') as HTMLElement;
+    bus.getBoundingClientRect = () => ({ left: 100 }) as DOMRect;
+    // the rows: 800 leaves 150 and 1000 leaves 350
+    Object.defineProperty(bus, 'scrollWidth', { value: 529 });
+    const width = (right: number) => {
+      outs.getBoundingClientRect = () => ({ width: right, right }) as DOMRect;
+      window.dispatchEvent(new Event('resize'));
+    };
+    const dockBtn = pv.querySelector('.pvdock') as HTMLElement;
+    width(800);
+    expect(pv.classList.contains('float')).toBe(true);
+    expect(dockBtn.hidden).toBe(true);
+    width(1000);
+    expect(pv.classList.contains('dock')).toBe(true);
+    (pv.querySelector('.pvfloat') as HTMLElement).click();
+    width(1000);
+    expect(pv.classList.contains('float')).toBe(true);
+    expect(dockBtn.hidden).toBe(false);
+    width(800);
+    expect(dockBtn.hidden).toBe(true);
+  });
+
+  it('floating measures the small rows, wider than the big ones, so it settles instead of flipping', () => {
+    const { root } = setup();
+    const pv = root.querySelector('.pv') as HTMLElement;
+    const bus = root.querySelector('.obus') as HTMLElement;
+    const outs = root.querySelector('.outputs') as HTMLElement;
+    const dockBtn = pv.querySelector('.pvdock') as HTMLElement;
+    pv.getBoundingClientRect = () => ({ height: 270 }) as DOMRect;
+    (pv.querySelector('.pvgrow') as HTMLElement).click();
+    bus.getBoundingClientRect = () => ({ left: 100 }) as DOMRect;
+    // the big rows are one 300 px column, the small ones two columns, 700 px
+    Object.defineProperty(bus, 'scrollWidth', {
+      get: () => (bus.style.getPropertyValue('--bus') === '270px' ? 700 : 300),
+    });
+    const width = (right: number) => {
+      outs.getBoundingClientRect = () => ({ width: right, right }) as DOMRect;
+      window.dispatchEvent(new Event('resize'));
+    };
+    const tall = innerHeight;
+    window.innerHeight = 2000;
+    try {
+      width(500);
+      expect(pv.classList.contains('float')).toBe(true);
+      for (let i = 0; i < 2; i++) {
+        width(800);
+        expect(pv.classList.contains('float')).toBe(true);
+        expect(dockBtn.hidden).toBe(true);
+      }
+      for (let i = 0; i < 2; i++) {
+        width(1000);
+        expect(pv.classList.contains('dock')).toBe(true);
+        expect(bus.style.getPropertyValue('--bus')).toBe('540px');
+      }
+      width(800);
+      expect(pv.classList.contains('dock')).toBe(true);
+    } finally {
+      window.innerHeight = tall;
+    }
+  });
+
+  it('grow switches small↔big and stays under 60% of a short window', () => {
+    const { root } = setup();
+    const pv = root.querySelector('.pv') as HTMLElement;
+    const grow = pv.querySelector('.pvgrow') as HTMLElement;
+    pv.getBoundingClientRect = () => ({ height: 180 }) as DOMRect;
+    const h = () => parseFloat(pv.style.height) || 180;
+    const tall = innerHeight;
+    window.innerHeight = 2000;
+    try {
+      // the key names what a click does, not the current size
+      expect(grow.textContent).toBe('big');
+      expect(grow.title).toBe('Make the preview big');
+      grow.click();
+      expect(grow.textContent).toBe('small');
+      expect(grow.title).toBe('Make the preview small');
+      expect(h()).toBe(360);
+      const bus = root.querySelector('.obus') as HTMLElement;
+      // one column of all 8 outputs' rows
+      expect(bus.style.getPropertyValue('--rh')).toBe(
+        `${Math.floor((360 - 7 * 7) / 8)}px`,
+      );
+      expect(bus.style.getPropertyValue('--rows')).toBe('8');
+      expect(root.querySelector('.app')?.classList.contains('pvbig')).toBe(
+        true,
+      );
+      grow.click();
+      expect(root.querySelector('.app')?.classList.contains('pvbig')).toBe(
+        false,
+      );
+      expect(grow.textContent).toBe('big');
+      expect(pv.style.height).toBe('');
+      expect(bus.style.getPropertyValue('--rh')).toBe('62px');
+      expect(bus.style.getPropertyValue('--rows')).toBe('4');
+      window.innerHeight = 500;
+      grow.click();
+      // the strip adds 10 px padding above and below and a 1 px border
+      expect(h() + 21).toBeLessThan(0.6 * 500);
+      window.innerHeight = 2000;
+      window.dispatchEvent(new Event('resize'));
+      expect(h()).toBe(360);
+    } finally {
+      window.innerHeight = tall;
+    }
+  });
+
+  it('the strip is big only while docked', () => {
+    const { root } = setup();
+    const pv = root.querySelector('.pv') as HTMLElement;
+    const bus = root.querySelector('.obus') as HTMLElement;
+    const grow = pv.querySelector('.pvgrow') as HTMLElement;
+    const rows = () => root.querySelector('.app')?.classList.contains('pvbig');
+    expect(rows()).toBe(false);
+    grow.click();
+    expect(rows()).toBe(true);
+    grow.click();
+    expect(rows()).toBe(false);
+    grow.click();
+    (pv.querySelector('.pvfloat') as HTMLElement).click();
+    expect(rows()).toBe(false);
+    (pv.querySelector('.pvdock') as HTMLElement).click();
+    expect(rows()).toBe(true);
+    const stage = pv.querySelector('.stage') as HTMLElement;
+    stage.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, button: 0 }),
+    );
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 40 }));
+    window.dispatchEvent(new PointerEvent('pointerup'));
+    expect(pv.classList.contains('float')).toBe(true);
+    expect(rows()).toBe(false);
+    (pv.querySelector('.pvdock') as HTMLElement).click();
+    expect(rows()).toBe(true);
+    const outs = root.querySelector('.outputs') as HTMLElement;
+    bus.getBoundingClientRect = () => ({ left: 100 }) as DOMRect;
+    Object.defineProperty(bus, 'scrollWidth', { value: 600 });
+    outs.getBoundingClientRect = () => ({ width: 800, right: 800 }) as DOMRect;
+    window.dispatchEvent(new Event('resize'));
+    expect(pv.classList.contains('float')).toBe(true);
+    expect(rows()).toBe(false);
+  });
+
+  it('the front is a grid of equal rows without the untriggered outputs; lamps share one size and gap', () => {
+    const css = readFileSync('playground/daw/outputs.css', 'utf8');
+    expect(css).toMatch(
+      /#daw \.app:not\(\.back\) \.obus \{[^}]*grid-template-rows: repeat\(var\(--rows\), var\(--rh\)\)/,
+    );
+    expect(css).toMatch(
+      /#daw \.app:not\(\.back\) \.obox\.empty \{[^}]*display: none/,
+    );
+    expect(css).toMatch(/#daw \.lights \{[^}]*gap: 10px/);
+    expect(css).not.toMatch(/\.jl\.n\d/);
+    // the player keeps its width whatever the strip holds
+    expect(css).not.toMatch(/:has\(\.obus/);
+  });
+
+  it('the top bar has no BPM, Fit, Close all, Open file or view switch', () => {
+    const { root } = setup();
+    for (const s of ['.bpm', '.fit', '.collapse', '.openf', '.tomyc', '.dseg'])
+      expect(root.querySelector(`.topbar ${s}`)).toBeNull();
+  });
+
+  it('the cover opens the track list: title, artist, then Open MP3 file…', () => {
+    const { root } = setup();
+    const cover = root.querySelector('.coverbtn') as HTMLElement;
+    expect(cover.textContent).toContain('▾');
+    cover.click();
+    const items = [...document.querySelectorAll('.tracklist [role=option]')];
+    expect(items.length).toBe(1);
+    expect(items[0].querySelector('b')?.textContent).toBe('One');
+    expect(items[0].textContent).toContain('A');
+    expect(items[0].textContent).not.toContain('docs/music');
+    const last = document.querySelector('.tracklist')
+      ?.lastElementChild as HTMLElement;
+    expect(last.textContent).toBe('Open MP3 file…');
+    expect(last.getAttribute('role')).toBeNull();
+  });
+
+  it('no track: blurred, the list stays open, Esc goes back; a track lifts it after 1 s, then plays', () => {
+    const { root, daw, onBack, audio } = setup();
+    expect(root.classList.contains('picking')).toBe(true);
+    expect(root.querySelector('.title')?.textContent).toBe('');
+    expect(
+      (root.querySelector('.coverbtn img') as HTMLImageElement).hidden,
+    ).toBe(false);
+    (root.querySelector('.coverbtn') as HTMLElement).click();
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(document.querySelector('.tracklist')).not.toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(document.querySelector('.tracklist')).toBeNull();
+    vi.useFakeTimers();
+    daw.setTrack({ title: 'One' });
+    vi.advanceTimersByTime(900);
+    expect(root.classList.contains('picking')).toBe(true);
+    daw.setTrack({ title: 'One', artist: 'A' }); // the tags arrive: no restart
+    vi.advanceTimersByTime(100);
+    expect(root.classList.contains('picking')).toBe(false);
+    const play = vi.spyOn(audio, 'play');
+    vi.advanceTimersByTime(1000);
+    expect(play).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(100);
+    expect(play).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it('ctrl-wheel zoom stays within 2 s and the whole track', () => {
+    const { root } = setup(300);
+    const lanes = root.querySelector('.front .lane') as HTMLElement;
+    const span = () =>
+      Number(root.querySelector('.scrub')?.getAttribute('data-span'));
+    expect(span()).toBe(25);
+    const wheel = (deltaY: number) =>
+      lanes.dispatchEvent(
+        // happy-dom's WheelEvent drops the mouse fields of its init
+        Object.assign(
+          new WheelEvent('wheel', {
+            deltaY,
+            cancelable: true,
+            bubbles: true,
+          }),
+          {
+            ctrlKey: true,
+            clientX: 600,
+          },
+        ),
+      );
+    for (let k = 0; k < 4; k++) wheel(2000);
+    expect(span()).toBe(300);
+    for (let k = 0; k < 4; k++) wheel(-2000);
+    expect(span()).toBe(2);
+  });
+
+  it('a click on the scrub bar seeks across the whole track', () => {
+    const { root, audio } = setup(300);
+    const scrub = root.querySelector('.scrub') as HTMLElement;
+    scrub.getBoundingClientRect = () => ({ left: 100, width: 300 }) as DOMRect;
+    scrub.dispatchEvent(
+      new PointerEvent('pointerdown', { clientX: 250, pointerId: 1 }),
+    );
+    expect(audio.currentTime).toBe(150);
+  });
+
+  describe('the scrub window', () => {
+    const bar = () => {
+      const s = setup(300);
+      const scrub = s.root.querySelector('.scrub') as HTMLElement;
+      // 1 px on the bar is 1 s of the track; the view starts at 0–25 s
+      scrub.getBoundingClientRect = () =>
+        ({ left: 100, width: 300 }) as DOMRect;
+      const at = (type: string, clientX: number) =>
+        scrub.dispatchEvent(new PointerEvent(type, { clientX, pointerId: 1 }));
+      const span = () => Number(scrub.getAttribute('data-span'));
+      return { ...s, at, span };
+    };
+
+    it('an edge drag zooms to the new span', () => {
+      const { at, span, audio } = bar();
+      at('pointerdown', 125);
+      at('pointermove', 160);
+      at('pointerup', 160);
+      expect(span()).toBe(60);
+      expect(audio.currentTime).toBe(0);
+    });
+
+    it('the span stops at 16 px of the bar', () => {
+      const { at, span, root } = bar();
+      at('pointerdown', 125);
+      at('pointermove', 90);
+      expect(span()).toBe(16);
+      expect(root.querySelector<HTMLElement>('.spanlbl')?.hidden).toBe(false);
+      at('pointerup', 90);
+      expect(root.querySelector<HTMLElement>('.spanlbl')?.hidden).toBe(true);
+    });
+
+    it('a click on an edge changes nothing', () => {
+      // 600 s on a 300 px bar: the 25 s view is drawn 16 px wide, wider than true
+      const s = setup(600);
+      const scrub = s.root.querySelector('.scrub') as HTMLElement;
+      scrub.getBoundingClientRect = () =>
+        ({ left: 100, width: 300 }) as DOMRect;
+      const at = (type: string, clientX: number) =>
+        scrub.dispatchEvent(new PointerEvent(type, { clientX, pointerId: 1 }));
+      at('pointerdown', 116);
+      at('pointerup', 116);
+      // a pan redraws the lanes with whatever view the click left
+      s.root.querySelector('.front .lane')?.dispatchEvent(
+        Object.assign(
+          new WheelEvent('wheel', {
+            deltaX: 10,
+            cancelable: true,
+            bubbles: true,
+          }),
+          { clientX: 0 },
+        ),
+      );
+      expect(scrub.getAttribute('data-span')).toBe('25');
+    });
+
+    it('the span label stays inside the bar', () => {
+      const { at, root } = bar();
+      at('pointerdown', 125);
+      at('pointermove', 160);
+      const lbl = root.querySelector<HTMLElement>('.spanlbl');
+      expect(lbl?.style.top).toBe('3px');
+    });
+
+    it('a drag inside pans without changing the span', () => {
+      const { at, span, root, audio } = bar();
+      at('pointerdown', 112);
+      at('pointermove', 152);
+      at('pointerup', 152);
+      expect(span()).toBe(25);
+      expect(audio.currentTime).toBe(0);
+      // a lane's left edge now sits 40 s in
+      const lane = root.querySelector('.front .screen') as HTMLElement;
+      lane.getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect;
+      lane.dispatchEvent(new PointerEvent('pointerdown', { clientX: 0 }));
+      expect(audio.currentTime).toBe(40);
+      at('pointerdown', 250);
+      expect(audio.currentTime).toBe(150);
+      expect(root.querySelector('.scrub')?.getAttribute('data-span')).toBe(
+        '25',
+      );
+    });
+  });
+
+  it('the 0 key no longer changes the view', () => {
+    const { root } = setup(300);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '0' }));
+    expect(root.querySelector('.scrub')?.getAttribute('data-span')).toBe('25');
+  });
+
+  it('Esc calls onBack unless a menu is open', () => {
+    const { root, daw, onBack } = setup();
+    const esc = () =>
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    (root.querySelector('.front .addt') as HTMLButtonElement).click();
+    expect(root.querySelector('.amenu')).not.toBeNull();
+    esc();
+    expect(onBack).not.toHaveBeenCalled();
+    expect(root.querySelector('.amenu')).toBeNull();
+    esc();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    daw.hide();
+    esc();
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('a drag keeps the floating preview on screen', () => {
+    const { root } = setup();
+    const pv = root.querySelector('.pv') as HTMLElement;
+    (pv.querySelector('.pvfloat') as HTMLElement).click();
+    pv.getBoundingClientRect = () =>
+      ({
+        left: 300,
+        top: 300,
+        right: 940,
+        bottom: 660,
+        width: 640,
+        height: 360,
+      }) as DOMRect;
+    const at = (type: string, x: number, y: number) =>
+      pv.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          clientX: x,
+          clientY: y,
+          pointerId: 1,
+          button: 0,
+        }),
+      );
+    at('pointerdown', 400, 310);
+    at('pointermove', 99999, 99999);
+    expect(pv.style.left).toBe(`${innerWidth - 40}px`);
+    expect(pv.style.top).toBe(`${innerHeight - 40}px`);
+    at('pointermove', -99999, -99999);
+    expect(pv.style.left).toBe(`${40 - 640}px`);
+    expect(pv.style.top).toBe('0px');
+    at('pointercancel', 0, 0);
+    at('pointermove', 400, 310);
+    expect(pv.style.top).toBe('0px');
+  });
+});
+
+describe('front', () => {
+  const drag = (el: HTMLElement, dy: number) => {
+    el.dispatchEvent(
+      new PointerEvent('pointerdown', { clientY: 100, pointerId: 1 }),
+    );
+    el.dispatchEvent(
+      new PointerEvent('pointermove', { clientY: 100 + dy, pointerId: 1 }),
+    );
+    el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+  };
+
+  it('each instrument is a chassis holding its triggers', () => {
+    const { root } = setup();
+    const loud = root.querySelector(
+      '.front .chassis[data-src=loud]',
+    ) as HTMLElement;
+    expect(loud.querySelectorAll('.tmod').length).toBe(1);
+    expect(loud.querySelector('.tmod')?.textContent).toContain('GLOW');
+    expect(root.querySelectorAll('.front .chassis.inst').length).toBe(8);
+    expect(
+      root.querySelector('.front .xo .chassis[data-src=low]'),
+    ).not.toBeNull();
+    expect(root.querySelectorAll('.front .tmod').length).toBe(
+      DEFAULT_CONFIG.triggers.length,
+    );
+  });
+
+  it('every lane starts at the player column edge, whatever its nesting', () => {
+    const { root } = setup();
+    const cols = new Set(
+      [...root.querySelectorAll<HTMLElement>('.front .fu')].map(
+        (u) => u.style.gridTemplateColumns,
+      ),
+    );
+    expect(cols.size).toBeGreaterThan(1);
+    for (const c of cols)
+      expect(c).toMatch(/^calc\(var\(--hw\) - \d+px\) 1fr$/);
+  });
+
+  it('the back runs in the front order and both sides end with one empty unit', () => {
+    const { root } = setup();
+    const names = [
+      ...root.querySelectorAll(
+        '.lanes > .h .plate b, .lanes > .equnit .logo b, .lanes > .blank',
+      ),
+    ].map((e) => (e.classList.contains('blank') ? 'blank' : e.textContent));
+    expect(names).toEqual([
+      'Beats',
+      'Onsets',
+      'Loudness',
+      'Brightness',
+      'Change',
+      'Crossover',
+      'Low band',
+      'Mid band',
+      'High band',
+      'blank',
+    ]);
+    const fronts = root.querySelectorAll('.front > .blank');
+    expect(fronts.length).toBe(1);
+    expect(root.querySelector('.front')?.lastElementChild).toBe(fronts[0]);
+    expect(root.querySelectorAll('.blank').length).toBe(2);
+  });
+
+  it('the back band rows share one height and carry their band class; the front names read in caps', () => {
+    const { root } = setup();
+    const rows = [...root.querySelectorAll<HTMLElement>('.lanes > .h.band')];
+    expect(rows.map((r) => r.style.height)).toEqual(['76px', '76px', '76px']);
+    expect(rows.map((r) => r.classList.contains('b-mid'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(
+      [...root.querySelectorAll('.front .xo .chassis .nm')].map(
+        (e) => e.textContent,
+      ),
+    ).toEqual(['LOW', 'MID', 'HIGH']);
+    expect(
+      root.querySelector('.front .chassis[data-src=loud] .nm')?.textContent,
+    ).toBe('Loudness');
+  });
+
+  it('Lo and Hi on an instrument set its window, keeping a gap', () => {
+    const { root, setConfig } = setup();
+    const k = (key: string) =>
+      root.querySelector(
+        `.front .chassis[data-src=loud] [data-k=${key}]`,
+      ) as HTMLElement;
+    drag(k('lo'), -15);
+    let c = setConfig.mock.lastCall?.[0] as MusicConfig;
+    expect(c.windows.loud?.[0]).toBeGreaterThan(0.55);
+    expect(c.windows.loud?.[1]).toBe(0.85);
+    expect(c.windows.low).toEqual(DEFAULT_CONFIG.windows.low);
+    drag(k('lo'), -1000);
+    c = setConfig.mock.lastCall?.[0] as MusicConfig;
+    expect(c.windows.loud?.[0]).toBeCloseTo(0.84);
+    drag(k('hi'), 1000);
+    c = setConfig.mock.lastCall?.[0] as MusicConfig;
+    expect(c.windows.loud?.[1]).toBeCloseTo(0.85);
+  });
+
+  it('Beats has BPM and WAVE/SPEC on its right, no Lo/Hi', () => {
+    const { root } = setup();
+    const b = root.querySelector(
+      '.front .chassis[data-src=beats]',
+    ) as HTMLElement;
+    expect(b.querySelector('[data-k=lo]')).toBeNull();
+    expect(b.querySelector('.row.bpmcol .bpm')?.getAttribute('title')).toBe(
+      '120 BPM',
+    );
+    const sw = [...b.querySelectorAll<HTMLElement>('[data-bg]')];
+    expect(sw.map((x) => x.dataset.bg)).toEqual(['wave', 'spec']);
+    expect(sw[1].getAttribute('aria-pressed')).toBe('true');
+    sw[0].click();
+    expect(sw[0].getAttribute('aria-pressed')).toBe('true');
+    expect(sw[1].getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('the Crossover frequency labels come before the scale track', () => {
+    const { root } = setup();
+    const t = root.querySelector('.front .xo .scale .track') as HTMLElement;
+    const k = root.querySelector('.front .xo .scale .ticks') as HTMLElement;
+    expect(
+      k.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('instruments never fold and there are no fold arrows', () => {
+    const { root } = setup();
+    expect(root.querySelector('.front .chev')).toBeNull();
+    expect(root.querySelector('.front .ifmini')).toBeNull();
+    expect(root.querySelectorAll('.front .iface').length).toBe(8);
+  });
+
+  it('the back shows every trigger', () => {
+    vi.useFakeTimers();
+    try {
+      const { root } = setup();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+      vi.advanceTimersByTime(700);
+      expect(root.querySelector('.app')?.classList.contains('back')).toBe(true);
+      expect(root.querySelectorAll('.lanes .dev').length).toBe(
+        DEFAULT_CONFIG.triggers.length,
+      );
+      expect(
+        root.querySelector('.lanes .dev :is(.knob, .x, select)'),
+      ).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  const add = (root: HTMLElement, src: string) =>
+    (
+      root.querySelector(
+        `.front .chassis[data-src=${src}] .addt`,
+      ) as HTMLElement
+    ).click();
+  const item = (root: HTMLElement, o: string) =>
+    root.querySelector(`.amenu [data-o=${o}]`) as HTMLButtonElement;
+
+  it('+ TRIGGER adds a CV trigger on a free output in one step', () => {
+    const { root, setConfig } = setup();
+    add(root, 'flux');
+    item(root, 'flow').click();
+    const c = setConfig.mock.lastCall?.[0] as MusicConfig;
+    expect(c.triggers.at(-1)).toMatchObject({
+      source: 'flux',
+      rule: 'cv',
+      output: 'flow',
+    });
+    expect(
+      root.querySelectorAll('.front .chassis[data-src=flux] .tmod').length,
+    ).toBe(1);
+    expect(root.querySelector('.amenu')).toBeNull();
+  });
+
+  it('+ TRIGGER on Loudness lists gate and CV outputs with counts', () => {
+    const { root, setConfig } = setup();
+    add(root, 'loud');
+    expect(
+      [...root.querySelectorAll('.amenu .gk')].map((g) => g.textContent),
+    ).toEqual(['GATE', 'CV']);
+    expect(
+      [...root.querySelectorAll('.amenu [data-o]')].map(
+        (b) => (b as HTMLElement).dataset.o,
+      ),
+    ).toEqual([
+      'burst',
+      'pulse',
+      'flash',
+      'flow',
+      'glow',
+      'hue',
+      'swell',
+      'cluster',
+    ]);
+    expect(item(root, 'pulse').textContent).toContain('1/3');
+    expect(item(root, 'flow').textContent).toContain('0/1');
+    item(root, 'pulse').click();
+    const c = setConfig.mock.lastCall?.[0] as MusicConfig;
+    expect(c.triggers.at(-1)).toMatchObject({
+      source: 'loud',
+      rule: 'cross',
+      output: 'pulse',
+    });
+  });
+
+  it('+ TRIGGER on Beats lists only gate outputs', () => {
+    const { root } = setup();
+    add(root, 'beats');
+    expect(
+      [...root.querySelectorAll('.amenu [data-o]')].map(
+        (b) =>
+          `${(b as HTMLElement).dataset.r}:${(b as HTMLElement).dataset.o}`,
+      ),
+    ).toEqual(['every:burst', 'every:pulse', 'every:flash']);
+  });
+
+  it('dragging a Crossover cap sets the crossover within limits', () => {
+    const { root, setConfig } = setup();
+    const scale = root.querySelector('.front .xo .scale') as HTMLElement;
+    scale.getBoundingClientRect = () => ({ left: 0, width: 300 }) as DOMRect;
+    const cap = root.querySelectorAll<HTMLElement>('.front .xo .cap2')[1];
+    cap.dispatchEvent(
+      new PointerEvent('pointerdown', { clientX: 10, pointerId: 1 }),
+    );
+    cap.dispatchEvent(
+      new PointerEvent('pointermove', { clientX: 0, pointerId: 1 }),
+    );
+    const c = setConfig.mock.lastCall?.[0] as MusicConfig;
+    // the upper split stays above 800 Hz and 1.6× the lower one
+    expect(c.crossover[0]).toBe(DEFAULT_CONFIG.crossover[0]);
+    expect(c.crossover[1]).toBe(800);
+  });
+
+  it('a click on a lane seeks', () => {
+    const { root, audio } = setup(300);
+    const sc = root.querySelector(
+      '.front .chassis[data-src=loud] .screen',
+    ) as HTMLElement;
+    sc.getBoundingClientRect = () => ({ left: 100, width: 250 }) as DOMRect;
+    sc.dispatchEvent(
+      new PointerEvent('pointerdown', { clientX: 200, pointerId: 1 }),
+    );
+    expect(audio.currentTime).toBeCloseTo(10);
+  });
+
+  it('a trigger module has its kind, output name, rule and knobs', () => {
+    const { root } = setup();
+    openT(root, 2);
+    const m = root.querySelector(
+      '.front .chassis[data-src=loud] .tmod',
+    ) as HTMLElement;
+    expect(m.querySelector('.vert')?.textContent?.toUpperCase()).toBe(
+      'CV TRIGGER',
+    );
+    expect(m.querySelector('.tname')?.textContent).toContain('GLOW');
+    expect(m.querySelector('.rule')).not.toBeNull();
+    expect(
+      [...m.querySelectorAll('.knob .kl')].map((k) => k.textContent),
+    ).toEqual(['Attack', 'Release', 'Out min', 'Out max']);
+  });
+
+  it('every trigger starts folded: a one-line module without knobs', () => {
+    const { root } = setup();
+    expect(opened(root)).toEqual([]);
+    const m = root.querySelector('.front .tmod[data-i="2"]') as HTMLElement;
+    expect(m.querySelectorAll('.knob').length).toBe(0);
+    expect(m.querySelector('.vert')?.textContent).toBe('CV');
+    expect(m.querySelector('.pick')).not.toBeNull();
+  });
+
+  it('one trigger open at a time; its header folds it again', () => {
+    const { root } = setup();
+    openT(root, 2);
+    expect(opened(root)).toEqual([2]);
+    openT(root, 0);
+    expect(opened(root)).toEqual([0]);
+    (root.querySelector('.front .tmod[data-i="2"]') as HTMLElement).click();
+    expect(opened(root)).toEqual([2]);
+    (
+      root.querySelector('.front .tmod[data-i="2"] .tname') as HTMLElement
+    ).click();
+    expect(opened(root)).toEqual([]);
+  });
+
+  it('the dropdown, × and knobs do not open or fold a trigger', () => {
+    const { root } = setup();
+    pick(root, 1);
+    expect(opened(root)).toEqual([]);
+    openT(root, 2);
+    const knob = root.querySelector(
+      '.front .tmod[data-i="2"] .knob',
+    ) as HTMLElement;
+    knob.click();
+    pick(root, 2);
+    expect(opened(root)).toEqual([2]);
+  });
+
+  const pick = (root: HTMLElement, i: number) =>
+    (
+      root.querySelector(`.front .tmod[data-i="${i}"] .pick`) as HTMLElement
+    ).click();
+
+  it('the output picker moves a trigger and greys out full outputs', () => {
+    const { root, setConfig } = using([
+      cross,
+      cross,
+      cross,
+      { ...cross, output: 'pulse' },
+    ]);
+    pick(root, 3);
+    const it = (o: string) =>
+      root.querySelector(`.omenu [data-o=${o}]`) as HTMLElement;
+    expect(it('burst').getAttribute('aria-disabled')).toBe('true');
+    expect(it('burst').textContent).toContain('3/3');
+    expect(it('pulse').classList.contains('cur')).toBe(true);
+    expect(it('flash').textContent).toContain('0/3');
+    expect(it('flash').getAttribute('aria-disabled')).toBeNull();
+    expect(root.querySelector('.omenu [data-o=glow]')).toBeNull();
+    const n = setConfig.mock.calls.length;
+    it('burst').click();
+    expect(setConfig.mock.calls.length).toBe(n);
+    it('flash').click();
+    const c = setConfig.mock.lastCall?.[0] as MusicConfig;
+    expect(c.triggers[3].output).toBe('flash');
+    expect(root.querySelector('.omenu')).toBeNull();
+    expect(
+      root.querySelector('.front .tmod[data-i="3"] .pick')?.textContent,
+    ).toContain('FLASH');
+  });
+
+  it('Escape on the picker returns focus to its button', () => {
+    const { root } = setup();
+    pick(root, 0);
+    expect(root.querySelector('.omenu')).not.toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(root.querySelector('.omenu')).toBeNull();
+    expect(document.activeElement).toBe(
+      root.querySelector('.front .tmod[data-i="0"] .pick'),
+    );
+  });
+
+  it('knob values follow an outside config change', () => {
+    const { root, setConfig, daw } = setup();
+    const i = DEFAULT_CONFIG.triggers.findIndex((t) => t.rule === 'cv');
+    openT(root, i);
+    const kv = () =>
+      root.querySelector(`.front .tmod[data-i="${i}"] .knob .kv`)?.textContent;
+    const was = kv();
+    const t = DEFAULT_CONFIG.triggers[i] as { att: number };
+    const triggers = DEFAULT_CONFIG.triggers.map((x, j) =>
+      j === i ? { ...x, att: t.att + 0.5 } : x,
+    ) as Trigger[];
+    setConfig({ ...DEFAULT_CONFIG, triggers });
+    daw.refresh();
+    expect(kv()).not.toBe(was);
+  });
+
+  it('each module has a visible dropdown and × remove', () => {
+    const { root, setConfig } = setup();
+    const m = root.querySelector('.front .tmod[data-i="0"]') as HTMLElement;
+    expect(m.querySelector('.pick')?.getAttribute('aria-haspopup')).toBe(
+      'menu',
+    );
+    expect(readFileSync('playground/daw/front.css', 'utf8')).toMatch(
+      /\.tname \.pick::after \{\s*content: "▾"/,
+    );
+    expect(m.querySelector('.rm')?.textContent).toBe('×');
+    pick(root, 0);
+    expect(root.querySelector('.omenu')?.textContent).not.toContain('Remove');
+    expect(root.querySelector('.omenu .rm')).toBeNull();
+    (m.querySelector('.rm') as HTMLElement).click();
+    const c = setConfig.mock.lastCall?.[0] as MusicConfig;
+    expect(c.triggers).toEqual(DEFAULT_CONFIG.triggers.slice(1));
+    expect(root.querySelectorAll('.front .tmod').length).toBe(
+      DEFAULT_CONFIG.triggers.length - 1,
+    );
+  });
+
+  it('removing a trigger above the open one keeps it open', () => {
+    const { root } = using([
+      cross,
+      { ...cross, output: 'pulse' },
+      cv,
+      { ...cv, output: 'flow' },
+    ]);
+    openT(root, 3);
+    (root.querySelector('.front .tmod[data-i="1"] .rm') as HTMLElement).click();
+    expect(opened(root)).toEqual([2]);
+    expect(
+      root.querySelector('.front .tmod[data-i="2"] .pick')?.textContent,
+    ).toBe('FLOW');
+  });
+
+  it('removing the open trigger, or one below it, leaves the right ones open', () => {
+    const { root } = using([
+      cross,
+      { ...cross, output: 'pulse' },
+      cv,
+      { ...cv, output: 'flow' },
+    ]);
+    openT(root, 1);
+    (root.querySelector('.front .tmod[data-i="3"] .rm') as HTMLElement).click();
+    expect(opened(root)).toEqual([1]);
+    (root.querySelector('.front .tmod[data-i="1"] .rm') as HTMLElement).click();
+    expect(opened(root)).toEqual([]);
+  });
+
+  it('the add list greys out a full gate output and a taken CV output', () => {
+    const { root } = using([cross, cross, cross, cv]);
+    add(root, 'flux');
+    expect(item(root, 'burst').disabled).toBe(true);
+    expect(item(root, 'burst').textContent).toContain('3/3 · full');
+    expect(item(root, 'glow').disabled).toBe(true);
+    expect(item(root, 'glow').textContent).toContain('taken');
+    expect(item(root, 'pulse').disabled).toBe(false);
+    expect(item(root, 'hue').disabled).toBe(false);
+  });
+
+  it('picking a taken CV output swaps the two triggers', () => {
+    const { root, setConfig } = using([cv, { ...cv, output: 'hue' }]);
+    pick(root, 0);
+    const it = (o: string) =>
+      root.querySelector(`.omenu [data-o=${o}]`) as HTMLElement;
+    expect(it('hue').getAttribute('aria-disabled')).toBeNull();
+    expect(it('hue').textContent).toContain('swap');
+    it('hue').click();
+    const c = setConfig.mock.lastCall?.[0] as MusicConfig;
+    expect(c.triggers.map((t) => t.output)).toEqual(['hue', 'glow']);
+  });
+
+  it('picking its own output changes nothing', () => {
+    const { root, setConfig } = using([cv, { ...cv, output: 'hue' }]);
+    const n = setConfig.mock.calls.length;
+    pick(root, 0);
+    (root.querySelector('.omenu [data-o=glow]') as HTMLElement).click();
+    expect(setConfig.mock.calls.length).toBe(n);
+  });
+
+  it('the kind label is sized to fit the shortest module', () => {
+    const css = readFileSync('playground/daw/front.css', 'utf8');
+    // 12 letters of 8px italic with 0.1em spacing stay under the 104 px gate module
+    expect(css).toMatch(
+      /\.vert \{[^}]*font: italic 800 8px[^}]*letter-spacing: 0\.1em/,
+    );
+  });
+
+  it('panning the view does not repaint the knobs', () => {
+    const { root } = setup();
+    openT(root, 0);
+    const svg = () => root.querySelector('.front .tmod .knob svg');
+    const was = svg();
+    expect(was).not.toBeNull();
+    (root.querySelector('.front .lane') as HTMLElement).dispatchEvent(
+      Object.assign(
+        new WheelEvent('wheel', {
+          deltaY: 600,
+          cancelable: true,
+          bubbles: true,
+        }),
+        { shiftKey: true },
+      ),
+    );
+    expect(svg()).toBe(was);
+  });
+
+  it('Esc closes an open picker instead of going back', () => {
+    const { root, onBack } = setup();
+    pick(root, 0);
+    expect(root.querySelector('.omenu')).not.toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(onBack).not.toHaveBeenCalled();
+    expect(root.querySelector('.omenu')).toBeNull();
+  });
+
+  it('a gate strip lights while a hit is fresh; a CV strip fills to its level', () => {
+    const { root, audio } = setup();
+    const at = (t: number) => {
+      audio.currentTime = t;
+      audio.dispatchEvent(new Event('seeked'));
+    };
+    const gate = () =>
+      root.querySelector('.front .tmod[data-i="0"] .vert') as HTMLElement;
+    at(2.05);
+    expect(gate().classList.contains('fire')).toBe(true);
+    at(2.5);
+    expect(gate().classList.contains('fire')).toBe(false);
+    const v = (
+      root.querySelector('.front .tmod[data-i="2"] .vert') as HTMLElement
+    ).style.getPropertyValue('--v');
+    expect(Number(v)).toBeGreaterThanOrEqual(0);
+    expect(v).not.toBe('');
+  });
+
+  it('jumping to an output opens its trigger and folds the open one', () => {
+    const { root } = setup();
+    openT(root, 0);
+    (root.querySelector('.obox[data-out=glow]') as HTMLElement).click();
+    expect(opened(root)).toEqual([2]);
+    const m = root.querySelector('.front .tmod[data-i="2"]') as HTMLElement;
+    expect(m.classList.contains('flash')).toBe(true);
+  });
+
+  it('builds with no analysis', () => {
+    const { root } = setup(N * DT, false);
+    expect(root.querySelectorAll('.front .chassis.inst').length).toBe(8);
+    (root.querySelector('.coverbtn') as HTMLElement).click();
+    expect(document.querySelector('.tracklist')).not.toBeNull();
+    (root.querySelector('.front .addt') as HTMLElement).click();
+    expect(root.querySelector('.amenu')).not.toBeNull();
+  });
+});
+
+describe('output strip', () => {
+  it.each([1, 2, 3])(
+    '%i gate triggers on burst stack as many numbered lamps and back jacks',
+    (n) => {
+      const { root } = using(Array(n).fill(cross));
+      const box = root.querySelector('.obox[data-out=burst]') as HTMLElement;
+      expect(box.querySelectorAll('.lights .jl .dome').length).toBe(n);
+      expect(
+        [...box.querySelectorAll('.lights .jl .dome > b')].map(
+          (x) => x.textContent,
+        ),
+      ).toEqual(n > 1 ? ['1', '2', '3'].slice(0, n) : []);
+      expect(box.querySelectorAll('.lights .ring').length).toBe(n > 1 ? 0 : 1);
+      expect(root.querySelectorAll('[data-j^="pad-burst-"]').length).toBe(n);
+      expect(root.querySelector('[data-j="pad-burst"]')).toBeNull();
+    },
+  );
+
+  it.each([1, 2, 3])(
+    '%i gates: %i front lamps; the back uses the same dome lamps, one jack each',
+    (n) => {
+      const { root } = using(Array(n).fill(cross));
+      const box = root.querySelector('.obox[data-out=burst]') as HTMLElement;
+      const front = box.querySelectorAll('.ofront .jl');
+      expect(front.length).toBe(n);
+      expect(box.querySelectorAll('.orear .jl .cup .dome').length).toBe(n);
+      expect(box.querySelectorAll('.orear .jk').length).toBe(n);
+      expect(box.querySelectorAll('.orear .lr').length).toBe(n);
+      expect(box.querySelectorAll('.orear .jacks .jk').length).toBe(0);
+      expect(box.querySelectorAll('.orear .bulb').length).toBe(0);
+      expect(
+        [...box.querySelectorAll('.orear .jl .dome > b')].map(
+          (x) => x.textContent,
+        ),
+      ).toEqual(n > 1 ? ['1', '2', '3'].slice(0, n) : []);
+    },
+  );
+
+  it('a CV box shows one tube and one drum, whatever the config asks', () => {
+    const { root } = using([cv, { ...cv, source: 'low' }]);
+    const box = root.querySelector('.obox[data-out=glow]') as HTMLElement;
+    expect(box.querySelectorAll('.meter').length).toBe(1);
+    expect(box.querySelectorAll('.orear .drum').length).toBe(1);
+    expect(box.querySelectorAll('.orear .vu').length).toBe(0);
+    expect(root.querySelectorAll('[data-j^="pad-glow-"]').length).toBe(1);
+  });
+
+  it('the CV tube follows the curve at the playhead and holds its peak', () => {
+    const { root, audio } = using([cv]);
+    const meter = root.querySelector(
+      '.obox[data-out=glow] .meter',
+    ) as HTMLElement;
+    const res = compile(
+      analysis(),
+      normalizeConfig({ ...DEFAULT_CONFIG, triggers: [cv] }),
+    ).results[0];
+    for (const t of [1, 1.4, 1.8]) {
+      audio.currentTime = t;
+      audio.dispatchEvent(new Event('seeked'));
+      const v = Number(meter.style.getPropertyValue('--v'));
+      expect(v).toBeCloseTo((res.curve as Float32Array)[Math.floor(t / DT)], 3);
+      expect(
+        Number(meter.style.getPropertyValue('--pk')),
+      ).toBeGreaterThanOrEqual(v);
+    }
+  });
+
+  it('the back drum scrolls its scale by the value at the playhead', () => {
+    const { root, audio } = using([cv]);
+    const scale = root.querySelector(
+      '.obox[data-out=glow] .orear .drum .nd',
+    ) as SVGElement;
+    const res = compile(
+      analysis(),
+      normalizeConfig({ ...DEFAULT_CONFIG, triggers: [cv] }),
+    ).results[0];
+    audio.currentTime = 1.4;
+    let now = 0;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    // the drum is a damped spring, so give it a few seconds of frames to settle
+    for (let k = 0; k < 240; k++) {
+      now += 1000 / 60;
+      audio.dispatchEvent(new Event('seeked'));
+    }
+    spy.mockRestore();
+    const v = (res.curve as Float32Array)[Math.floor(1.4 / DT)];
+    const m = /translateY\((-?[\d.]+)px\)/.exec(scale.style.transform);
+    expect(m).not.toBeNull();
+    expect(v).toBeGreaterThan(0);
+    expect(Math.abs(Number(m?.[1]) - (v - 1) * 380)).toBeLessThanOrEqual(0.13);
+  });
+
+  it('the back drum accelerates from rest and settles without a large overshoot', () => {
+    const s = { needle: 0, vel: 0 };
+    const moves: number[] = [];
+    let peak = 0;
+    for (let k = 0; k < 180; k++) {
+      const x = s.needle;
+      drumStep(s, 1, 1 / 60);
+      moves.push(s.needle - x);
+      peak = Math.max(peak, s.needle);
+    }
+    expect(moves[0]).toBeGreaterThan(0);
+    expect(moves[0]).toBeLessThan(moves[3]);
+    expect(moves[0]).toBeLessThan(0.05);
+    expect(peak).toBeLessThan(1.03);
+    expect(Math.abs(s.needle - 1)).toBeLessThan(0.002);
+  });
+
+  it('a rebuild while playing leaves the drum at its value, not swinging up from 0', () => {
+    let now = 0;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      const el = document.createElement('div');
+      const outs = createOutputs(el, { jump: () => {} });
+      const devs = [
+        {
+          i: 0,
+          t: { output: 'glow' },
+          res: { curve: new Float32Array(10).fill(0.6) },
+        },
+      ] as unknown as Parameters<typeof outs.build>[0];
+      const A = { frames: 10, dt: 1 } as unknown as Analysis;
+      const back = () => el.querySelector('.nd') as SVGElement;
+      outs.build(devs);
+      for (let k = 0; k < 300; k++) {
+        now += 1000 / 60;
+        outs.live(1, A, devs);
+      }
+      const settled = back().style.transform;
+      outs.build(devs);
+      now += 1000 / 60;
+      outs.live(1, A, devs);
+      expect(back().style.transform).toBe(settled);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('the back drum moves the same at 30 and 60 fps', () => {
+    const a = { needle: 0, vel: 0 };
+    const b = { needle: 0, vel: 0 };
+    for (let k = 0; k < 30; k++) drumStep(a, 1, 1 / 30);
+    for (let k = 0; k < 60; k++) drumStep(b, 1, 1 / 60);
+    expect(Math.abs(a.needle - b.needle)).toBeLessThan(0.03);
+  });
+
+  it('the back drum scale reads 0 to 100 in steps of 10', () => {
+    const { root } = using([cv]);
+    const labels = [
+      ...root.querySelectorAll('.obox[data-out=glow] .orear .drum .nd text'),
+    ].map((x) => x.textContent);
+    expect(labels).toEqual(
+      Array.from({ length: 11 }, (_, i) => String(i * 10)),
+    );
+  });
+
+  it('both output cables of a shared output end on existing jacks', () => {
+    const triggers = [cross, cv, { ...cross, thr: 0.5 }];
+    const { root } = using(triggers);
+    const devs = triggers.map((t) => ({ t }));
+    const ends = devs
+      .filter((d) => d.t.output === 'burst')
+      .map((d) => padJack(devs, d));
+    expect(ends).toEqual(['pad-burst-0', 'pad-burst-1']);
+    for (const j of ends)
+      expect(root.querySelector(`[data-j="${j}"] i`)).not.toBeNull();
+  });
+
+  it('unconnected outputs are thin slots with one back jack', () => {
+    const { root } = using([cross, cv]);
+    expect(root.querySelectorAll('.obox').length).toBe(8);
+    expect(root.querySelectorAll('.obox.empty').length).toBe(6);
+    expect(root.querySelector('[data-j="pad-flow"]')).not.toBeNull();
+    // the front shows no placeholder: an empty slot has nothing but its back jack
+    expect(root.querySelector('.obox.empty .ofront')).toBeNull();
+  });
+
+  it('small rows: 4 to a column, so 5 and 8 outputs take two columns', () => {
+    const outs = [
+      'burst',
+      'pulse',
+      'flash',
+      'flow',
+      'glow',
+      'hue',
+      'swell',
+      'cluster',
+    ] as const;
+    const t = (o: (typeof outs)[number]) =>
+      ({
+        ...(o === 'burst' || o === 'pulse' || o === 'flash' ? cross : cv),
+        output: o,
+      }) as Trigger;
+    for (const n of [5, 8]) {
+      const { root } = using(outs.slice(0, n).map(t));
+      const bus = root.querySelector('.obus') as HTMLElement;
+      expect(bus.querySelectorAll('.obox:not(.empty)').length).toBe(n);
+      expect(bus.style.getPropertyValue('--rows')).toBe('4');
+      expect(bus.style.getPropertyValue('--rh')).toBe('62px');
+    }
+  });
+
+  it('adding a trigger makes its row appear', () => {
+    const s = using([cross]);
+    const flow = () =>
+      s.root.querySelector('.obox[data-out=flow]') as HTMLElement;
+    expect(flow().classList.contains('empty')).toBe(true);
+    s.setConfig({
+      ...DEFAULT_CONFIG,
+      triggers: [cross, { ...cv, output: 'flow' }],
+    });
+    s.daw.refresh();
+    expect(flow().classList.contains('empty')).toBe(false);
+    expect(flow().querySelector('.ofront .meter')).not.toBeNull();
+  });
+
+  it('each trigger lights its own lamp', () => {
+    const { root, audio } = using([
+      { source: 'beats', rule: 'every', output: 'burst', every: 4, offset: 0 },
+      {
+        source: 'onsets',
+        rule: 'onset',
+        output: 'burst',
+        thr: 0.5,
+        gap: 0.333,
+      },
+    ]);
+    // the last beat hit (0 s) is long gone; an onset fires at 1.1 s
+    audio.currentTime = 1.12;
+    audio.dispatchEvent(new Event('seeked'));
+    const [a, b] = root.querySelectorAll<HTMLElement>(
+      '.obox[data-out=burst] .jl',
+    );
+    expect(Number(a.style.getPropertyValue('--on'))).toBe(0);
+    expect(Number(b.style.getPropertyValue('--on'))).toBeGreaterThan(0.5);
+  });
+
+  it('connected boxes are buttons, empty slots are not', () => {
+    const { root } = using([cross]);
+    const box = root.querySelector('.obox[data-out=burst]') as HTMLElement;
+    expect(box.getAttribute('role')).toBe('button');
+    expect(root.querySelector('.obox.empty')?.getAttribute('role')).toBeNull();
+  });
+});
+
+describe('output boxes', () => {
+  it('a box names its output with the tag above; the back reads the name length', () => {
+    const el = document.createElement('div');
+    const o = createOutputs(el, { jump() {} });
+    o.build([{ i: 0, t: { output: 'cluster' } }] as unknown as Parameters<
+      typeof o.build
+    >[0]);
+    const box = el.querySelector('[data-out="cluster"]') as HTMLElement;
+    expect(box.style.getPropertyValue('--n')).toBe('7');
+    expect(el.querySelector('.obox.empty')?.getAttribute('style')).toBeNull();
+    expect(el.querySelector('[data-out="cluster"] .k')?.innerHTML).toBe(
+      'cluster <em>CV</em>',
+    );
+  });
+});
+
+describe('evenRows', () => {
+  it('one column of 8 while a row stays at least 38 px, else as few columns as keep it', () => {
+    expect(evenRows(500)).toEqual({ r: 8, rh: 56 });
+    expect(evenRows(540)).toEqual({ r: 8, rh: 61 });
+    expect(evenRows(320)).toEqual({ r: 4, rh: 74 });
+  });
+
+  it('the small strip holds 4 rows', () => {
+    expect(evenRows(270)).toEqual({ r: 4, rh: 62 });
+  });
+
+  it('the rows and their gaps always fit the strip', () => {
+    for (let h = 150; h <= 600; h += 7) {
+      const { r, rh } = evenRows(h);
+      expect(r * rh + (r - 1) * 7).toBeLessThanOrEqual(h);
+      expect(rh).toBeGreaterThanOrEqual(Math.min(38, h));
+    }
+  });
+});
+
+describe('gap knob label', () => {
+  it('shows ms below 1 s and seconds from 1 s', () => {
+    expect(gapText(0.25)).toBe('250 ms');
+    expect(gapText(1)).toBe('1 s');
+    expect(gapText(1.5)).toBe('1.5 s');
+    expect(gapText(15)).toBe('15 s');
+  });
+});
+
+describe('every knob', () => {
+  it('spans the library range and names whole bars from 8 beats', () => {
+    const [every, offset] = RULES.every.knobs(SIGNALS[0]);
+    expect(every.slice(2, 4)).toEqual([1, 128]);
+    expect(offset.slice(2, 4)).toEqual([0, 127]);
+    expect(beatsText(1)).toBe('1 beat');
+    expect(beatsText(4)).toBe('4 beats');
+    expect(beatsText(12)).toBe('12 beats · 3 bars');
+    expect(beatsText(14)).toBe('14 beats');
+    expect(beatsText(128)).toBe('128 beats · 32 bars');
+  });
+});
+
+describe('gap knob', () => {
+  it('reaches 15 s on both gate rules', () => {
+    for (const r of ['onset', 'cross'] as const) {
+      const gap = RULES[r].knobs(SIGNALS[0])[1];
+      expect(gap.slice(2, 4)).toEqual([0.05, 15]);
+    }
+  });
+});
+
+describe('swapOutput', () => {
+  const ts = [cv, { ...cv, output: 'hue' }, cross] as Trigger[];
+  it('trades outputs with the CV trigger holding it', () => {
+    expect(swapOutput(ts, 0, 'hue').map((t) => t.output)).toEqual([
+      'hue',
+      'glow',
+      'burst',
+    ]);
+  });
+  it('a free output or its own output moves only trigger i', () => {
+    expect(swapOutput(ts, 0, 'flow').map((t) => t.output)).toEqual([
+      'flow',
+      'hue',
+      'burst',
+    ]);
+    expect(swapOutput(ts, 0, 'glow')).toEqual(ts);
+  });
+  it('is pure', () => {
+    const out = swapOutput(ts, 0, 'hue');
+    expect(out).not.toBe(ts);
+    expect(ts.map((t) => t.output)).toEqual(['glow', 'hue', 'burst']);
+  });
+});
+
+describe('gate hits', () => {
+  const paint = (open?: boolean) => {
+    const calls: { arc: number[][]; rect: number[][] } = { arc: [], rect: [] };
+    const set = new Set<string>();
+    const g = new Proxy(
+      {
+        arc: (...a: number[]) => calls.arc.push(a),
+        rect: (...a: number[]) => calls.rect.push(a),
+        createLinearGradient: vi.fn(),
+      } as Record<string, unknown>,
+      {
+        get: (o, k: string) => o[k] ?? (() => {}),
+        set: (o, k: string, v) => set.add(k) && Reflect.set(o, k, v),
+      },
+    );
+    const A = { frames: 10, dt: 1, beats: [] } as unknown as Analysis;
+    const dev = { res: { hits: [2, 5] } } as never;
+    drawLane(
+      { view: [0, 10], colors: {} },
+      A,
+      {} as HTMLCanvasElement,
+      () => [g as never, 100, 40],
+      { kind: 'dev', dev, open },
+    );
+    expect(g.createLinearGradient).not.toHaveBeenCalled();
+    expect(set.has('shadowBlur')).toBe(false);
+    return calls;
+  };
+
+  it('draw as plain dots centred in a folded lane', () => {
+    const { arc, rect } = paint();
+    expect(arc.map(([x, y]) => [x, y])).toEqual([
+      [20, 20],
+      [50, 20],
+    ]);
+    expect(rect).toEqual([]);
+  });
+
+  it('draw as thin full-height marker lines in an open lane', () => {
+    const { arc, rect } = paint(true);
+    expect(arc).toEqual([]);
+    expect(rect).toEqual([
+      [19.4, 2, 1.2, 36],
+      [49.4, 2, 1.2, 36],
+    ]);
+  });
+
+  it('the hit under the playhead pulses only while playing', () => {
+    const { root, audio } = using([
+      {
+        source: 'onsets',
+        rule: 'onset',
+        output: 'burst',
+        thr: 0.5,
+        gap: 0.333,
+      },
+    ]);
+    const hp = () => root.querySelector('.front .tmod .hp') as HTMLElement;
+    const at = (t: number, playing: boolean) => {
+      audio.currentTime = t;
+      audio.paused = !playing;
+      audio.dispatchEvent(new Event('seeked'));
+    };
+    at(1.12, false);
+    expect(hp().hidden).toBe(true);
+    at(1.12, true);
+    expect(hp().hidden).toBe(false);
+    expect(Number(hp().style.opacity)).toBeGreaterThan(0.5);
+    at(1.9, true);
+    expect(hp().hidden).toBe(true);
+  });
+
+  it('an open gate module flashes its marker line instead', () => {
+    const { root, audio } = using([
+      {
+        source: 'onsets',
+        rule: 'onset',
+        output: 'burst',
+        thr: 0.5,
+        gap: 0.333,
+      },
+    ]);
+    openT(root, 0);
+    expect(opened(root)).toEqual([0]);
+    const hp = () => root.querySelector('.front .tmod .hp') as HTMLElement;
+    const at = (t: number, playing: boolean) => {
+      audio.currentTime = t;
+      audio.paused = !playing;
+      audio.dispatchEvent(new Event('seeked'));
+    };
+    at(1.12, false);
+    expect(hp().hidden).toBe(true);
+    at(1.12, true);
+    expect(hp().hidden).toBe(false);
+    expect(Number(hp().style.opacity)).toBeGreaterThan(0.5);
+  });
+});
+
+describe('BPM nixie tubes', () => {
+  const A1 = analysis();
+  let a: Analysis | null = A1;
+  const front = createFront({
+    cfg: () => DEFAULT_CONFIG,
+    set: vi.fn(),
+    analysis: () => a,
+    devs: () => [],
+    view: () => [0, 4],
+    seek: vi.fn(),
+    colors: {},
+  });
+  front.build();
+  // each tube's lit digit, then the lit beat dot (1 to 4, 0 for none)
+  const pos = () =>
+    [...front.el.querySelectorAll('.bpm .tube, .bpm .dots')].map(
+      (c, i) =>
+        [...c.children].findIndex((g) => g.classList.contains('on')) +
+        (i === 3 ? 1 : 0),
+    );
+  let now = 0;
+  beforeAll(() => {
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+  });
+  afterAll(() => vi.restoreAllMocks());
+
+  it('idles on 000 with no beat dot lit', () => {
+    front.live(0, false);
+    expect(pos()).toEqual([0, 0, 0, 0]);
+    expect(front.el.querySelector('.bpm.idle')).not.toBeNull();
+  });
+
+  it('counts up to the BPM and the beat dots follow the beats', () => {
+    now = 1000;
+    front.live(0.7, true);
+    now = 1700;
+    front.live(0.7, true);
+    const mid = pos();
+    expect(mid[2]).not.toBe(0);
+    expect(front.el.querySelector('.bpm.settled')).toBeNull();
+    now = 3000;
+    front.live(0.7, true);
+    expect(pos().slice(0, 3)).toEqual([1, 2, 0]);
+    expect(front.el.querySelector('.bpm.settled')).not.toBeNull();
+    expect(front.el.querySelector('.bpm.idle')).toBeNull();
+    expect(pos()[3]).toBe(2);
+    front.live(1.6, true);
+    expect(pos()[3]).toBe(4);
+    front.live(2.1, true);
+    expect(pos()[3]).toBe(1);
+  });
+
+  it('a seek mid-count does not restart it; pause keeps the digits', () => {
+    front.live(0, false);
+    now = 50000;
+    front.live(2, true);
+    now = 50700;
+    front.live(2, true);
+    const half = pos()[2];
+    now = 50800;
+    front.live(0.2, true);
+    expect(pos()[2]).not.toBe(0);
+    expect(pos()[2]).not.toBe(half);
+    now = 51400;
+    front.live(0.2, true);
+    expect(pos().slice(0, 3)).toEqual([1, 2, 0]);
+    front.live(0.2, false);
+    expect(pos().slice(0, 3)).toEqual([1, 2, 0]);
+  });
+
+  it('Stop and a new track go back to 000, then count again', () => {
+    front.live(0, false);
+    expect(pos()).toEqual([0, 0, 0, 0]);
+    expect(front.el.querySelector('.bpm.settled')).toBeNull();
+    now = 20000;
+    front.live(1, true);
+    now = 20100;
+    front.live(1, true);
+    expect(pos()[2]).not.toBe(0);
+    now = 30000;
+    front.live(1, true);
+    expect(pos().slice(0, 3)).toEqual([1, 2, 0]);
+    a = { ...A1 };
+    front.live(1, false);
+    expect(pos()).toEqual([0, 0, 0, 0]);
+  });
+});

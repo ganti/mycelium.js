@@ -1,0 +1,270 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  clickToFocus,
+  decodeHash,
+  encodeHash,
+  flipY,
+  needsRecreate,
+  overriddenBy,
+  pickerColor,
+  toModulate,
+  toOptions,
+  zoomAt,
+} from './fields';
+import { EXTRA } from './themes';
+
+const exp = Object.keys(EXTRA)[0];
+
+describe('toOptions', () => {
+  it('passes the playground defaults for unset fields, nothing for auto fields', () => {
+    expect(toOptions({ seed: 7 })).toEqual({
+      seed: 7,
+      theme: 'cyan',
+      colors: {},
+      fps: 40,
+      from: [0.5, 0.5],
+      to: [0.5, 0],
+      spread: 1,
+      tips: 5,
+      scale: 1,
+      growth: 0.1,
+      branching: 0.3,
+      fusion: 0.5,
+      renewal: 0,
+      density: 0.7,
+      drift: false,
+      autoBursts: false,
+      zoom: 1,
+      focus: [0.5, 0.5],
+    });
+    expect(toOptions({ seed: 7, drift: 1, autoBursts: 1 })).toMatchObject({
+      drift: true,
+      autoBursts: true,
+    });
+  });
+  it('keeps a set theme and set colors', () => {
+    const o = toOptions({ seed: 7, theme: 'green', 'colors.tip': '#ffffff' });
+    expect(o.theme).toBe('green');
+    expect(o.colors).toEqual({ tip: '#ffffff' });
+  });
+  it('maps an extra theme to cyan plus its five colors, set ones on top', () => {
+    const o = toOptions({ seed: 7, theme: exp });
+    expect(o.theme).toBe('cyan');
+    expect(o.colors).toEqual(EXTRA[exp]);
+    const p = toOptions({ seed: 7, theme: exp, 'colors.glow': '#123456' });
+    expect(p.colors).toEqual({ ...EXTRA[exp], glow: '#123456' });
+  });
+  it('passes positions and numbers unchanged', () => {
+    const o = toOptions({
+      seed: 7,
+      from: [0.2, 0.9],
+      to: [0.1, 0.3],
+      focus: [0.3, 0.6],
+      spread: 0.4,
+      tipSpeed: 80,
+    });
+    expect(o.from).toEqual([0.2, 0.9]);
+    expect(o.to).toEqual([0.1, 0.3]);
+    expect(o.focus).toEqual([0.3, 0.6]);
+    expect(o.spread).toBe(0.4);
+    expect(o.tipSpeed).toBe(80);
+  });
+});
+
+describe('modulation fields', () => {
+  it('toModulate maps unset to null', () => {
+    expect(toModulate({ seed: 1, 'mod.flow': 0.7, 'mod.hue': 0 })).toEqual({
+      flow: 0.7,
+      glow: null,
+      hue: 0,
+      swell: null,
+      cluster: null,
+    });
+  });
+  it('toOptions turns drift into a boolean and skips the CVs', () => {
+    const o = toOptions({ seed: 1, drift: 0, 'mod.flow': 0.7 });
+    expect(o.drift).toBe(false);
+    expect(o.autoBursts).toBe(false);
+    expect(toOptions({ seed: 1, autoBursts: 1 }).autoBursts).toBe(true);
+    expect(o).not.toHaveProperty('mod.flow');
+  });
+  it('setting or unsetting a CV or drift never recreates', () => {
+    expect(
+      needsRecreate(['mod.glow'], { seed: 1, 'mod.glow': 0.2 }, { seed: 1 }),
+    ).toBe(false);
+    expect(
+      needsRecreate(['autoBursts'], { seed: 1 }, { seed: 1, autoBursts: 0 }),
+    ).toBe(false);
+    expect(needsRecreate(['drift'], { seed: 1 }, { seed: 1, drift: 0 })).toBe(
+      false,
+    );
+  });
+});
+
+describe('hash', () => {
+  it('hash keeps pinned CVs and drift=0 only', () => {
+    const v = { seed: 5, 'mod.flow': 0.7, drift: 0 };
+    const h = encodeHash(v);
+    expect(h).toContain('mod.flow=0.7');
+    expect(h).toContain('drift=0');
+    expect(h).not.toMatch(/mod\.(glow|hue|swell|cluster)/);
+    expect(decodeHash(h)).toEqual(v);
+  });
+  it('round-trips', () => {
+    const v = {
+      seed: 48213,
+      theme: exp,
+      branching: 0.6,
+      from: [0.5, 1] as [number, number],
+      zoom: 2,
+      focus: [0.3, 0.6] as [number, number],
+      'colors.glow': '#ff8800',
+    };
+    const h = encodeHash(v);
+    expect(decodeHash(h)).toEqual(v);
+    expect(h).toContain('seed=48213');
+    expect(h).toMatch(/from=0\.5(%2C|,)1/);
+    expect(h).toContain('colors.glow=%23ff8800');
+  });
+  it('rounds to 3 decimals', () => {
+    expect(encodeHash({ seed: 1, growth: 0.07000000000000006 })).toContain(
+      'growth=0.07',
+    );
+  });
+  it('drops bad input and clamps', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const v = decodeHash('from=abc&zoom=99&theme=gone&bogus=1&seed=');
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+    expect(v).not.toHaveProperty('from');
+    expect(v).not.toHaveProperty('theme');
+    expect(v).not.toHaveProperty('bogus');
+    expect(v.zoom).toBe(8);
+    expect(Number.isInteger(v.seed)).toBe(true);
+    expect(v.seed as number).toBeGreaterThanOrEqual(0);
+    expect(v.seed as number).toBeLessThan(2 ** 32);
+    expect(() => decodeHash('%E0%A4%A')).not.toThrow();
+  });
+});
+
+describe('overriddenBy', () => {
+  it('lists set overriding fields', () => {
+    expect(overriddenBy('growth', { seed: 1, tipSpeed: 80 })).toEqual([
+      'tipSpeed',
+    ]);
+    expect(overriddenBy('branching', { seed: 1, branchAngle: 40 })).toEqual([
+      'branchAngle',
+    ]);
+    expect(overriddenBy('growth', { seed: 1 })).toEqual([]);
+    expect(overriddenBy('branching', { seed: 1 })).toEqual([]);
+  });
+});
+
+describe('pickerColor', () => {
+  it('shows the color in use', () => {
+    expect(pickerColor('colors.nucleus', { seed: 1, theme: 'green' })).toBe(
+      '#2eaf11',
+    );
+    expect(
+      pickerColor('colors.nucleus', { seed: 1, 'colors.nucleus': '#abcdef' }),
+    ).toBe('#abcdef');
+    expect(pickerColor('colors.tip', { seed: 1, theme: exp })).toBe(
+      EXTRA[exp].tip,
+    );
+  });
+});
+
+describe('needsRecreate', () => {
+  it('recreates for regrow fields and unset auto fields', () => {
+    expect(
+      needsRecreate(['spread'], { seed: 1 }, { seed: 1, spread: 0.5 }),
+    ).toBe(true);
+    expect(
+      needsRecreate(
+        ['spread'],
+        { seed: 1, spread: 0.5 },
+        { seed: 1, spread: 0.5 },
+      ),
+    ).toBe(true);
+    expect(
+      needsRecreate(['growth'], { seed: 1 }, { seed: 1, growth: 0.7 }),
+    ).toBe(false);
+    expect(
+      needsRecreate(['tipSpeed'], { seed: 1, tipSpeed: 80 }, { seed: 1 }),
+    ).toBe(true);
+    expect(
+      needsRecreate(['growth'], { seed: 1, growth: 0.7 }, { seed: 1 }),
+    ).toBe(false);
+  });
+});
+
+describe('view helpers', () => {
+  it('zoomAt keeps the point under the cursor', () => {
+    for (const [px, z, f, nz] of [
+      [30, 1, 0.5, 2],
+      [80, 2, 0.6, 3.5],
+      [10, 4, 0.2, 8],
+    ]) {
+      const w = clickToFocus(px, 100, z, f);
+      expect(clickToFocus(px, 100, nz, zoomAt(px, 100, z, f, nz))).toBeCloseTo(
+        w,
+      );
+    }
+    // setView: screen = size/2 - clamp(f*size, size/2z, size - size/2z)*z + w*size*z
+    const screen = (w: number, z: number, f: number) =>
+      50 - Math.min(100 - 50 / z, Math.max(50 / z, f * 100)) * z + w * 100 * z;
+    const w = clickToFocus(70, 100, 2, 0.6);
+    expect(screen(w, 2, 0.6)).toBeCloseTo(70);
+    expect(screen(w, 5, zoomAt(70, 100, 2, 0.6, 5))).toBeCloseTo(70);
+    expect(zoomAt(0, 100, 1, 0.5, 2)).toBeCloseTo(0.25); // clamped at the edge
+    expect(zoomAt(20, 100, 3, 0.4, 1)).toBe(0.5); // back at 1x
+  });
+  it('clickToFocus inverts the view', () => {
+    expect(clickToFocus(30, 100, 1, 0.5)).toBeCloseTo(0.3);
+    expect(clickToFocus(50, 100, 2, 0.5)).toBeCloseTo(0.5);
+    expect(clickToFocus(0, 100, 2, 0.5)).toBeCloseTo(0.25);
+    expect(clickToFocus(0, 100, 2, 0)).toBeCloseTo(0);
+  });
+  it('flipY', () => {
+    expect(flipY(0.93)).toBe(0.07);
+    expect(flipY(1)).toBe(0);
+  });
+});
+
+describe('music keys', () => {
+  it('music, daw and daw.* keys survive decode, encode', () => {
+    const h = 'seed=3&music=1&daw=1&daw.track=a%2Cb&daw.xo=150%2C2000';
+    const v = decodeHash(h);
+    expect(v['daw.track']).toBe('a,b');
+    const p = new URLSearchParams(encodeHash(v));
+    for (const [k, x] of new URLSearchParams(h)) expect(p.get(k)).toBe(x);
+  });
+
+  it('drops other values, long values and hostile names safely', () => {
+    const v = decodeHash(
+      `seed=1&music=2&daw=yes&daw.big=${'x'.repeat(5000)}&daw.__proto__=1&daw.constructor=2`,
+    );
+    expect(v.music).toBeUndefined();
+    expect(v.daw).toBeUndefined();
+    expect(v['daw.big']).toBeUndefined();
+    expect(v['daw.constructor']).toBe('2');
+    expect(({} as Record<string, unknown>).constructor).toBe(Object);
+    expect(() => encodeHash(v)).not.toThrow();
+  });
+
+  it('an old link without music keys encodes exactly as before', () => {
+    expect(encodeHash(decodeHash('seed=5&mod.flow=0.5'))).toBe(
+      'seed=5&mod.flow=0.5',
+    );
+  });
+
+  it('toModulate leaves driven CVs out', () => {
+    const o = toModulate(
+      { seed: 1, 'mod.flow': 0.7 },
+      new Set(['flow', 'hue']),
+    );
+    expect('flow' in o).toBe(false);
+    expect('hue' in o).toBe(false);
+    expect(o.glow).toBeNull();
+  });
+});

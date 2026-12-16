@@ -1,0 +1,44 @@
+{
+  "name": "mycelium.js",
+  "version": "0.0.0",
+  "description": "Randomly growing mycelium with flowing nuclei, drawn on canvas.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/mycelium.js"
+    },
+    "./audio": {
+      "types": "./dist/audio/index.d.ts",
+      "default": "./dist/audio.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/mycelium.iife.js",
+  "jsdelivr": "./dist/mycelium.iife.js",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "dev": "vite --open /playground/",
+    "build": "vite build && vite build -c vite.iife.config.ts && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "check": "biome check . && tsc --noEmit",
+    "fix": "biome check --write .",
+    "check:package": "publint && attw --pack --profile esm-only",
+    "check:size": "node scripts/check-size.js",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run check && npm test && npm run build && npm run check:size && npm run check:package"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@biomejs/biome": "^2.6.11",
+    "happy-dom": "^21.0.4",
+    "publint": "^0.3.25",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

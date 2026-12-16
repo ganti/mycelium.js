@@ -1,0 +1,3821 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: ported mockup styles, grouped by revision, not by specificity */
+/* biome-ignore-all lint/complexity/noImportantStyles: later revisions override earlier ones */
+/* biome-ignore-all lint/suspicious/noDuplicateProperties: kept as the approved mockup renders */
+/* biome-ignore-all lint/suspicious/noShorthandPropertyOverrides: kept as the approved mockup renders */
+#daw {
+  color-scheme: dark;
+  --bg: #0b0a09;
+  --lane: #151413;
+  --head: #1a1918;
+  --dev: #13191d;
+  --line: rgb(255 255 255 / 0.07);
+  --line-2: rgb(255 255 255 / 0.14);
+  --text-1: #f3f0ea;
+  --text-2: #c2bdb5;
+  --text-3: #8a857e;
+  --rhythm: #d8b56e;
+  --intensity: #df8a78;
+  --timbre: #7fbdb6;
+  --harmony: #a99bd8;
+  --trigger: #7ee0a1;
+  --font:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+#daw * {
+  box-sizing: border-box;
+}
+/* the page sets fonts on every button; the DAW's buttons keep the browser's */
+#daw :where(button, select, input) {
+  font: revert;
+  color: revert;
+}
+#daw {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text-1);
+  font: 13px / 1.4 var(--font);
+}
+
+#daw .app {
+  margin: 0 20px 24px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  overflow: clip;
+  background: var(--bg);
+}
+#daw .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+#daw .tport {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: var(--head);
+  border-bottom: 1px solid var(--line-2);
+}
+#daw select {
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #222;
+  border: 1px solid var(--line-2);
+  color: var(--text-1);
+  font: inherit;
+}
+#daw .btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--text-1);
+  color: #111;
+  border: 0;
+  cursor: pointer;
+  font-size: 12px;
+}
+#daw .btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+#daw .time {
+  font-family: var(--mono);
+  font-size: 15px;
+}
+#daw .time span {
+  color: var(--text-3);
+}
+
+#daw .dstatus {
+  color: var(--text-3);
+  font-size: 12px;
+  font-family: var(--mono);
+}
+#daw .lanes {
+  display: grid;
+  grid-template-columns: var(--hw) 1fr;
+  position: relative;
+}
+#daw .gap {
+  grid-column: 1 / -1;
+  height: 12px;
+  background: var(--bg);
+}
+#daw .h {
+  background: var(--head);
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line-2);
+  padding: 6px 10px 6px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  position: relative;
+  min-width: 0;
+}
+#daw .h::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--c);
+}
+
+#daw .h .n {
+  font-size: 13px;
+  color: var(--text-1);
+  font-weight: 600;
+}
+#daw .h .n i {
+  font-style: normal;
+  color: var(--text-3);
+  font-weight: 400;
+  font-size: 11px;
+}
+#daw .h .v {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-2);
+}
+#daw .h .v i {
+  font-style: normal;
+  color: var(--text-3);
+}
+#daw .x:hover {
+  color: var(--text-1);
+}
+#daw .count {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--trigger);
+  border: 1px solid rgb(126 224 161 / 0.4);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+
+#daw .dev {
+  background: var(--dev);
+  border-right: 1px solid var(--line-2);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 10px 8px 26px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background-image: linear-gradient(
+    180deg,
+    rgb(126 224 161 / 0.06),
+    transparent 40%
+  );
+}
+#daw .dev::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--src);
+}
+#daw .dev::after {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--trigger);
+  opacity: 0.8;
+}
+#daw .top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  min-width: 0;
+}
+#daw .badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #0b0a09;
+  background: var(--trigger);
+  flex: none;
+}
+#daw .rule {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+#daw .out {
+  margin-left: auto;
+  font-family: var(--mono);
+  color: var(--text-1);
+  min-width: 32px;
+  text-align: right;
+}
+
+#daw .x {
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0 2px;
+}
+#daw .knobs {
+  display: flex;
+  gap: 14px;
+  margin-top: 8px;
+}
+#daw .knob {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: ns-resize;
+  user-select: none;
+  touch-action: none;
+  width: 60px;
+}
+#daw .knob svg {
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+#daw .knob .kl {
+  font-size: 11px;
+  color: var(--text-3);
+}
+#daw .knob .kv {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-2);
+}
+#daw .knob:hover .kv,
+#daw .knob.drag .kv {
+  color: var(--trigger);
+}
+#daw .add {
+  background: var(--head);
+  border-right: 1px solid var(--line-2);
+  border-bottom: 1px solid var(--line);
+  padding: 6px 10px 6px 26px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  position: relative;
+}
+#daw .add::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--src);
+}
+
+#daw .c {
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  background: var(--lane);
+}
+#daw .c.t {
+  background: #0f1517;
+}
+#daw .c canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#daw #over {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--hw);
+  right: 0;
+  pointer-events: none;
+}
+#daw #over canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#daw .app {
+  position: relative;
+}
+#daw .topbar {
+  display: grid;
+  grid-template-columns: var(--hw) 1fr;
+  background: var(--head);
+  border-bottom: 1px solid var(--line-2);
+}
+#daw .tport {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  border-bottom: 0;
+  border-right: 1px solid var(--line-2);
+  padding: 12px 14px;
+}
+#daw .tport select {
+  width: 100%;
+}
+/* play and stop span the cover's width, so the time lines up with the track text */
+#daw .tr2 {
+  display: grid;
+  grid-template-columns: var(--cv) 1fr;
+  align-items: center;
+  column-gap: 12px;
+}
+#daw .tr2 .play,
+#daw .tr2 .stop {
+  grid-area: 1 / 1;
+}
+#daw .tr2 .stop {
+  justify-self: end;
+}
+
+#daw .scrub {
+  display: block;
+  width: 100%;
+  height: 22px;
+  background: #08120c;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 2px #000;
+  cursor: pointer;
+}
+#daw .dstatus {
+  font-size: 11px;
+}
+
+#daw #cables {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  pointer-events: none;
+  z-index: 8;
+  display: none;
+  overflow: visible;
+}
+#daw .rear,
+#daw .jk {
+  display: none;
+}
+/* ---------- the back of the rack (Tab) ---------- */
+#daw .app.flip {
+  animation: daw-flip 0.56s ease-in-out;
+}
+@keyframes daw-flip {
+  0% {
+    transform: perspective(1800px) rotateY(0);
+  }
+  50% {
+    transform: perspective(1800px) rotateY(88deg) scale(0.96);
+  }
+  100% {
+    transform: perspective(1800px) rotateY(0);
+  }
+}
+#daw .app.back {
+  background: #1c1d1f;
+}
+#daw .app.back #cables {
+  display: block;
+}
+#daw .app.back .c canvas,
+#daw .app.back #over {
+  visibility: hidden;
+}
+#daw .app.back .h > :not(.rear),
+#daw .app.back .dev > :not(.rear),
+#daw .app.back .add > *,
+#daw .app.back .tport > * {
+  visibility: hidden;
+}
+#daw .app.back .tport > :first-child {
+  visibility: visible;
+}
+#daw .app.back .h,
+#daw .app.back .dev,
+#daw .app.back .add,
+#daw .app.back .tport,
+#daw .app.back .topbar {
+  background:
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.05),
+      transparent 30%,
+      rgb(0 0 0 / 0.25)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.018) 0 1px,
+      transparent 1px 3px
+    ),
+    #34363a;
+}
+#daw .app.back .h::before,
+#daw .app.back .dev::before,
+#daw .app.back .dev::after,
+#daw .app.back .add::before {
+  opacity: 0.35;
+}
+#daw .app.back .rear {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px 0 10px;
+}
+#daw .app.back .gap {
+  background: #121314;
+}
+#daw .app.back .c {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 22px,
+      rgb(0 0 0 / 0.35) 22px 26px
+    )
+    0 50% / 100% 40% no-repeat,
+    linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(0 0 0 / 0.25)),
+    #2a2c2f;
+}
+#daw .app.back .c::after {
+  content: attr(data-label);
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 700 10px var(--mono);
+  letter-spacing: 0.22em;
+  color: #8d9196;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.6);
+  background: #2a2c2f;
+  padding: 2px 8px;
+  border: 1px solid #45484d;
+  border-radius: 3px;
+}
+#daw .screw {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+  background: radial-gradient(circle at 35% 35%, #b9bcc1, #6c7076 60%, #3c3f43);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.6);
+  position: relative;
+}
+#daw .screw::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 5px;
+  height: 1.5px;
+  background: #2c2e31;
+  transform: rotate(35deg);
+}
+#daw .plate {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+  flex: 1;
+}
+#daw .plate b {
+  font: 700 11px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e8e6e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#daw .plate small {
+  font: 9px var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #9a9da2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#daw .app.back .jk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+#daw .jk i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #050505 0 32%,
+    #7c8086 36% 48%,
+    #2b2d30 52% 70%,
+    #8a8e94 74%
+  );
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+  display: block;
+}
+#daw .jk em {
+  font: 700 8px var(--mono);
+  letter-spacing: 0.1em;
+  color: #b8bbbf;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+#daw .backlabel {
+  display: none;
+}
+#daw .app.back .backlabel {
+  display: block;
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.2em;
+  color: #a3a6ab;
+  line-height: 1.5;
+}
+#daw .app.back .backlabel span {
+  display: block;
+  color: #6f7378;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+/* v2: vertical outputs, contrast, bigger toggles, add menu */
+#daw {
+  --ow: 176px;
+}
+#daw .layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--ow);
+  align-items: start;
+}
+
+#daw .topbar {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+#daw .tport {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-right: 0;
+  border-bottom: 1px solid var(--line-2);
+}
+#daw .tport select {
+  width: auto;
+  max-width: 300px;
+}
+#daw .dstatus {
+  margin-left: auto;
+}
+#daw .rule {
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+#daw .app.back .backlabel {
+  position: static;
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  visibility: visible;
+}
+#daw .app.back .backlabel span {
+  display: inline;
+}
+
+/* v3: outputs back on top */
+#daw .layout {
+  display: block;
+}
+#daw .topbar {
+  display: grid;
+  grid-template-columns: var(--hw) 1fr;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--head);
+  border-bottom: 1px solid var(--line-2);
+}
+#daw .tport {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px 14px;
+  border-right: 1px solid var(--line-2);
+  border-bottom: 0;
+}
+#daw .tport select {
+  width: 100%;
+  max-width: none;
+}
+#daw .dstatus {
+  margin-left: 0;
+}
+
+#daw .flash {
+  animation: daw-flash 1.4s ease-out;
+}
+@keyframes daw-flash {
+  0%,
+  30% {
+    box-shadow:
+      inset 0 0 0 2px #9dffc0,
+      0 0 24px rgb(126 224 161 / 0.5);
+  }
+  100% {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+}
+/* ---------- the back, with more love ---------- */
+#daw .app.back .backlabel {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 14px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  visibility: visible;
+  border: 1px solid rgb(220 224 230 / 0.28);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font: 700 9px var(--mono);
+  letter-spacing: 0.2em;
+  color: #c9ccd1;
+  background: rgb(0 0 0 / 0.12);
+}
+#daw .app.back .backlabel span {
+  display: block;
+}
+#daw .app.back .backlabel span:not(.logo) {
+  color: #80848a;
+  font-weight: 400;
+}
+#daw .logo {
+  font: 800 22px / 1 var(--font) !important;
+  letter-spacing: -0.02em !important;
+  color: #e9ebee !important;
+  text-transform: none;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.6);
+}
+#daw .logo em {
+  font-style: normal;
+  color: #ff6b5a;
+}
+#daw .app.back .lanes::before,
+#daw .app.back .lanes::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 15px;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 9px,
+      #08090a 9px 16px,
+      transparent 16px 22px
+    )
+    center / 7px 100% no-repeat,
+    linear-gradient(90deg, #4a4d52, #9a9fa5 45%, #5b5f64 70%, #3d4044);
+  box-shadow: 0 0 6px rgb(0 0 0 / 0.6);
+}
+#daw .app.back .lanes::before {
+  left: 0;
+}
+#daw .app.back .lanes::after {
+  right: 0;
+}
+#daw .app.back .rear {
+  padding-left: 24px;
+}
+#daw .silk {
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+  border: 1px solid rgb(220 224 230 / 0.3);
+  border-radius: 4px;
+  padding: 5px 10px 3px;
+  position: relative;
+  flex: none;
+}
+#daw .silk::before {
+  content: "";
+  position: absolute;
+  left: 30px;
+  right: 30px;
+  top: 14px;
+  border-top: 1px solid rgb(220 224 230 / 0.45);
+}
+#daw .silk::after {
+  content: "";
+  position: absolute;
+  right: 28px;
+  top: 11px;
+  border: 4px solid transparent;
+  border-left: 6px solid rgb(220 224 230 / 0.6);
+}
+#daw .silk.one::before,
+#daw .silk.one::after {
+  display: none;
+}
+#daw .led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3cff7a;
+  box-shadow: 0 0 6px #3cff7a;
+  flex: none;
+}
+#daw .led.off {
+  background: #5a1f1c;
+  box-shadow: none;
+}
+#daw .trim {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex: none;
+  background: radial-gradient(circle at 40% 35%, #d9dce0, #7d8187 55%, #42454a);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+  position: relative;
+}
+#daw .trim::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 2px;
+  width: 2px;
+  height: 8px;
+  background: #2a2c2f;
+  transform-origin: 1px 8px;
+  transform: rotate(var(--a, 30deg));
+}
+#daw .trimw {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+#daw .trimw em {
+  font: 700 7px var(--mono);
+  letter-spacing: 0.1em;
+  color: #a8abb0;
+  font-style: normal;
+}
+#daw .app.back .c.fan::before {
+  content: "";
+  position: absolute;
+  left: 40px;
+  top: 50%;
+  width: 84px;
+  height: 84px;
+  margin-top: -42px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #121315 0 3px, #3b3e42 3px 6px);
+  box-shadow:
+    inset 0 0 0 4px #4a4d52,
+    0 1px 0 rgb(255 255 255 / 0.08);
+}
+#daw .app.back .c.serial::before {
+  content: "SERIAL NO. MA1-2026-1214 · ASSEMBLED ON THE FOREST FLOOR";
+  position: absolute;
+  left: 150px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #e9e6dc;
+  color: #333;
+  font: 700 9px var(--mono);
+  letter-spacing: 0.08em;
+  padding: 6px 10px;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  white-space: nowrap;
+  transform: translateY(-50%) rotate(0.8deg);
+}
+#daw .app.back .c.warn::before {
+  content: "⚠  CAUTION · LIVE NUCLEI · DO NOT EXPOSE TO RAIN OR MOISTURE";
+  position: absolute;
+  left: 40px;
+  white-space: nowrap;
+  top: 50%;
+  transform: translateY(-50%) rotate(-1.2deg);
+  background: #f2c230;
+  color: #1b1b1b;
+  font: 800 9px var(--mono);
+  letter-spacing: 0.06em;
+  padding: 5px 10px;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+}
+
+#daw .h.band {
+  padding-left: 34px;
+}
+#daw .h.band::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgb(255 107 90 / 0.35);
+}
+
+#daw .c.xo {
+  background: #121110;
+  touch-action: none;
+}
+
+#daw .top .rule {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+#daw {
+  --hw: 392px;
+  /* as tall as the track text with two rows of links */
+  --cv: 93px;
+}
+
+#daw .sn {
+  font: 700 9px var(--mono);
+  fill: #2a2a2a;
+}
+#daw .bulb {
+  --on: 0;
+  width: 34px;
+  height: 34px;
+  margin-top: 10px;
+  border-radius: 50%;
+  position: relative;
+  background:
+    radial-gradient(
+      circle at 38% 32%,
+      rgb(255 255 255 / calc(0.25 + 0.6 * var(--on))),
+      transparent 30%
+    ),
+    radial-gradient(
+      circle,
+      rgb(255 190 80 / calc(0.25 + 0.75 * var(--on))),
+      rgb(150 60 10 / calc(0.55 + 0.45 * var(--on))) 70%
+    );
+  box-shadow:
+    0 0 0 4px #1b1c1e,
+    0 0 0 6px #6e7277,
+    0 0 calc(26px * var(--on)) calc(6px * var(--on))
+    rgb(255 170 60 / calc(0.8 * var(--on)));
+}
+
+/* v3: EQ crossover lives in the sidebar; bands are normal modules */
+#daw .gap.small {
+  height: 0;
+}
+#daw .h.band {
+  padding-left: 14px;
+}
+#daw .h.band::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: repeating-linear-gradient(
+    180deg,
+    rgb(255 107 90 / 0.5) 0 4px,
+    transparent 4px 8px
+  );
+}
+
+#daw .eqface {
+  display: none;
+}
+
+/* the back: better glass, an old analog EQ */
+#daw .bulb {
+  --on: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  position: relative;
+  flex: none;
+  background:
+    radial-gradient(
+      circle at 36% 30%,
+      rgb(255 255 255 / calc(0.35 + 0.5 * var(--on))) 0 9%,
+      transparent 22%
+    ),
+    repeating-conic-gradient(
+      from 10deg,
+      rgb(255 255 255 / 0.1) 0 15deg,
+      rgb(0 0 0 / 0.14) 15deg 30deg
+    ),
+    radial-gradient(
+      circle,
+      rgb(255 236 170 / calc(0.1 + 0.9 * var(--on))) 0 18%,
+      rgb(255 150 40 / calc(0.3 + 0.7 * var(--on))) 48%,
+      rgb(95 30 4 / 0.95) 82%
+    );
+  box-shadow:
+    inset 0 0 6px rgb(0 0 0 / 0.7),
+    0 0 calc(34px * var(--on)) calc(9px * var(--on))
+    rgb(255 165 50 / calc(0.85 * var(--on)));
+}
+#daw .bulb::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  z-index: -1;
+  background: conic-gradient(
+    from 30deg,
+    #f2f3f5,
+    #7c8187,
+    #e6e8eb,
+    #5b6066,
+    #f2f3f5,
+    #8a8f95,
+    #f2f3f5
+  );
+  box-shadow:
+    0 2px 3px rgb(0 0 0 / 0.7),
+    inset 0 0 0 1px rgb(0 0 0 / 0.4);
+}
+#daw .bulb.sm {
+  width: 22px;
+  height: 22px;
+}
+#daw .bulb.sm::before {
+  inset: -4px;
+}
+#daw .bulb.red {
+  background:
+    radial-gradient(
+      circle at 36% 30%,
+      rgb(255 255 255 / 0.7) 0 9%,
+      transparent 22%
+    ),
+    repeating-conic-gradient(
+      from 10deg,
+      rgb(255 255 255 / 0.1) 0 15deg,
+      rgb(0 0 0 / 0.14) 15deg 30deg
+    ),
+    radial-gradient(circle, #ffd0c0 0 15%, #ff3b20 50%, #6a0d04 85%);
+  box-shadow:
+    inset 0 0 6px rgb(0 0 0 / 0.6),
+    0 0 18px 4px rgb(255 60 30 / 0.6);
+}
+
+#daw .app.back .eqface {
+  display: flex;
+  position: absolute;
+  inset: 6px 0;
+  align-items: center;
+  gap: 26px;
+  padding: 0 30px;
+  border-radius: 3px;
+  background:
+    radial-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1.5px) 0 0 / 5px
+    5px,
+    radial-gradient(rgb(0 0 0 / 0.08) 1px, transparent 1.5px) 2px 3px / 7px 7px,
+    linear-gradient(180deg, #7d8b95, #66737d 55%, #56626b);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    inset 0 -2px 0 rgb(0 0 0 / 0.3),
+    0 3px 6px rgb(0 0 0 / 0.55);
+  color: #f4f1e8;
+}
+#daw .ear {
+  width: 22px;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: center;
+  margin-left: -30px;
+  background: linear-gradient(90deg, #8e9aa3, #6a767f);
+  border-right: 1px solid rgb(0 0 0 / 0.3);
+}
+#daw .ear.r {
+  margin: 0 -30px 0 auto;
+  border-right: 0;
+  border-left: 1px solid rgb(0 0 0 / 0.3);
+}
+#daw .ear i {
+  width: 11px;
+  height: 6px;
+  border-radius: 3px;
+  background: #1b1d1f;
+  box-shadow:
+    inset 0 1px 1px rgb(0 0 0 / 0.8),
+    0 1px 0 rgb(255 255 255 / 0.2);
+}
+#daw .brand {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+#daw .brand b {
+  font:
+    italic 800 30px / 1 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.01em;
+  color: #f4f1e8;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
+}
+#daw .brand span {
+  font: 700 9px var(--mono);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #e9e4d6;
+  opacity: 0.85;
+}
+#daw .vkw {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#daw .vkw em,
+#daw .bl em,
+#daw .pilot em {
+  font: 700 8.5px var(--mono);
+  letter-spacing: 0.18em;
+  color: #f4f1e8;
+  font-style: normal;
+}
+
+#daw .vkl {
+  font: 700 8px var(--mono);
+  fill: #f4f1e8;
+}
+#daw .bands {
+  display: flex;
+  gap: 18px;
+  padding: 10px 16px;
+  border: 1px solid rgb(244 241 232 / 0.6);
+  border-radius: 4px;
+}
+#daw .bl,
+#daw .pilot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+#daw .swb {
+  width: 12px;
+  height: 30px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #d9dce0, #8a8f95 60%, #c9ccd1);
+  box-shadow:
+    0 0 0 4px #2a2c2f,
+    0 3px 3px rgb(0 0 0 / 0.6);
+  position: relative;
+}
+#daw .swb::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: -8px;
+  height: 14px;
+  border-radius: 7px;
+  background: radial-gradient(circle at 40% 35%, #fff, #b8bcc1 60%, #6f7379);
+}
+#daw .pilot {
+  margin-left: auto;
+}
+#daw #cables {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+}
+/* Korg-style knobs */
+#daw .kk {
+  position: relative;
+  width: var(--s);
+  height: var(--s);
+  display: block;
+  flex: none;
+}
+#daw .kk svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#daw .kb {
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+  transform: rotate(var(--a));
+  background:
+    radial-gradient(circle, transparent 58%, rgb(0 0 0 / 0.35) 72%),
+    repeating-conic-gradient(#0d0d0d 0 4deg, #303030 4deg 8deg);
+  box-shadow:
+    0 2px 3px rgb(0 0 0 / 0.75),
+    0 0 0 1px rgb(0 0 0 / 0.8);
+}
+#daw .kb::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 3%;
+  width: 2px;
+  height: 22%;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: #fff;
+  box-shadow: 0 0 2px rgb(0 0 0 / 0.8);
+}
+#daw .kc {
+  position: absolute;
+  inset: 31%;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 38% 30%, rgb(255 255 255 / 0.65), transparent 42%),
+    conic-gradient(
+      from 15deg,
+      #d4d7db,
+      #80858b,
+      #eceef0,
+      #72777d,
+      #c9ccd1,
+      #8c9197,
+      #d4d7db
+    );
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.5),
+    inset 0 -1px 2px rgb(0 0 0 / 0.35),
+    0 0 0 1px rgb(255 255 255 / 0.06);
+}
+#daw .knobs {
+  gap: 4px;
+}
+#daw .knob {
+  width: 50px;
+}
+#daw .knob svg {
+  width: auto;
+  height: auto;
+}
+#daw .knob:nth-child(3),
+#daw .knob:nth-child(5) {
+  margin-left: 8px;
+}
+#daw .knob .kl {
+  font-size: 10px;
+  white-space: nowrap;
+}
+#daw .vkface {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+#daw .vks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#daw .vkface .kk {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: -25px 0 0 -25px;
+}
+/* now playing */
+#daw .nowp {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+}
+#daw .coverbtn {
+  position: relative;
+  width: var(--cv);
+  height: var(--cv);
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+  background: #222;
+  cursor: pointer;
+}
+#daw .coverbtn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: inherit;
+}
+#daw .coverbtn .caret {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e6e7e8;
+  color: #111;
+  font: 15px / 1 var(--font);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+  z-index: 2;
+}
+#daw .meta {
+  min-width: 0;
+  min-height: var(--cv);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+#daw .meta .title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#daw .meta .artist {
+  order: -1;
+  font: 700 11px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rhythm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#daw .meta .album {
+  font: 10.5px var(--mono);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* the links sit on the cover's bottom edge */
+#daw .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 5px;
+}
+#daw .links a {
+  font: 700 9.5px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  text-decoration: none;
+  padding: 2px 7px 2px 6px;
+  border-radius: 2px;
+  background: #111;
+  border: 1px solid var(--line-2);
+  border-left: 3px solid var(--s, var(--text-3));
+}
+#daw .links a:hover {
+  color: var(--text-1);
+  border-color: var(--text-3);
+  border-left-color: var(--s, var(--text-2));
+}
+#daw .links a.bc {
+  --s: #629aa9;
+}
+#daw .links a.sc {
+  --s: #ff5500;
+}
+#daw .btn.big {
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
+}
+#daw .stop {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+  font-size: 10px;
+}
+#daw .stop:hover {
+  color: var(--text-1);
+  border-color: var(--text-2);
+}
+#daw .tracklist {
+  position: absolute;
+  z-index: 30;
+  width: 380px;
+  max-height: 60vh;
+  overflow: auto;
+  background: #1d1f1e;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.55);
+  padding: 6px;
+}
+#daw .tracklist button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  padding: 6px 8px;
+  color: var(--text-1);
+  cursor: pointer;
+  font: inherit;
+}
+#daw .tracklist button:hover,
+#daw .tracklist button:focus-visible,
+#daw .tracklist button[aria-selected="true"] {
+  background: rgb(255 255 255 / 0.07);
+  outline: none;
+}
+#daw .tracklist img {
+  width: 40px;
+  height: 40px;
+  border-radius: 5px;
+  object-fit: cover;
+  background: #2a2a2a;
+  flex: none;
+}
+#daw .tracklist b {
+  display: block;
+  font-size: 13px;
+}
+#daw .tracklist small {
+  display: block;
+  color: var(--text-3);
+  font-size: 11px;
+}
+#daw > .app {
+  transition: filter 0.6s ease;
+}
+#daw.picking > .app {
+  filter: blur(8px) brightness(0.6);
+  pointer-events: none;
+  user-select: none;
+}
+#daw .tracklist .tlhead {
+  margin: 4px 8px 8px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+#daw .tracklist .of {
+  margin-top: 4px;
+  padding: 9px 8px;
+  border-top: 1px solid var(--line-2);
+  border-radius: 0;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+#daw .app.back .nowp,
+#daw .app.back .tr2,
+#daw .app.back .scrub {
+  visibility: hidden;
+}
+/* the front and the back are separate builds; each side shows only its own */
+#daw .app:not(.back) .lanes,
+#daw .app.back .front {
+  display: none;
+}
+#daw .dstatus {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  font: 11px var(--font);
+  color: var(--text-3);
+  min-height: 14px;
+}
+#daw .dstatus.busy,
+#daw .dstatus.err {
+  display: flex;
+}
+#daw .dstatus.err {
+  color: #ff8a7a;
+}
+#daw .dstatus.err .prog {
+  display: none;
+}
+#daw .prog {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+  position: relative;
+}
+#daw .prog i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: var(--trigger);
+  border-radius: 2px;
+  transition: width 0.15s;
+}
+#daw .dstatus.wait .prog i {
+  width: 35% !important;
+  animation: daw-slide 1s ease-in-out infinite;
+}
+@keyframes daw-slide {
+  0% {
+    left: -35%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+#daw .nowp.busy .coverbtn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(0 0 0 / 0.45);
+}
+#daw .nowp.busy .coverbtn::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.25);
+  border-top-color: #fff;
+  animation: daw-spin 0.8s linear infinite;
+  z-index: 1;
+}
+@keyframes daw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+#daw .nowp.busy .meta {
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: reduce) {
+  #daw .dstatus.wait .prog i,
+  #daw .nowp.busy .coverbtn::before {
+    animation: none;
+  }
+}
+/* trigger rows: track header + clip */
+#daw .dev {
+  justify-content: flex-start;
+  padding-top: 7px;
+  gap: 2px;
+}
+
+#daw .dev .badge {
+  font-size: 9px;
+  padding: 1px 4px;
+}
+#daw .dev .top .out {
+  margin-left: auto;
+}
+
+#daw .dev .x {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+#daw .dev:hover .x,
+#daw .dev .x:focus-visible {
+  opacity: 1;
+}
+
+/* ---------- the back, after Reason ---------- */
+
+#daw .app.back .h,
+#daw .app.back .dev,
+#daw .app.back .tport,
+#daw .app.back .topbar {
+  background:
+    radial-gradient(rgb(255 255 255 / 0.03) 1px, transparent 1.4px) 0 0 / 4px
+    4px,
+    linear-gradient(180deg, #3a3b3e, #2a2b2d 60%, #232426);
+}
+#daw .app.back .c {
+  background:
+    repeating-linear-gradient(90deg, #08090a 0 34px, transparent 34px 40px) 30px
+    50% / calc(100% - 300px) 46% no-repeat,
+    linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 20%),
+    radial-gradient(rgb(255 255 255 / 0.03) 1px, transparent 1.4px) 0 0 / 4px
+    4px,
+    #2c2d30;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    inset 0 -1px 0 rgb(0 0 0 / 0.5);
+}
+#daw .app.back .c::after {
+  background: none;
+  border: 0;
+  color: #e9e9e9;
+  font: 700 10px var(--font);
+  letter-spacing: 0.18em;
+  text-shadow: 0 1px 0 #000;
+}
+#daw .app.back .c.t::after {
+  color: #bfc1c4;
+  font-size: 9px;
+}
+/* jacks: 1/4" sockets with a silver nut */
+#daw .jk i {
+  width: 22px;
+  height: 22px;
+  background:
+    radial-gradient(circle, #000 0 26%, #2a2a2a 30%, #111 38%, transparent 41%),
+    conic-gradient(
+      from 0deg,
+      #f1f2f3,
+      #8d9298,
+      #e2e4e6,
+      #70757b,
+      #f1f2f3,
+      #9da2a7,
+      #e6e8ea,
+      #7a7f85,
+      #f1f2f3
+    );
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  box-shadow: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.7));
+}
+#daw .jk em {
+  color: #1b1b1b;
+  font-weight: 800;
+}
+#daw .app.back .silk .jk i {
+  width: 18px;
+  height: 18px;
+}
+/* silkscreen boxes: light grey panel, white rule, a dark title tab */
+#daw .app.back .silk {
+  background: linear-gradient(180deg, #d6d7d8, #c2c4c6);
+  border: 2px solid #eceded;
+  border-radius: 5px;
+  padding: 11px 8px 1px;
+  gap: 14px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+#daw .app.back .silk::before {
+  content: attr(data-t);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 9px;
+  border: 0;
+  background: #2b2c2e;
+  color: #e9e9e9;
+  font: 800 7px / 9px var(--mono);
+  letter-spacing: 0.2em;
+  text-align: center;
+  border-radius: 4px 4px 0 0;
+}
+#daw .app.back .silk::after {
+  display: none;
+}
+#daw .app.back .silk .jk em {
+  color: #1b1b1b;
+}
+#daw .app.back .plate b {
+  font: 800 11px var(--font);
+  letter-spacing: 0.16em;
+  color: #f1f1f1;
+}
+#daw .app.back .plate small {
+  color: #a7a9ac;
+}
+#daw .app.back .led {
+  width: 6px;
+  height: 6px;
+}
+#daw .deco {
+  display: none;
+}
+#daw .app.back .deco {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  gap: 22px;
+  padding: 0 0 0 24px;
+  overflow: hidden;
+}
+#daw .caution {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 6px;
+  align-items: center;
+  border: 2px solid #1b2a44;
+  border-radius: 3px;
+  padding: 4px 8px;
+  color: #1b2a44;
+}
+#daw .caution .bolt {
+  grid-row: span 2;
+  width: 18px;
+  height: 16px;
+  background: #1b2a44;
+  color: #f2c230;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  font-size: 9px;
+  text-align: center;
+  line-height: 19px;
+}
+#daw .caution b {
+  font: 800 11px var(--font);
+  letter-spacing: 0.14em;
+}
+#daw .caution small {
+  font: 700 7.5px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #555c66;
+  max-width: 96px;
+}
+#daw .serial {
+  font: 700 8px var(--mono);
+  letter-spacing: 0.12em;
+  color: #555c66;
+}
+#daw .serial b {
+  color: #17233a;
+  font-size: 10px;
+}
+#daw .plates {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+#daw .fan {
+  width: 92px;
+  height: 92px;
+  flex: none;
+  border-radius: 50%;
+  background:
+    linear-gradient(
+      45deg,
+      transparent 48.5%,
+      #8d9196 48.5% 51.5%,
+      transparent 51.5%
+    ),
+    linear-gradient(
+      -45deg,
+      transparent 48.5%,
+      #8d9196 48.5% 51.5%,
+      transparent 51.5%
+    ),
+    repeating-radial-gradient(circle, #0b0c0d 0 4px, #6d7176 4px 5.5px), #0b0c0d;
+  box-shadow:
+    0 0 0 5px #3a3c40,
+    0 0 0 6px #111,
+    0 2px 4px 6px rgb(0 0 0 / 0.4);
+}
+#daw .power {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  position: relative;
+  padding-right: 26px;
+}
+#daw .power em {
+  font: 700 8px var(--mono);
+  color: #555c66;
+  font-style: normal;
+  white-space: nowrap;
+  position: absolute;
+  left: -6px;
+  top: calc(50% + 14px);
+}
+#daw .fuse {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #2a2a2a 0 30%, #111 32%), #111;
+  box-shadow:
+    0 0 0 3px #555,
+    0 0 0 4px #111;
+  position: relative;
+}
+#daw .fuse::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 8px;
+  height: 2px;
+  background: #888;
+}
+/* rack-like trigger units: no count badge, no green line; a metal rack ear with two screws instead */
+#daw .count {
+  display: none;
+}
+#daw .dev {
+  padding-left: 30px;
+  border-top: 1px solid rgb(255 255 255 / 0.05);
+  border-bottom: 1px solid #000;
+  background:
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.035),
+      transparent 35%,
+      rgb(0 0 0 / 0.18)
+    ),
+    #171a19;
+}
+#daw .dev::after {
+  left: 3px;
+  width: 14px;
+  opacity: 1;
+  border-right: 1px solid #000;
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.05);
+  background:
+    radial-gradient(
+      circle at 7px 10px,
+      #c4c7cb 0 1.2px,
+      #7d8186 1.6px 2.8px,
+      #2a2c2e 3.2px,
+      transparent 3.6px
+    ),
+    radial-gradient(
+      circle at 7px calc(100% - 10px),
+      #c4c7cb 0 1.2px,
+      #7d8186 1.6px 2.8px,
+      #2a2c2e 3.2px,
+      transparent 3.6px
+    ),
+    linear-gradient(90deg, #323634, #222524);
+}
+
+/* one alignment grid: everything below a name starts where the name starts (toggle 28 px + gap 8 px) */
+
+#daw .dev {
+  padding: 8px 10px 8px 26px;
+  justify-content: flex-start;
+}
+#daw .dev .top {
+  gap: 8px;
+}
+
+#daw .dev .knobs {
+  margin: 8px 0 0 36px;
+  gap: 2px;
+}
+#daw .knob {
+  width: 46px;
+}
+#daw .knob:nth-child(3),
+#daw .knob:nth-child(5) {
+  margin-left: 8px;
+}
+#daw .dev:not(:has(.knobs)) {
+  justify-content: center;
+}
+#daw .knob .kv {
+  white-space: nowrap;
+}
+/* the EQ rack unit, front */
+#daw .equnit {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 128px;
+  padding: 6px 0;
+  background: #121314;
+  border-bottom: 1px solid var(--line);
+}
+
+#daw .app.back .equnit {
+  background: #121314;
+}
+/* EQ unit on the same two columns as every row: the title lines up with the module names, the screen starts where the lanes start */
+#daw .equnit {
+  padding: 0;
+  height: 120px;
+  border-top: 1px solid rgb(255 255 255 / 0.05);
+}
+
+#daw .dev .knobs {
+  cursor: default;
+}
+
+/* ---- music mode spike: preview in the top bar, pop-out, clean page ---- */
+#daw {
+  padding-top: 16px;
+}
+#daw .topbar {
+  grid-template-columns: var(--hw) 1fr auto;
+}
+#daw .wmbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#daw .wmbar .logo {
+  font: 600 13px var(--font);
+  color: var(--text-1);
+}
+#daw .wmbar .logo em {
+  font-style: normal;
+  color: var(--text-3);
+}
+/* ---- back: industrial logos (stamped nameplate, silk-screened core) ---- */
+#daw .app.back .backlabel .logo {
+  font: 700 18px / 1 var(--mono) !important;
+  letter-spacing: 0.2em !important;
+  text-transform: uppercase;
+  color: #e6e7e8 !important;
+  text-shadow: none !important;
+  border: 1.5px solid #e6e7e8;
+  padding: 6px 6px 6px 12px;
+  align-self: flex-start;
+  margin-bottom: 6px;
+}
+#daw .app.back .backlabel .logo em {
+  color: inherit;
+}
+
+/* cables live in the page, not the window: they scroll with the rack and stay glued to their jacks */
+#daw #cables {
+  position: absolute !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  inset: auto;
+}
+#daw .app.back .topbar {
+  position: relative;
+}
+
+/* preview floats bottom right */
+#daw .topbar {
+  grid-template-columns: var(--hw) 1fr;
+}
+
+/* ---- back: the EQ as a heavy vintage unit on the rack's two columns ---- */
+#daw .app.back .eqface {
+  display: grid;
+  grid-template-columns: 22px 30px calc(var(--hw) - 52px) 1fr 30px 22px;
+  gap: 0;
+  padding: 0;
+  inset: 3px 0;
+  align-items: center;
+  border-radius: 2px;
+  background:
+    radial-gradient(rgb(255 255 255 / 0.06) 0.8px, transparent 1.3px) 0 0 / 4px
+    4px,
+    radial-gradient(rgb(0 0 0 / 0.12) 1px, transparent 1.6px) 2px 1px / 6px 6px,
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.12),
+      transparent 18%,
+      transparent 82%,
+      rgb(0 0 0 / 0.25)
+    ),
+    linear-gradient(180deg, #74899b, #647a8c);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 -2px 0 rgb(0 0 0 / 0.45),
+    0 4px 10px rgb(0 0 0 / 0.6);
+}
+#daw .app.back .eqface .ear,
+#daw .app.back .eqface .ear.r {
+  margin: 0;
+  align-self: stretch;
+  background: linear-gradient(90deg, #8397a7, #667b8c);
+}
+#daw .handle {
+  justify-self: center;
+  width: 13px;
+  height: 78%;
+  border-radius: 7px;
+  position: relative;
+  background: linear-gradient(
+    90deg,
+    #3c4146,
+    #f2f4f5 38%,
+    #aeb4b9 62%,
+    #50555a
+  );
+  box-shadow: 2px 3px 4px rgb(0 0 0 / 0.55);
+}
+#daw .handle::before,
+#daw .handle::after {
+  content: "";
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  height: 12px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #8a9096, #3e4347);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+#daw .handle::before {
+  top: -4px;
+}
+#daw .handle::after {
+  bottom: -4px;
+}
+#daw .app.back .eqface .brand {
+  height: 72%;
+  justify-content: center;
+  gap: 3px;
+  padding-left: 14px;
+  border-right: 1px solid rgb(0 0 0 / 0.35);
+  box-shadow: 1px 0 0 rgb(255 255 255 / 0.1);
+}
+#daw .app.back .eqface .brand b {
+  font-size: 34px;
+  color: #f1ead6;
+}
+#daw .app.back .eqface .brand span {
+  color: #e6dfca;
+}
+#daw .brand .badge {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e8c77a, #b08a3e);
+  color: #2a2111 !important;
+  opacity: 1 !important;
+  font-weight: 800 !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    0 1px 1px rgb(0 0 0 / 0.5);
+}
+#daw .eqctl {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  height: 100%;
+}
+#daw .app.back .eqface .bands {
+  border-color: rgb(241 234 214 / 0.45);
+  background: rgb(0 0 0 / 0.12);
+}
+#daw .pwr {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-left: 22px;
+  border-left: 1px solid rgb(0 0 0 / 0.35);
+  box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.1);
+  height: 64%;
+}
+
+/* ---- back: two instruments, one look each ---- */ /* GATE: black anodised, amber */
+#daw .app.back .dev.u-gate,
+#daw .app.back .c.u-gate {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.02) 0 1px,
+      transparent 1px 2px
+    ),
+    linear-gradient(180deg, #222326, #16171a 55%, #101113);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.09),
+    inset 0 -1px 0 #000;
+}
+#daw .app.back .u-gate .rear {
+  box-shadow: inset 3px 0 0 #f0a23a;
+}
+#daw .app.back .u-gate .plate b {
+  color: #f3a63c;
+}
+#daw .app.back .u-gate .plate small {
+  color: #8b8e93;
+}
+#daw .app.back .u-gate .silk {
+  background: #0c0c0d;
+  border: 1px solid rgb(240 162 58 / 0.45);
+  box-shadow: inset 0 1px 3px #000;
+}
+#daw .app.back .u-gate .silk::before {
+  background: #f0a23a;
+  color: #140d03;
+}
+#daw .app.back .u-gate .silk .jk em {
+  color: #d9b27a;
+}
+#daw .app.back .c.u-gate::before {
+  content: "";
+  position: absolute;
+  left: 40px;
+  top: 50%;
+  width: 182px;
+  height: 10px;
+  margin-top: -5px;
+  background:
+    radial-gradient(
+      circle,
+      #ffd28a 0 2px,
+      #f0a23a 3px,
+      #7a4a12 5px,
+      transparent 5.5px
+    )
+    0 0 / 23px 10px repeat-x;
+  filter: drop-shadow(0 0 3px rgb(240 162 58 / 0.6));
+}
+#daw .app.back .c.u-gate::after {
+  color: #f3a63c;
+}
+/* CV: brushed silver, blue */
+#daw .app.back .dev.u-cv,
+#daw .app.back .c.u-cv {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.16) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(180deg, #cfd2d6, #b3b7bc 55%, #a0a4a9);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 #5a5e63;
+}
+#daw .app.back .u-cv .rear {
+  box-shadow: inset 3px 0 0 #3b8bd4;
+}
+#daw .app.back .u-cv .plate b {
+  color: #1c2530;
+}
+#daw .app.back .u-cv .plate small {
+  color: #4c5663;
+}
+#daw .app.back .u-cv .silk {
+  background: transparent;
+  border: 1.5px solid #2a3440;
+  box-shadow: none;
+}
+#daw .app.back .u-cv .silk::before {
+  background: #2a3440;
+  color: #e8ecf0;
+}
+#daw .app.back .u-cv .silk .jk em {
+  color: #1c2530;
+}
+#daw .app.back .u-cv .trimw em {
+  color: #2a3440;
+}
+#daw .app.back .c.u-cv::before {
+  content: "";
+  position: absolute;
+  left: 40px;
+  top: 50%;
+  width: 240px;
+  height: 26px;
+  margin-top: -13px;
+  border-radius: 3px;
+  border: 2px solid #6d7278;
+  background:
+    linear-gradient(90deg, #7fd6ff 0 46%, transparent 46%) 8px 70% /
+    calc(100% - 16px) 4px no-repeat,
+    repeating-linear-gradient(
+      90deg,
+      rgb(127 214 255 / 0.7) 0 1px,
+      transparent 1px 11px
+    )
+    8px 4px / calc(100% - 16px) 7px no-repeat,
+    linear-gradient(180deg, #0a141a, #12232b);
+  box-shadow:
+    inset 0 2px 4px #000,
+    0 1px 0 #fff;
+}
+#daw .app.back .c.u-cv::after {
+  color: #1c2530;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
+}
+
+/* ---- back: the EQ and its three band modules are one framed unit ---- */
+#daw .app.back {
+  --hammer:
+    radial-gradient(rgb(255 255 255 / 0.06) 0.8px, transparent 1.3px) 0 0 / 4px
+    4px,
+    radial-gradient(rgb(0 0 0 / 0.12) 1px, transparent 1.6px) 2px 1px / 6px 6px,
+    linear-gradient(180deg, #4b5964, #647a8c);
+}
+#daw .app.back .h.eqg,
+#daw .app.back .dev.eqg {
+  border-left: 18px solid #687884 !important;
+  box-shadow:
+    inset 1px 0 0 #11161a,
+    inset 2px 0 0 rgb(0 0 0 / 0.35) !important;
+}
+#daw .app.back .c.eqg {
+  border-right: 18px solid #687884 !important;
+  box-shadow: inset -1px 0 0 #11161a !important;
+}
+
+#daw .app.back .h.eqg::after {
+  opacity: 0 !important;
+}
+#daw .app.back .h.eqg::before,
+#daw .app.back .dev.eqg::before,
+#daw .app.back .dev.eqg::after {
+  opacity: 0 !important;
+}
+#daw .app.back .gap.small.eqg {
+  height: 3px;
+  background: #11161a;
+  border-left: 18px solid #687884;
+  border-right: 18px solid #687884;
+}
+#daw .app.back .equnit {
+  padding-bottom: 0;
+}
+#daw .app.back .h.band,
+#daw .app.back .c.eqg:not(.t) {
+  background:
+    radial-gradient(rgb(255 255 255 / 0.04) 0.8px, transparent 1.3px) 0 0 / 4px
+    4px,
+    linear-gradient(180deg, #2b333a, #22292f);
+}
+
+#daw .app.back .h.band .plate b {
+  color: #f1ead6;
+}
+#daw .app.back .h.band .plate small {
+  color: #b9b3a2;
+}
+#daw .app.back .c.eqg:not(.t)::after {
+  color: #e6dfca;
+}
+#daw .app.back .c.eqg:not(.t)::before {
+  content: "";
+  position: absolute;
+  left: 40px;
+  top: 50%;
+  width: 140px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    #11161a 0 10px,
+    transparent 10px 14px
+  );
+  opacity: 0.8;
+}
+
+/* ---- back: the trigger family (same chassis, worn; gate amber on black, CV cyan on gunmetal) ---- */
+#daw .app {
+  --grime: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 7 -5.4'/%3E%3C/filter%3E%3Crect width='220' height='120' filter='url(%23n)' opacity='0.18'/%3E%3Cg stroke='%23fff' stroke-opacity='0.09' stroke-width='0.6'%3E%3Cpath d='M12 30l46 -9M140 88l52 -14M90 15l18 22M30 100l70 -6M170 20l30 40'/%3E%3C/g%3E%3C/svg%3E");
+}
+#daw .app.back .dev.u-gate,
+#daw .app.back .c.u-gate {
+  background:
+    var(--grime),
+    repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.02) 0 1px,
+      transparent 1px 2px
+    ),
+    linear-gradient(180deg, #232427, #17181b 55%, #111214);
+}
+#daw .app.back .dev.u-cv,
+#daw .app.back .c.u-cv {
+  background:
+    var(--grime),
+    repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.025) 0 1px,
+      transparent 1px 2px
+    ),
+    linear-gradient(180deg, #34404b, #27313a 55%, #1f272e);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 -1px 0 #000;
+}
+#daw .app.back .u-cv .rear {
+  box-shadow: inset 3px 0 0 #49c6f0;
+}
+#daw .app.back .u-cv .plate b {
+  color: #6fd6fa;
+}
+#daw .app.back .u-cv .plate small {
+  color: #8a96a2;
+}
+#daw .app.back .u-cv .silk {
+  background: #0b1116;
+  border: 1px solid rgb(73 198 240 / 0.45);
+  box-shadow: inset 0 1px 3px #000;
+}
+#daw .app.back .u-cv .silk::before {
+  background: #49c6f0;
+  color: #04121a;
+}
+#daw .app.back .u-cv .silk .jk em {
+  color: #9fd9ee;
+}
+#daw .app.back .u-cv .trimw em {
+  color: #8a96a2;
+}
+#daw .app.back .c.u-gate::before,
+#daw .app.back .c.u-cv::before {
+  content: none;
+}
+#daw .app.back .c.u-cv::after {
+  color: #6fd6fa;
+  text-shadow: 0 1px 0 #000;
+}
+#daw .app.back .u-gate .plate b,
+#daw .app.back .u-cv .plate b {
+  font-size: 12px;
+}
+#daw .app.back .u-gate .plate b::after,
+#daw .app.back .u-cv .plate b::after {
+  content: "";
+}
+#daw .win {
+  display: none;
+}
+#daw .app.back .win {
+  display: flex;
+  position: absolute;
+  left: 40px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 230px;
+  height: 24px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #07090a, #101416);
+  border: 2px solid #4a4f55;
+  box-shadow:
+    inset 0 2px 5px #000,
+    0 1px 0 rgb(255 255 255 / 0.12);
+}
+#daw .app.back .win i {
+  --on: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: radial-gradient(
+    circle at 40% 35%,
+    rgb(255 230 180 / calc(var(--on) * 0.9)),
+    rgb(240 162 58 / calc(0.18 + var(--on) * 0.82)) 45%,
+    #2a1806 75%
+  );
+  box-shadow: 0 0 calc(var(--on) * 10px) rgb(240 162 58 / calc(var(--on) * 0.9));
+}
+#daw .app.back .win b {
+  position: absolute;
+  left: 10px;
+  top: 9px;
+  height: 6px;
+  width: calc((100% - 20px) * var(--v, 0));
+  background: linear-gradient(90deg, #2a9ed0, #7fe0ff);
+  box-shadow: 0 0 6px rgb(111 214 250 / 0.7);
+  border-radius: 1px;
+}
+#daw .app.back .win s {
+  position: absolute;
+  top: 6px;
+  height: 12px;
+  width: 2px;
+  left: calc(10px + (100% - 22px) * var(--pk, 0));
+  background: #ff8a5c;
+  box-shadow: 0 0 4px #ff8a5c;
+}
+#daw .app.back .win u {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 3px;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgb(127 214 255 / 0.55) 0 1px,
+    transparent 1px 10.5%
+  );
+}
+
+/* ---- back v2: one EQ chassis holding its band modules as cards; even jack boxes ---- */
+
+#daw .app.back .gap.eqlip {
+  background: linear-gradient(180deg, #687884, #56646f);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.45);
+  margin: 0;
+}
+#daw .app.back .h.eqg,
+#daw .app.back .dev.eqg,
+#daw .app.back .c.eqg {
+  border-top: 3px solid #687884 !important;
+  border-bottom: 3px solid #687884 !important;
+}
+#daw .app.back .h.eqg,
+#daw .app.back .dev.eqg {
+  box-shadow:
+    inset 2px 2px 3px rgb(0 0 0 / 0.75),
+    inset 0 -1px 0 rgb(255 255 255 / 0.08) !important;
+}
+#daw .app.back .c.eqg {
+  box-shadow:
+    inset -2px 2px 3px rgb(0 0 0 / 0.75),
+    inset 0 -1px 0 rgb(255 255 255 / 0.08) !important;
+}
+#daw .app.back .gap.small.eqg {
+  height: 0;
+  border: 0;
+}
+#daw .app.back .eqface .bands {
+  align-self: center;
+  padding: 6px 16px 4px;
+  gap: 22px;
+}
+#daw .app.back .eqface .bl {
+  gap: 4px;
+}
+#daw .app.back .eqface .bl .jk {
+  margin-top: 2px;
+}
+
+#daw .app.back .silk,
+#daw .app.back .silk.one {
+  width: 100px;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 11px 6px 0;
+  gap: 0;
+  justify-content: space-evenly;
+  align-items: center;
+  align-self: center;
+}
+#daw .app.back .silk .jk {
+  gap: 1px;
+}
+#daw .app.back .silk .jk i {
+  width: 16px !important;
+  height: 16px !important;
+}
+#daw .app.back .silk .jk em {
+  font-size: 7px;
+  line-height: 8px;
+}
+
+#daw .bandin {
+  display: none;
+}
+#daw .app.back .bandin {
+  display: block;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+#daw .app.back .bandin .jk em {
+  font-size: 7px;
+  color: #e6dfca;
+}
+
+/* ---- back v3: the EQ is one device: one face, ears and handles over its full height, trigger slots inside ---- */
+#daw .app.back .eqg {
+  border: 0 !important;
+}
+#daw .app.back .eqface .ear,
+#daw .app.back .eqface .handle {
+  visibility: hidden;
+}
+#daw .app.back .eqface {
+  inset: 0;
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28);
+}
+#daw .app.back .equnit {
+  border: 0;
+}
+#daw .app.back .h.band,
+#daw .app.back .c.eqg:not(.t) {
+  background:
+    radial-gradient(rgb(255 255 255 / 0.06) 0.8px, transparent 1.3px) 0 0 / 4px
+    4px,
+    radial-gradient(rgb(0 0 0 / 0.12) 1px, transparent 1.6px) 2px 1px / 6px 6px,
+    linear-gradient(180deg, #6a8093, #647a8c) !important;
+  box-shadow:
+    inset 0 -1px 0 rgb(0 0 0 / 0.3),
+    inset 0 1px 0 rgb(255 255 255 / 0.07) !important;
+}
+#daw .app.back .h.band .plate b,
+#daw .app.back .h.band .plate small {
+  color: #f1ead6;
+}
+#daw .app.back .h.band .plate small {
+  opacity: 0.75;
+}
+#daw .app.back .c.eqg:not(.t)::before {
+  content: none;
+}
+#daw .app.back .eqg .rear {
+  left: 52px;
+}
+#daw .app.back .c.eqg::after {
+  right: 66px;
+}
+/* a trigger in the EQ sits in a recessed slot of the face */
+#daw .app.back .dev.eqg,
+#daw .app.back .c.t.eqg {
+  box-shadow:
+    inset 0 0 0 4px #607588,
+    inset 0 0 0 5px #0d1114,
+    inset 0 6px 8px -2px #000 !important;
+}
+#daw .app.back .dev.eqg {
+  box-shadow:
+    inset 52px 0 0 #607588,
+    inset 0 0 0 4px #607588,
+    inset 56px 0 0 #0d1114,
+    inset 0 6px 8px -2px #000 !important;
+}
+#daw .app.back .gap.eqlip {
+  height: 12px;
+  background: linear-gradient(180deg, #607588, #4f6272);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.5);
+}
+#daw .eqchassis {
+  display: none;
+}
+#daw .app.back .eqchassis {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.6);
+}
+#daw .eqchassis .side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 52px;
+  display: flex;
+  background:
+    radial-gradient(rgb(255 255 255 / 0.06) 0.8px, transparent 1.3px) 0 0 / 4px
+    4px,
+    linear-gradient(180deg, #74899b, #586d7e);
+}
+#daw .eqchassis .side.l {
+  left: 0;
+  box-shadow: inset -1px 0 0 rgb(0 0 0 / 0.35);
+}
+#daw .eqchassis .side.r {
+  right: 0;
+  box-shadow: inset 1px 0 0 rgb(0 0 0 / 0.35);
+}
+#daw .eqchassis .ear {
+  width: 22px;
+  flex: none;
+  background:
+    radial-gradient(5px 3px at 50% 22px, #111 90%, transparent),
+    radial-gradient(5px 3px at 50% calc(100% - 22px), #111 90%, transparent),
+    linear-gradient(90deg, #8397a7, #667b8c);
+}
+#daw .eqchassis .hd {
+  width: 13px;
+  flex: none;
+  margin: 22px 8.5px;
+  border-radius: 7px;
+  position: relative;
+  background: linear-gradient(
+    90deg,
+    #3c4146,
+    #f2f4f5 38%,
+    #aeb4b9 62%,
+    #50555a
+  );
+  box-shadow: 2px 3px 5px rgb(0 0 0 / 0.55);
+}
+#daw .eqchassis .hd::before,
+#daw .eqchassis .hd::after {
+  content: "";
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  height: 14px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #8a9096, #3e4347);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+#daw .eqchassis .hd::before {
+  top: -6px;
+}
+#daw .eqchassis .hd::after {
+  bottom: -6px;
+}
+#daw .app.back .bandin {
+  left: 62%;
+}
+
+/* ---- back v4: small, equal jack boxes; trigger OUT on the right; EQ ears with screws, handles inward ---- */
+#daw .app.back .silk,
+#daw .app.back .silk.one {
+  width: 64px;
+  height: 32px;
+  padding: 10px 4px 0;
+}
+#daw .app.back .silk .jk i {
+  width: 14px !important;
+  height: 14px !important;
+}
+#daw .app.back .silk .jk em {
+  font-size: 6.5px;
+  letter-spacing: 0.08em;
+}
+#daw .tout {
+  display: none;
+}
+#daw .app.back .tout {
+  display: block;
+  position: absolute;
+  right: 130px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 10px 6px 2px;
+  border-radius: 4px;
+  text-align: center;
+}
+#daw .app.back .tout::before {
+  content: "OUT";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 9px;
+  font: 800 7px / 9px var(--mono);
+  letter-spacing: 0.2em;
+  border-radius: 3px 3px 0 0;
+}
+#daw .app.back .u-gate .tout {
+  background: #0c0c0d;
+  border: 1px solid rgb(240 162 58 / 0.45);
+}
+#daw .app.back .u-gate .tout::before {
+  background: #f0a23a;
+  color: #140d03;
+}
+#daw .app.back .u-gate .tout em {
+  color: #d9b27a;
+}
+#daw .app.back .u-cv .tout {
+  background: #0b1116;
+  border: 1px solid rgb(73 198 240 / 0.45);
+}
+#daw .app.back .u-cv .tout::before {
+  background: #49c6f0;
+  color: #04121a;
+}
+#daw .app.back .u-cv .tout em {
+  color: #9fd9ee;
+}
+#daw .app.back .tout .jk em {
+  font-size: 6.5px;
+  letter-spacing: 0.08em;
+}
+#daw .app.back .tout .jk i {
+  width: 14px;
+  height: 14px;
+}
+#daw .eqchassis .side {
+  width: 70px;
+}
+#daw .eqchassis .ear {
+  width: 24px;
+  background:
+    radial-gradient(
+      circle at 12px 24px,
+      #c9ccd1 0 2.2px,
+      #8a8f95 2.8px,
+      #4a4e53 4.6px,
+      #23262a 5.4px,
+      transparent 5.8px
+    )
+    0 0 / 24px 48px repeat-y,
+    linear-gradient(90deg, #8397a7, #667b8c);
+}
+#daw .eqchassis .side.r .ear {
+  order: 2;
+}
+#daw .eqchassis .hd {
+  margin: 22px 0 22px 20px;
+}
+#daw .eqchassis .side.r .hd {
+  margin: 22px 20px 22px 0;
+  order: 1;
+  margin-left: auto;
+}
+#daw .app.back .eqface {
+  grid-template-columns: 70px calc(var(--hw) - 70px) 1fr 70px;
+}
+#daw .app.back .eqface .ear,
+#daw .app.back .eqface .handle {
+  display: none;
+}
+#daw .app.back .eqface .brand {
+  grid-column: 2;
+  padding-left: 0;
+}
+#daw .app.back .eqctl {
+  grid-column: 3;
+}
+#daw .app.back .eqg .rear {
+  left: 70px;
+}
+#daw .app.back .c.eqg::after {
+  right: 86px;
+}
+#daw .app.back .dev.eqg {
+  box-shadow:
+    inset 70px 0 0 #607588,
+    inset 0 0 0 4px #607588,
+    inset 74px 0 0 #0d1114,
+    inset 0 6px 8px -2px #000 !important;
+}
+
+/* the rack rails (with their holes) stay in front of the EQ's ears, like every other unit */
+#daw .app.back .eqchassis {
+  z-index: 2;
+}
+#daw .eqchassis .side {
+  width: 80px;
+}
+#daw .eqchassis .ear {
+  width: 30px;
+  background:
+    radial-gradient(
+      circle at 22px 24px,
+      #c9ccd1 0 2.2px,
+      #8a8f95 2.8px,
+      #4a4e53 4.6px,
+      #23262a 5.4px,
+      transparent 5.8px
+    )
+    0 0 / 30px 48px repeat-y,
+    linear-gradient(90deg, #8397a7, #667b8c);
+}
+#daw .eqchassis .side.r .ear {
+  background:
+    radial-gradient(
+      circle at 8px 24px,
+      #c9ccd1 0 2.2px,
+      #8a8f95 2.8px,
+      #4a4e53 4.6px,
+      #23262a 5.4px,
+      transparent 5.8px
+    )
+    0 0 / 30px 48px repeat-y,
+    linear-gradient(90deg, #667b8c, #8397a7);
+}
+#daw .eqchassis .hd {
+  margin: 22px 0 22px 18px;
+}
+#daw .eqchassis .side.r .hd {
+  margin: 22px 18px 22px auto;
+}
+#daw .app.back .eqface {
+  grid-template-columns: 80px calc(var(--hw) - 80px) 1fr 80px;
+}
+#daw .app.back .eqg .rear {
+  left: 80px;
+}
+#daw .app.back .c.eqg::after {
+  right: 96px;
+}
+#daw .app.back .dev.eqg {
+  box-shadow:
+    inset 80px 0 0 #607588,
+    inset 0 0 0 4px #607588,
+    inset 84px 0 0 #0d1114,
+    inset 0 6px 8px -2px #000 !important;
+}
+#daw .app.back .bandin {
+  left: 50%;
+} /* band inputs and slot outputs in two separate columns */ /* ---- back v5: a module's OUT sits at the start of its right panel, offset from the trigger IN below ---- */
+#daw .sout {
+  display: none;
+}
+#daw .app.back .sout {
+  display: block;
+  position: absolute;
+  left: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+#daw .app.back .c:not(.t):not(.eqg):not(.core) {
+  background-position:
+    var(--vx, 112px) 50%,
+    0 0,
+    0 0,
+    0 0;
+  background-size:
+    calc(100% - 270px - var(--vx, 112px)) 46%,
+    auto,
+    4px 4px,
+    auto;
+}
+/* packed from the right (power first in the DOM); what no longer fits wraps onto a second line, clipped out of view */
+#daw .app.back .c.core .deco {
+  flex-flow: row-reverse wrap;
+  align-content: flex-start;
+  padding: 9px 0 0 calc(var(--vx) + 134px);
+  gap: 60px 16px;
+}
+#daw .app.back .c.eqg .sout {
+  left: 22px;
+}
+
+/* EQ title: clear of the handle, readable name */
+#daw .app.back .eqface .brand {
+  padding-left: 22px;
+  gap: 4px;
+}
+#daw .app.back .eqface .brand b {
+  font: 800 26px / 1 var(--font);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-style: normal;
+  color: #f6f1e2;
+  text-shadow:
+    0 1px 0 rgb(0 0 0 / 0.45),
+    0 -1px 0 rgb(255 255 255 / 0.15);
+}
+#daw .app.back .eqface .brand span:not(.badge) {
+  color: #eef0f2;
+  opacity: 0.9;
+}
+#daw .app.back .eqface .brand .badge {
+  margin: 0 0 2px;
+}
+#daw .app.back .eqchassis {
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.6),
+    0 8px 18px rgb(0 0 0 / 0.7);
+}
+
+/* ---- back v6 (after Reason's Malström): coloured casing, rounded cut-out, light silk-screened panel ---- */
+#daw .app.back {
+  --eqpanel:
+    radial-gradient(rgb(0 0 0 / 0.035) 0.7px, transparent 1.2px) 0 0 / 3px 3px,
+    linear-gradient(180deg, #dcded9, #cfd2cc);
+  --eqink: #1e2124;
+}
+#daw .eqchassis .side {
+  width: 66px;
+}
+#daw .eqchassis .hd {
+  margin: 26px 0 26px 14px;
+}
+#daw .eqchassis .side.r .hd {
+  margin: 26px 14px 26px auto;
+}
+#daw .eqchassis .frame {
+  position: absolute;
+  left: 66px;
+  right: 66px;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+#daw .eqchassis .hole {
+  position: absolute;
+  inset: 12px 14px;
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 80px #607588,
+    inset 0 2px 5px rgb(0 0 0 / 0.55),
+    inset 0 0 0 1px rgb(0 0 0 / 0.5),
+    0 0 0 1px rgb(255 255 255 / 0.15);
+}
+#daw .eqchassis .frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(rgb(255 255 255 / 0.06) 0.8px, transparent 1.3px) 0 0 / 4px
+    4px;
+  -webkit-mask: none;
+  pointer-events: none;
+  opacity: 0.6;
+}
+#daw .app.back .eqface {
+  background: var(--eqpanel) !important;
+  grid-template-columns: 96px calc(var(--hw) - 96px) 1fr 96px;
+  box-shadow: none;
+}
+#daw .app.back .h.band,
+#daw .app.back .c.eqg:not(.t) {
+  background: var(--eqpanel) !important;
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.18) !important;
+}
+#daw .app.back .gap.eqlip {
+  background: #607588;
+  box-shadow: none;
+}
+#daw .app.back .eqg .rear {
+  left: 96px;
+}
+#daw .app.back .c.eqg::after {
+  right: 104px;
+  color: var(--eqink);
+  text-shadow: none;
+}
+#daw .app.back .h.band .plate b,
+#daw .app.back .h.band .plate small {
+  color: var(--eqink);
+  opacity: 1;
+  text-shadow: none;
+}
+#daw .app.back .h.band .plate small {
+  color: #4b4f54;
+}
+#daw .app.back .h.band .silk,
+#daw .app.back .c.eqg .silk {
+  background: transparent;
+  border: 1.5px solid var(--eqink);
+  box-shadow: none;
+}
+#daw .app.back .h.band .silk::before,
+#daw .app.back .c.eqg .silk::before {
+  background: var(--eqink);
+  color: #e8e9e6;
+}
+#daw .app.back .c.eqg .silk .jk em,
+#daw .app.back .bandin .jk em {
+  color: var(--eqink);
+}
+#daw .app.back .dev.eqg {
+  box-shadow:
+    inset 96px 0 0 #cfd2cc,
+    inset 0 0 0 4px #cfd2cc,
+    inset 100px 0 0 #0d1114,
+    inset 0 6px 8px -2px #000 !important;
+}
+/* the EQ slot's 18px right border shifts the padding edge, so its out needs 18px less to line up */
+#daw .app.back .c.t.eqg .tout {
+  right: 112px;
+}
+#daw .app.back .c.t.eqg {
+  box-shadow:
+    inset -96px 0 0 #cfd2cc,
+    inset 0 0 0 4px #cfd2cc,
+    inset -100px 0 0 #0d1114,
+    inset 0 6px 8px -2px #000 !important;
+}
+#daw .app.back .eqface .brand {
+  padding-left: 4px;
+}
+#daw .app.back .eqface .brand b {
+  font:
+    italic 900 34px / 1 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--eqink);
+  text-shadow: none;
+}
+#daw .app.back .eqface .brand span:not(.badge) {
+  color: #3b3f44;
+  opacity: 1;
+}
+#daw .app.back .eqface .vks line {
+  stroke: var(--eqink);
+}
+#daw .app.back .eqface .vkl {
+  fill: var(--eqink);
+}
+#daw .app.back .eqface .vkw em,
+#daw .app.back .eqface .bl em,
+#daw .app.back .eqface .pilot em {
+  color: var(--eqink);
+}
+#daw .app.back .eqface .bands {
+  border: 0;
+  background: none;
+  padding: 0 4px;
+}
+#daw .app.back .eqctl {
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 8px;
+}
+#daw .sect {
+  display: contents;
+}
+#daw .app.back .sect {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  position: relative;
+  padding: 16px 14px 6px;
+  border: 1.2px solid var(--eqink);
+  border-radius: 2px;
+}
+#daw .app.back .sect::before {
+  content: attr(data-t);
+  position: absolute;
+  left: 8px;
+  top: 3px;
+  font: 800 8px var(--font);
+  letter-spacing: 0.16em;
+  color: var(--eqink);
+}
+#daw .app.back .pwr {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  height: auto;
+}
+
+#daw .app.back .c.eqg:not(.t)::after {
+  color: var(--eqink) !important;
+  text-shadow: none !important;
+}
+#daw .app.back .c.t.eqg::after {
+  right: 104px;
+}
+#daw .app.back .win {
+  left: 170px;
+}
+#daw .app.back .c.t.eqg.u-cv::after {
+  color: #6fd6fa;
+}
+#daw .app.back .c.t.eqg.u-gate::after {
+  color: #f3a63c;
+}
+
+/* ---- back v7: EQ sections clear of the casing; note sticker ---- */
+#daw .app.back .eqctl {
+  padding: 12px 34px 0 12px;
+}
+#daw .app.back .eqface .brand {
+  padding-top: 12px;
+}
+#daw .app.back .sect {
+  padding: 15px 12px 4px;
+}
+#daw .app.back .sect[data-t="CROSSOVER"] {
+  padding-top: 13px;
+  gap: 6px;
+}
+#daw .app.back .sect[data-t="CROSSOVER"] .vkw {
+  transform: scale(0.8);
+  margin: -10px -6px -8px;
+}
+
+/* ---- back v8 (after Scream 4, Spider, Mix): signal processors in brushed silver with a bold logo; stencil trigger names; taped channel label ---- */
+#daw .app.back .h.mod,
+#daw .app.back .c.mod {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.2) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(180deg, #dadde0, #c2c6ca 55%, #b0b4b9) !important;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 #5f6368 !important;
+}
+#daw .app.back .c.mod {
+  background:
+    repeating-linear-gradient(90deg, #17191c 0 3px, transparent 3px 7px)
+    var(--vx, 112px) 50% / 112px 62% no-repeat,
+    repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.2) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(180deg, #dadde0, #c2c6ca 55%, #b0b4b9) !important;
+}
+#daw .app.back .c.mod::after {
+  color: #1b2a44 !important;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.6) !important;
+  font-size: 8.5px !important;
+}
+/* the name as on the front's head: same type and left edge */
+#daw .app.back .h.mod .plate b {
+  font: italic 800 22px var(--font);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  text-transform: none;
+  color: #24478f;
+  text-shadow: none;
+}
+#daw .app.back .h.mod .plate {
+  margin-left: 3px;
+}
+/* the LED moves to the right so the name can sit where the front's does */
+#daw .app.back .h.mod .led {
+  order: 1;
+  margin-left: auto;
+}
+#daw .app.back .h.mod .rear > .screw:last-child {
+  order: 2;
+}
+#daw .app.back .h.mod .plate small {
+  font: 700 9px var(--mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #4a4d52;
+}
+#daw .app.back .h.mod::before {
+  opacity: 0 !important;
+}
+#daw .app.back .c.mod .silk {
+  background: linear-gradient(180deg, #2a2c30, #1c1e21);
+  border: 1px solid #0d0e10;
+}
+#daw .app.back .c.mod .silk::before {
+  background: #f2c230;
+  color: #1b1b1b;
+}
+#daw .app.back .c.mod .silk .jk em {
+  color: #e8e9ea;
+}
+#daw .app.back .u-gate .plate b,
+#daw .app.back .u-cv .plate b {
+  font:
+    italic 900 13px / 1.1 "Arial Black",
+    "Helvetica Neue",
+    sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+/* ---- back v9: EQ controls as one Malström-style panel (sections side by side, headed, divided); handles on the casing ---- */
+#daw .app.back .eqctl {
+  justify-self: start;
+  align-self: center;
+  width: max-content;
+  height: 88px;
+  margin-top: 12px;
+  padding: 0;
+  gap: 0;
+  align-items: stretch;
+  border: 1.2px solid var(--eqink);
+  border-radius: 3px;
+}
+#daw .app.back .sect {
+  border: 0;
+  border-right: 1.2px solid var(--eqink);
+  border-radius: 0;
+  padding: 20px 18px 4px;
+  gap: 14px;
+  justify-content: center;
+}
+#daw .app.back .sect:last-child {
+  border-right: 0;
+}
+#daw .app.back .sect::before {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 15px;
+  line-height: 15px;
+  text-align: center;
+  border-bottom: 1.2px solid var(--eqink);
+  font-size: 8px;
+}
+#daw .app.back .sect[data-t="CROSSOVER"] {
+  padding-top: 16px;
+  gap: 0;
+}
+#daw .app.back .sect[data-t="CROSSOVER"] .vkw {
+  transform: scale(0.74);
+  margin: -14px -10px -12px;
+}
+#daw .app.back .sect[data-t="BAND OUTPUT"] .bands {
+  gap: 20px;
+}
+#daw .app.back .eqface .bl {
+  gap: 3px;
+}
+#daw .app.back .eqface .bl .jk {
+  margin-top: 1px;
+}
+
+#daw .app.back .eqface {
+  position: absolute;
+}
+/* handles sit on the casing, clear of the rail and of the cut-out */
+#daw .eqchassis .side {
+  width: 36px;
+  z-index: 1;
+}
+#daw .eqchassis .ear {
+  width: 36px;
+}
+#daw .eqchassis .side .hd {
+  position: absolute;
+  top: 26px;
+  bottom: 26px;
+  margin: 0;
+}
+#daw .eqchassis .side.l .hd {
+  left: 54px;
+}
+#daw .eqchassis .side.r .hd {
+  right: 54px;
+  left: auto;
+}
+#daw .eqchassis .frame {
+  left: 36px;
+  right: 36px;
+  z-index: 0;
+}
+#daw .eqchassis .hole {
+  inset: 12px 48px;
+}
+#daw .eqchassis .side .hd {
+  margin: 0 !important;
+}
+#daw .eqchassis .side.r .hd {
+  right: 54px !important;
+  left: auto !important;
+}
+
+/* ---- back v10: the EQ panel fills its row; jacks clear of the borders; the note sits in the panel ---- */
+#daw .app.back .eqctl {
+  justify-self: stretch;
+  width: auto;
+  height: 96px;
+  margin: 14px 26px 0 6px;
+}
+#daw .app.back .sect {
+  flex: 1 1 0;
+  padding: 18px 12px 6px;
+}
+#daw .app.back .sect[data-t="CROSSOVER"] {
+  flex-grow: 2.4;
+  gap: 22px;
+  padding-top: 16px;
+}
+#daw .app.back .sect[data-t="CROSSOVER"] .vkw {
+  transform: scale(0.82);
+  margin: -10px -6px -10px;
+}
+#daw .app.back .sect[data-t="BAND OUTPUT"] {
+  flex-grow: 2;
+}
+#daw .app.back .sect[data-t="BAND OUTPUT"] .bands {
+  gap: 28px;
+}
+#daw .app.back .sect[data-t="POWER"] {
+  flex-grow: 1;
+}
+
+#daw .app.back .eqctl {
+  height: 86px;
+  margin: 16px 236px 0 6px;
+}
+#daw .app.back .sect {
+  padding-bottom: 4px;
+}
+
+/* no frames on the EQ panel: just headed groups with space between them */
+#daw .app.back .eqctl {
+  border: 0 !important;
+  justify-content: space-evenly;
+}
+#daw .app.back .sect {
+  border: 0 !important;
+  flex: 0 0 auto !important;
+}
+#daw .app.back .sect::before {
+  border: 0 !important;
+  font-size: 8.5px;
+  letter-spacing: 0.2em;
+}
+#daw .app.back .eqface .brand {
+  border-right: 0 !important;
+  box-shadow: none !important;
+}
+
+/* jack boxes with room around each plug */
+#daw .app.back .silk,
+#daw .app.back .silk.one {
+  width: 74px;
+  height: 42px;
+  padding: 14px 6px 4px;
+}
+#daw .app.back .silk::before {
+  height: 11px;
+  line-height: 11px;
+}
+#daw .app.back .silk .jk {
+  gap: 3px;
+}
+#daw .app.back .silk .jk i {
+  width: 16px !important;
+  height: 16px !important;
+}
+#daw .app.back .silk .jk em,
+#daw .app.back .tout .jk em {
+  font-size: 7px;
+  letter-spacing: 0.1em;
+}
+#daw .app.back .tout {
+  min-width: 74px;
+  padding: 15px 10px 4px;
+}
+#daw .app.back .tout::before {
+  height: 11px;
+  line-height: 11px;
+}
+#daw .app.back .tout .jk {
+  gap: 3px;
+}
+#daw .app.back .tout .jk i {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---- back v12: square jack boxes with room around the plug ---- */
+#daw .app.back .silk,
+#daw .app.back .silk.one {
+  width: 58px;
+  height: 54px;
+  padding: 17px 4px 6px;
+  justify-content: space-evenly;
+}
+#daw .app.back .silk::before {
+  height: 12px;
+  line-height: 12px;
+  font-size: 7px;
+}
+#daw .app.back .silk .jk {
+  gap: 5px;
+}
+#daw .app.back .silk .jk i {
+  width: 18px !important;
+  height: 18px !important;
+}
+#daw .app.back .silk .jk em,
+#daw .app.back .tout .jk em,
+#daw .app.back .bandin .jk em {
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#daw .app.back .tout {
+  width: 58px;
+  height: 54px;
+  min-width: 0;
+  padding: 18px 4px 6px;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+}
+#daw .app.back .tout::before {
+  height: 12px;
+  line-height: 12px;
+}
+#daw .app.back .tout .jk {
+  gap: 5px;
+}
+#daw .app.back .tout .jk i {
+  width: 18px;
+  height: 18px;
+}
+#daw .app.back .c.mod {
+  --vx: 110px;
+}
+
+/* fit the slimmest row (about 50 px): slightly wider than tall */
+#daw .app.back .silk,
+#daw .app.back .silk.one {
+  height: 44px;
+  padding: 7px 4px 5px;
+}
+#daw .app.back .tout {
+  height: 44px;
+  padding: 13px 4px 4px;
+}
+#daw .app.back .tout .jk {
+  gap: 3px;
+}
+#daw .app.back .tout .jk i {
+  width: 16px;
+  height: 16px;
+}
+
+/* label above the plug */
+#daw .app.back .silk .jk,
+#daw .app.back .tout .jk {
+  flex-direction: column-reverse !important;
+  gap: 4px !important;
+}
+#daw .app.back .silk,
+#daw .app.back .silk.one,
+#daw .app.back .tout {
+  height: 44px;
+  padding: 6px 4px 6px !important;
+}
+#daw .app.back .tout::before {
+  content: none !important;
+}
+#daw .app.back .tout .jk i {
+  width: 18px !important;
+  height: 18px !important;
+}
+
+/* ---- front polish: panels with a little depth ---- */
+#daw .app:not(.back) .h {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.035), transparent 40%),
+    var(--head);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+#daw .app:not(.back) .h .n {
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
+}
+#daw .app:not(.back) .c {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.03),
+    inset 0 -1px 0 rgb(0 0 0 / 0.4);
+}
+#daw .app:not(.back) .gap {
+  background: linear-gradient(180deg, #070707, #0d0d0d);
+}
+#daw .app {
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+}
+
+/* jack boxes never taller than their row (closed triggers are slim) */
+#daw .app.back .dev .silk,
+#daw .app.back .c.t .tout {
+  height: calc(100% - 10px) !important;
+  max-height: 44px;
+  padding: 3px 4px !important;
+}
+#daw .app.back .dev .silk .jk,
+#daw .app.back .c.t .tout .jk {
+  gap: 2px !important;
+}
+/* EQ title after Scream 4: a heavy logo with a stacked descriptor */
+#daw .app.back .eqface .brand .logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#daw .app.back .eqface .brand .logo b {
+  font:
+    italic 900 34px / 1 "Arial Black",
+    "Helvetica Neue",
+    sans-serif;
+  letter-spacing: -0.03em;
+  color: #1f4f8f;
+  text-transform: none;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.7);
+}
+#daw .app.back .eqface .brand .stack {
+  font: 800 8px / 1.15 var(--font) !important;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--eqink) !important;
+  opacity: 1 !important;
+  border-left: 2px solid #1f4f8f;
+  padding-left: 7px;
+}
+/* an instrument, not a document: no text selection anywhere */
+#daw {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#daw .app.back .c::after {
+  content: none !important;
+} /* no labels at the right end of the back rows */ /* ==== front redesign: modules as cards, calm palette, clear type ==== */
+#daw .app:not(.back) {
+  --lane: #121314;
+  --head: #17181a;
+  --dev: #141617;
+  background: #0a0a0b;
+}
+#daw .app:not(.back) .gap:not(.small) {
+  height: 14px;
+  background: #0a0a0b;
+  border: 0;
+}
+#daw .app:not(.back) .h,
+#daw .app:not(.back) .dev,
+#daw .app:not(.back) .c {
+  border-bottom: 1px solid rgb(255 255 255 / 0.045);
+}
+#daw .app:not(.back) .h,
+#daw .app:not(.back) .dev {
+  border-right: 1px solid rgb(255 255 255 / 0.06);
+}
+#daw .app:not(.back) .c {
+  overflow: hidden;
+}
+/* card corners: first row after a gap, last row before one */
+#daw .app:not(.back) .gap:not(.small) + :is(.h, .dev, .equnit) {
+  border-top-left-radius: 12px;
+}
+#daw .app:not(.back) .gap:not(.small) + :is(.h, .dev) + .c {
+  border-top-right-radius: 12px;
+}
+#daw .app:not(.back) .gap:not(.small) + .equnit {
+  border-top-right-radius: 12px;
+  overflow: hidden;
+}
+#daw .app:not(.back) :is(.h, .dev):has(+ .c + .gap:not(.small)) {
+  border-bottom-left-radius: 12px;
+  border-bottom: 0;
+}
+#daw .app:not(.back) .c:has(+ .gap:not(.small)) {
+  border-bottom-right-radius: 12px;
+  border-bottom: 0;
+}
+#daw .app:not(.back) .h,
+#daw .app:not(.back) .dev {
+  overflow: hidden;
+}
+/* type */
+#daw .app:not(.back) .h .n {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+#daw .app:not(.back) .h .v {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+/* trigger rows: a slim accent instead of the rack ear */
+#daw .app:not(.back) .dev::after {
+  left: 13px;
+  width: 2px;
+  background: var(--trigger);
+  opacity: 0.45;
+  border: 0;
+  box-shadow: none;
+}
+#daw .app:not(.back) .h::before,
+#daw .app:not(.back) .dev::before {
+  opacity: 0.75;
+}
+/* slimmer top bar */
+#daw .app:not(.back) .tport {
+  gap: 8px;
+  padding: 12px 16px;
+}
+#daw .app:not(.back) .coverbtn {
+  border-radius: 6px;
+}
+#daw .app:not(.back) .btn.big {
+  width: 36px;
+  height: 36px;
+}
+
+#daw .pv {
+  overflow: hidden;
+  background: #000;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+#daw .pv.float {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 640px;
+  height: 360px;
+  min-width: 240px;
+  min-height: 135px;
+  resize: both;
+  z-index: 60;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  box-shadow:
+    inset 0 0 0 1px #000,
+    0 18px 60px rgb(0 0 0 / 0.7);
+}
+#daw .pv.float:active {
+  cursor: grabbing;
+}
+#daw .pv.dock {
+  position: relative;
+  margin-left: auto;
+  flex: 1;
+  min-width: 160px;
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 2px #0a0a0b,
+    0 2px 6px rgb(0 0 0 / 0.5);
+}
+#daw .app.back .pv {
+  display: none;
+}
+#daw .tvback {
+  display: none;
+}
+#daw .app.back .tvback:not([hidden]) {
+  display: block;
+  flex: 1 1 240px;
+  min-width: 0;
+  margin-left: 8px;
+}
+#daw .tvback > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#daw .pv .stage {
+  position: absolute;
+  inset: 0;
+}
+#daw .pv .stage > #app {
+  width: 100%;
+  height: 100%;
+  cursor: inherit;
+}
+/* the way back always shows at the right; the other keys only while the pointer is on the preview */
+#daw .pv .bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  z-index: 2;
+}
+#daw .pv .bar button:not(.pvback) {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+#daw .pv:hover .bar button,
+#daw .pv:focus-within .bar button {
+  opacity: 1;
+}
+#daw .pv .pvback {
+  margin-left: auto;
+}
+#daw .pv .bar button {
+  flex: none;
+  min-width: 60px;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  background: rgb(0 0 0 / 0.5);
+  color: var(--text-1);
+  font: 600 12px var(--font);
+  cursor: pointer;
+}
+/* too narrow for one row: the way back takes the top row, the other keys the row below */
+#daw .pv {
+  container-type: inline-size;
+}
+@container (width < 280px) {
+  #daw .pv .bar {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+  }
+  #daw .pv .pvback {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: end;
+  }
+}
+/* breathing room under the cover row and the play row */
+#daw .nowp {
+  margin-bottom: 26px;
+}
+/* the player block sits centred in the room under the title */
+#daw .app:not(.pvbig) .wmbar {
+  margin-bottom: 4px;
+}
+#daw .app:not(.pvbig) .nowp {
+  margin-top: auto;
+}
+#daw .app:not(.pvbig) .scrub {
+  margin-bottom: auto;
+}
+
+#daw .cvbox {
+  display: contents;
+}
+/* big: the cover heads the column, a square as large as the height the rest leaves allows */
+#daw .app.pvbig:not(.back) .nowp {
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  margin: 6px 0 20px;
+}
+#daw .app.pvbig:not(.back) .cvbox {
+  display: block;
+  flex: 1 1 0;
+  min-height: 60px;
+  container-type: size;
+}
+#daw .app.pvbig:not(.back) .coverbtn {
+  width: min(74cqw, 100cqh);
+  height: min(74cqw, 100cqh);
+  border-radius: 8px;
+}
+#daw .app.pvbig:not(.back) .meta {
+  flex: none;
+  min-height: 0;
+  gap: 3px;
+}
+#daw .app.pvbig:not(.back) .meta .title {
+  font-size: 21px;
+}
+#daw .app.pvbig:not(.back) .meta .artist {
+  font-size: 12px;
+}
+#daw .app.pvbig:not(.back) .meta .album {
+  font-size: 11.5px;
+}
+#daw .app.pvbig:not(.back) .links {
+  margin-top: 8px;
+  padding-top: 0;
+}
+#daw .app.pvbig:not(.back) .tr2 {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 4px;
+}
+#daw .app.pvbig:not(.back) .tr2 .time {
+  margin-left: auto;
+}
+#daw .app.pvbig:not(.back) .scrub {
+  height: 30px;
+  flex: none;
+}
+#daw:not([hidden]) {
+  display: flow-root;
+  min-height: 100vh;
+}
+
+/* the back's empty unit */
+#daw .app.back .topbar {
+  box-shadow:
+    0 7px 12px rgb(0 0 0 / 0.6),
+    0 1px 0 rgb(255 255 255 / 0.06);
+}
+#daw .lanes > .blank {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 206px;
+  overflow: hidden;
+  background:
+    radial-gradient(rgb(255 255 255 / 0.03) 1px, transparent 1.4px) 0 0 / 4px
+    4px,
+    linear-gradient(180deg, #3a3b3e, #2a2b2d 60%, #232426);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 2px 0 #000;
+}
+
+/* the back: the real player on a framed panel, and the rails running up past the top bar */
+#daw .app.back .backlabel {
+  display: none;
+}
+#daw .app.back .tport > *,
+#daw .app.back .nowp,
+#daw .app.back .tr2,
+#daw .app.back .scrub {
+  visibility: visible;
+}
+#daw .app.back .tport {
+  margin: 10px 0 10px 24px;
+  border: 1px solid rgb(220 224 230 / 0.28);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.18);
+}
+#daw .app.back .topbar::before,
+#daw .app.back .topbar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 15px;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 9px,
+      #08090a 9px 16px,
+      transparent 16px 22px
+    )
+    center / 7px 100% no-repeat,
+    linear-gradient(90deg, #4a4d52, #9a9fa5 45%, #5b5f64 70%, #3d4044);
+  box-shadow: 0 0 6px rgb(0 0 0 / 0.6);
+}
+#daw .app.back .topbar::before {
+  left: 0;
+}
+#daw .app.back .topbar::after {
+  right: 0;
+}
+#daw .app.back .outputs {
+  padding-right: 24px;
+}
+
+#daw .spanlbl {
+  position: absolute;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.75);
+  color: #f0b54a;
+  font: 600 10px var(--mono);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#daw .spanlbl[hidden] {
+  display: none;
+}
+
+/* back: each band module wears its front colour; the out box gets a soft band-coloured edge */
+#daw .app.back .h.band .plate b,
+#daw .app.back .h.band .plate small {
+  color: var(--bc);
+}
+#daw .app.back .h.band .plate small {
+  opacity: 0.8;
+}
+#daw .app.back .c.eqg:not(.t) .silk.one {
+  border: 1px solid color-mix(in srgb, var(--bc) 45%, transparent);
+  border-radius: 7px;
+  box-shadow: 0 0 6px -1px color-mix(in srgb, var(--bc) 35%, transparent);
+}
+#daw .app.back .b-low {
+  --bc: var(--low);
+}
+#daw .app.back .b-mid {
+  --bc: var(--mid);
+}
+#daw .app.back .b-high {
+  --bc: var(--high);
+}

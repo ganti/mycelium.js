@@ -1,0 +1,711 @@
+import { hash01, noise1 } from '../noise';
+import type { Palette } from '../options';
+import type { Growth } from '../sim/growth';
+
+export const WALL = 1.2; // wall thickness in px × scale, constant like a real cell wall
+export const WOBBLE = 0.06; // drawn tube width wobble, ± fraction
+/**
+ * Dying cohorts fading at once, each on its own pair of canvases (index.ts): FADE_S (7 s)
+ * over the shortest cohort interval at renewal 1 (1.5 s), rounded up.
+ */
+export const SLOTS = 5;
+
+/**
+ * Draws segments [from, to) as tubes: lumens on top (source-over), walls behind
+ * (destination-over), so any lumen hides any wall and junctions open into one tube. The soft
+ * wall band and halo go on `band`, a canvas underneath. Shades are opaque (alpha 1), so overlaps
+ * don't band. Noise keys on `hyphaKey`, never on array
+ * indices, read at the A end, which a fusion split leaves in place. Fusion glows fade, so they
+ * live on the live layer. Crossing overlays wait for `segOverlay`. A segment's output depends
+ * only on older segments (a split's tail lends only its direction, as the piece it replaced
+ * did), so incremental calls match a full redraw.
+ */
+export function drawHyphae(
+  ctx: CanvasRenderingContext2D,
+  band: CanvasRenderingContext2D,
+  g: Growth,
+  from: number,
+  to: number,
+  palette: Palette,
+  scale = 1,
+): void {
+  for (let s = from; s < to; s++)
+    // `?.`: hand-built test graphs carry no death fields
+    if (!(g.segDeath?.[s] >= 0)) drawSeg(ctx, band, g, s, palette, scale);
+}
+
+/** Draws the listed segments in the given order, dying ones included. */
+export function drawSegs(
+  ctx: CanvasRenderingContext2D,
+  band: CanvasRenderingContext2D,
+  g: Growth,
+  segs: ArrayLike<number>,
+  n: number,
+  palette: Palette,
+  scale: number,
+): void {
+  for (let i = 0; i < n; i++) drawSeg(ctx, band, g, segs[i], palette, scale);
+}
+
+/**
+ * A dying cohort's clip in world px, stable across compactions: per segment a capsule
+ * [ax, ay, bx, by, r] (r = outer half-width + halo + 2 px), which covers its round wall caps.
+ * Appends.
+ */
+export function deathClip(
+  g: Growth,
+  segs: ArrayLike<number>,
+  scale: number,
+  out: number[] = [],
+): number[] {
+  clipSegs(g, segs, segs.length, scale, out, out.length);
+  return out;
+}
+
+/** Writes deathClip's shapes of segs[0..ns) into out from index n; returns the new count. */
+function clipSegs(
+  g: Growth,
+  segs: ArrayLike<number>,
+  ns: number,
+  scale: number,
+  out: number[],
+  n: number,
+): number {
+  for (let i = 0; i < ns; i++) {
+    const s = segs[i];
+    const a = g.segA[s];
+    const b = g.segB[s];
+    const r = outerHalf(g, s) + 3 * scale + 2 * scale;
+    n = put(out, n, g.nodeX[a], g.nodeY[a], g.nodeX[b], g.nodeY[b], r);
+  }
+  return n;
+}
+
+/** Writes one shape [ax, ay, bx, by, r] at out[n]; returns n + 5. */
+function put(
+  out: number[],
+  n: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  r: number,
+): number {
+  out[n] = ax;
+  out[n + 1] = ay;
+  out[n + 2] = bx;
+  out[n + 3] = by;
+  out[n + 4] = r;
+  return n + 5;
+}
+
+/** widthClip's segment list (scratch, grown by doubling: the width repaint runs per frame). */
+let wSegs = new Int32Array(256);
+
+/**
+ * The clip of a width commit on living hypha h, in `deathClip`'s format at the new widths: its
+ * segments, and a disc per crossing (a bridge reads both widths). Returns the count:
+ * `out` is never truncated (a shrinking length write drops V8's backing store), so entries past
+ * it are stale. Allocates nothing once grown.
+ */
+export function widthClip(
+  g: Growth,
+  h: number,
+  scale: number,
+  out: number[],
+): number {
+  let ns = 0;
+  for (let s = 0; s < g.segA.length; s++) {
+    if (g.segDeath[s] < 0 && g.segHypha[s] === h) {
+      if (ns === wSegs.length) {
+        const w = new Int32Array(2 * ns);
+        w.set(wSegs);
+        wSegs = w;
+      }
+      wSegs[ns++] = s;
+    }
+  }
+  let n = clipSegs(g, wSegs, ns, scale, out, 0);
+  for (let c = 0; c < g.crossOver.length; c++) {
+    const o = g.crossOver[c];
+    const u = g.crossUnder[c];
+    if (g.segDeath[o] >= 0 || g.segDeath[u] >= 0) continue;
+    if (g.segHypha[o] !== h && g.segHypha[u] !== h) continue;
+    const r =
+      bridgeReach(g, c, WALL * scale) +
+      Math.max(g.segWidth[o], g.segWidth[u]) +
+      2 * scale;
+    n = put(out, n, g.crossX[c], g.crossY[c], g.crossX[c], g.crossY[c], r);
+  }
+  return n;
+}
+
+// repaint's scratch, reused (it runs per frame): a grid over the clip's box ± 2 cells (bit 1:
+// near a shape for own drawing, bit 2: for overlays) and a per-segment pick flag
+let grid = new Uint8Array(1024);
+let gx0 = 0;
+let gy0 = 0;
+let gnx = 0;
+let gny = 0;
+let picked = new Uint8Array(1024);
+/** The last `box()` result, [x0, y0, x1, y1] (typed: module doubles would box per write). */
+const B = new Float64Array(4);
+
+/** Sets B to the box round a clip's shapes. */
+function box(clip: ArrayLike<number>, n = clip.length): void {
+  B[0] = B[1] = Infinity;
+  B[2] = B[3] = -Infinity;
+  for (let i = 0; i < n; i += 5) {
+    const r = clip[i + 4];
+    for (let e = 0; e < 4; e += 2) {
+      B[0] = Math.min(B[0], clip[i + e] - r);
+      B[1] = Math.min(B[1], clip[i + e + 1] - r);
+      B[2] = Math.max(B[2], clip[i + e] + r);
+      B[3] = Math.max(B[3], clip[i + e + 1] + r);
+    }
+  }
+}
+
+/** The grid bits of the cell holding (x, y) (cell size `cs`), 0 outside the grid. */
+function cell(x: number, y: number, cs: number): number {
+  const i = Math.floor(x / cs) - gx0;
+  const j = Math.floor(y / cs) - gy0;
+  return i < 0 || j < 0 || i >= gnx || j >= gny ? 0 : grid[i * gny + j];
+}
+
+/** Marks `bit` on the cells meeting [x0, x1] × [y0, y1] (inside the grid). */
+function mark(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  cs: number,
+  bit: number,
+): void {
+  const i1 = Math.floor(x1 / cs) - gx0;
+  const j0 = Math.floor(y0 / cs) - gy0;
+  const j1 = Math.floor(y1 / cs) - gy0;
+  for (let i = Math.floor(x0 / cs) - gx0; i <= i1; i++)
+    for (let j = j0; j <= j1; j++) grid[i * gny + j] |= bit;
+}
+
+/** Clips `c` to the clip's shapes and clears them (save first; restore after drawing). */
+function clipTo(
+  c: CanvasRenderingContext2D,
+  clip: ArrayLike<number>,
+  n: number,
+): void {
+  c.save();
+  c.beginPath();
+  for (let i = 0; i < n; i += 5) {
+    const ax = clip[i];
+    const ay = clip[i + 1];
+    const bx = clip[i + 2];
+    const by = clip[i + 3];
+    const r = clip[i + 4];
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len > 0) {
+      // the same (clockwise) winding as the discs, so nonzero never cuts a hole
+      const nx = (-(by - ay) / len) * r;
+      const ny = ((bx - ax) / len) * r;
+      c.moveTo(ax - nx, ay - ny);
+      c.lineTo(bx - nx, by - ny);
+      c.lineTo(bx + nx, by + ny);
+      c.lineTo(ax + nx, ay + ny);
+      c.closePath();
+    }
+    c.moveTo(ax + r, ay);
+    c.arc(ax, ay, r, 0, 2 * Math.PI);
+    if (len > 0) {
+      c.moveTo(bx + r, by);
+      c.arc(bx, by, r, 0, 2 * Math.PI);
+    }
+  }
+  c.clip();
+  c.clearRect(B[0], B[1], B[2] - B[0], B[3] - B[1]);
+}
+
+/**
+ * Clears `clip` on both contexts and redraws under it, ascending as a full redraw would, the
+ * living segments below `limit` whose drawing or crossing overlay can reach it; matched on a grid,
+ * so a long clip redraws a band, not its box. `out` is scratch; allocates nothing once grown.
+ */
+export function repaint(
+  ctx: CanvasRenderingContext2D,
+  band: CanvasRenderingContext2D,
+  g: Growth,
+  clip: ArrayLike<number>,
+  limit: number,
+  palette: Palette,
+  scale: number,
+  out: number[],
+  clipLen = clip.length,
+): void {
+  if (!clipLen) return;
+  box(clip, clipLen);
+  let mw = 0;
+  for (let s = 0; s < g.segWidth.length; s++) mw = Math.max(mw, g.segWidth[s]);
+  // own drawing (round caps, halo) stays within 0.53 w + 3 px of a segment's box, well inside
+  // 3 w + 14; a bridge within its reach (w/2 + 2 wall)/0.15 + wall plus 0.53 w < 4 w + 18
+  const ml = 3 * mw + 14 * scale;
+  const mo = 4 * mw + 18 * scale;
+  // grid cells (size ml) over the box ± 2 ml: marks reach mo < 2 ml past it
+  const m2 = 2 * ml;
+  gx0 = Math.floor((B[0] - m2) / ml);
+  gy0 = Math.floor((B[1] - m2) / ml);
+  gnx = Math.floor((B[2] + m2) / ml) - gx0 + 1;
+  gny = Math.floor((B[3] + m2) / ml) - gy0 + 1;
+  if (gnx * gny > grid.length) grid = new Uint8Array(2 * gnx * gny);
+  grid.fill(0, 0, gnx * gny);
+  for (let i = 0; i < clipLen; i += 5) {
+    const r = clip[i + 4];
+    const xa = Math.min(clip[i], clip[i + 2]) - r;
+    const xb = Math.max(clip[i], clip[i + 2]) + r;
+    const ya = Math.min(clip[i + 1], clip[i + 3]) - r;
+    const yb = Math.max(clip[i + 1], clip[i + 3]) + r;
+    mark(xa - ml, ya - ml, xb + ml, yb + ml, ml, 1);
+    mark(xa - mo, ya - mo, xb + mo, yb + mo, ml, 2);
+  }
+  clipTo(ctx, clip, clipLen);
+  clipTo(band, clip, clipLen);
+  const nS = g.segA.length;
+  if (nS > picked.length) picked = new Uint8Array(2 * nS);
+  // a marked cell reaches up to 2 ml past the box
+  const n = g.query(B[0] - m2, B[1] - m2, B[2] + m2, B[3] + m2, out);
+  for (let i = 0; i < n; i++) {
+    const s = out[i];
+    if (s >= limit || g.segDeath[s] >= 0) continue;
+    // the hash bins by the box at insertion (a fusion split shortens it later)
+    const ax = g.nodeX[g.segA[s]];
+    const ay = g.nodeY[g.segA[s]];
+    const bx = g.nodeX[g.segB[s]];
+    const by = g.nodeY[g.segB[s]];
+    const xb = Math.max(ax, bx);
+    const yb = Math.max(ay, by);
+    for (let x = Math.min(ax, bx); x < xb + ml; x += ml)
+      for (let y = Math.min(ay, by); y < yb + ml; y += ml)
+        if (cell(Math.min(x, xb), Math.min(y, yb), ml) & 1) picked[s] = 1;
+  }
+  const lim = Math.min(limit, nS);
+  for (let s = 0; s < lim; s++)
+    if (!(g.segDeath[s] >= 0))
+      for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c])
+        if (cell(g.crossX[c], g.crossY[c], ml) & 2) picked[s] = 1;
+  // ascending, as a full redraw draws them; clears the flags
+  let k = 0;
+  for (let s = 0; s < lim; s++)
+    if (picked[s]) {
+      picked[s] = 0;
+      out[k++] = s;
+    }
+  drawSegs(ctx, band, g, out, k, palette, scale);
+  ctx.restore();
+  band.restore();
+}
+
+/** [x0, y0, x1, y1] round a death clip's shapes. */
+export function clipBox(clip: ArrayLike<number>): number[] {
+  box(clip);
+  return [B[0], B[1], B[2], B[3]];
+}
+
+/** One segment of `drawHyphae`. */
+function drawSeg(
+  ctx: CanvasRenderingContext2D,
+  band: CanvasRenderingContext2D,
+  g: Growth,
+  s: number,
+  palette: Palette,
+  scale: number,
+): void {
+  const wall = WALL * scale;
+  const h = g.segHypha[s];
+  const ow = outerHalf(g, s);
+  const hw = ow - wall;
+  const b = g.segB[s];
+  // A fusion split's tail piece ends where its own hypha already continues; a fusion
+  // segment ends in its host.
+  let fwd = g.segFusion[s] < 0;
+  for (const q of g.nodeSegs[b])
+    if (q < s && g.segA[q] === b && g.segHypha[q] === h) fwd = false;
+  // The first segments of the initial tips also close the gaps around the root.
+  const back = g.hyphaParentSeg[h] < 0 && g.segPos[s] === g.segLen[s] ? hw : 0;
+  // band: halos behind everything, soft walls (≈ 3 walls wide, centred on each wall) over them
+  band.lineCap = 'round';
+  band.globalCompositeOperation = 'destination-over';
+  band.strokeStyle = palette.halo;
+  band.lineWidth = 2 * ow + 6 * scale;
+  line(band, g, s, 0);
+  band.stroke();
+  band.globalCompositeOperation = 'source-over';
+  band.strokeStyle = palette.softWall;
+  band.lineWidth = 2 * ow + 2 * wall;
+  line(band, g, s, 0);
+  band.stroke();
+  // the wall is the whole tube behind every lumen drawn so far; its round caps close kinks and ends
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 2 * ow;
+  ctx.strokeStyle = wallStyle(g, s, palette);
+  line(ctx, g, s, 0);
+  ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over';
+  const shade = lumenStyle(g, s, palette);
+  ctx.strokeStyle = shade;
+  ctx.lineCap = 'butt';
+  ctx.lineWidth = 2 * hw;
+  line(ctx, g, s, 0, back);
+  ctx.stroke();
+  // a dead end left by a dying fusion is capped by the wall; its lumen closes round too
+  if (fwd || g.time >= g.segCapAt?.[s]) {
+    // a half-disc past B, not a square end: at a kink a square corner would cut the next wall
+    const an = Math.atan2(dir(g, s, 1), dir(g, s, 0));
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.arc(g.nodeX[b], g.nodeY[b], hw, an - Math.PI / 2, an + Math.PI / 2);
+    ctx.fill();
+  }
+  // shortcut: a repaint loses the bridge if s dies while both tubes live; hand it on at death if seen
+  for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c])
+    bridge(ctx, g, c, s, palette, scale);
+}
+
+/** Wall style of segment s: its hypha's brightness, varied along it, read at its A end. */
+function wallStyle(g: Growth, s: number, palette: Palette): string {
+  const pa = g.segPos[s] - g.segLen[s];
+  const bright = Math.min(
+    1,
+    Math.max(
+      0.48,
+      g.hyphaBright[g.segHypha[s]] *
+        (0.8 + 0.4 * noise1(g.hyphaKey[g.segHypha[s]] + 104729, pa / 25)),
+    ),
+  );
+  return palette.wallLevels[Math.round(((bright - 0.48) / 0.52) * 7)];
+}
+
+/** Lumen style of segment s: from the parent over a branch's first 3 w; a fusion takes its host's. */
+function lumenStyle(g: Growth, s: number, palette: Palette): string {
+  const h = g.segHypha[s];
+  const pa = g.segPos[s] - g.segLen[s];
+  const qb = g.segFusion[s] >= 0 ? host(g, s) : -1;
+  let si = shadeAt(g, s);
+  if (qb >= 0) si = shadeAt(g, qb);
+  else if (g.hyphaParentSeg[h] >= 0 && pa < 3 * g.segWidth[s]) {
+    const ps = shadeAt(g, g.hyphaParentSeg[h]);
+    si = ps + (si - ps) * Math.max(0, pa / (3 * g.segWidth[s]));
+  }
+  return palette.lumenShades[Math.round(si)];
+}
+
+/** |sin| of the angle between crossing c's tubes, at least 0.15. */
+function crossSin(g: Growth, c: number): number {
+  const o = g.crossOver[c];
+  const u = g.crossUnder[c];
+  return Math.max(
+    0.15,
+    Math.abs(
+      (dir(g, o, 0) * dir(g, u, 1) - dir(g, o, 1) * dir(g, u, 0)) /
+        ((g.segLen[o] || 1) * (g.segLen[u] || 1)),
+    ),
+  );
+}
+
+/** Half-length of crossing c's bridge along the over hypha. */
+function bridgeReach(g: Growth, c: number, wall: number): number {
+  return (g.segWidth[g.crossUnder[c]] / 2 + 2 * wall) / crossSin(g, c) + wall;
+}
+
+/** The piece whose shade a bridge drawn with `holder` gives piece q: a newer split tail takes its source's. */
+function owner(g: Growth, q: number, holder: number): number {
+  const h = g.segHypha[q];
+  while (q > holder) q = ofHypha(g, g.segA[q], h, 1);
+  return q;
+}
+
+// bridge scratch, grown by doubling: runs [x0, y0, x1, y1, s0, s1, own] along the walk (s: arc
+// length from its start); `crossAt`: the crossing's arc length
+let runs = new Float64Array(7 * 32);
+let nRuns = 0;
+let crossAt = 0;
+
+/**
+ * Walks crossing c's bridge for `holder`: the over hypha's pieces within `reach` of the crossing,
+ * into `runs`, one per shading piece. A piece newer than the holder ends it unless it is a split
+ * tail (collinear), which runs on in its source's shade, so a later split changes nothing.
+ */
+function walkBridge(g: Growth, c: number, holder: number, reach: number): void {
+  const h = g.segHypha[g.crossOver[c]];
+  nRuns = 0;
+  // back from the crossing by `reach` (or to the hypha's start): piece q, point (rx, ry)
+  let q = g.crossOver[c];
+  let rx = g.crossX[c];
+  let ry = g.crossY[c];
+  let back = reach;
+  // the start's distance to the crossing: short of `reach` where the hypha starts
+  let near = reach;
+  for (;;) {
+    const d = Math.hypot(rx - g.nodeX[g.segA[q]], ry - g.nodeY[g.segA[q]]);
+    if (back <= d) break;
+    const p = ofHypha(g, g.segA[q], h, 1);
+    rx = g.nodeX[g.segA[q]];
+    ry = g.nodeY[g.segA[q]];
+    if (p < 0) {
+      near -= back - d;
+      back = 0;
+      break;
+    }
+    back -= d;
+    q = p;
+  }
+  crossAt = near;
+  let left = near + reach;
+  let len = g.segLen[q] || 1;
+  let ux = dir(g, q, 0) / len;
+  let uy = dir(g, q, 1) / len;
+  let px = rx - ux * back;
+  let py = ry - uy * back;
+  let at = 0;
+  let own = owner(g, q, holder);
+  let x0 = px;
+  let y0 = py;
+  let s0 = 0;
+  for (;;) {
+    const bx = g.nodeX[g.segB[q]];
+    const by = g.nodeY[g.segB[q]];
+    const d = Math.hypot(bx - px, by - py);
+    let n = left > d ? ofHypha(g, g.segB[q], h, 0) : -1;
+    if (n > holder) {
+      const nl = g.segLen[n] || 1;
+      if (Math.abs(ux * dir(g, n, 1) - uy * dir(g, n, 0)) / nl > 1e-9) n = -1;
+    }
+    const no = n < 0 ? -1 : owner(g, n, holder);
+    if (no !== own) {
+      // the run ends here: at the span's end, or at B where the shade changes
+      const t = n < 0 ? Math.min(left, d) : d;
+      if (7 * nRuns === runs.length) {
+        const r = new Float64Array(2 * runs.length);
+        r.set(runs);
+        runs = r;
+      }
+      const k = 7 * nRuns++;
+      runs[k] = x0;
+      runs[k + 1] = y0;
+      runs[k + 2] = px + ux * t;
+      runs[k + 3] = py + uy * t;
+      runs[k + 4] = s0;
+      runs[k + 5] = at + t;
+      runs[k + 6] = own;
+      x0 = bx;
+      y0 = by;
+      s0 = at + d;
+    }
+    if (n < 0) return;
+    left -= d;
+    at += d;
+    px = bx;
+    py = by;
+    own = no;
+    q = n;
+    len = g.segLen[q] || 1;
+    ux = dir(g, q, 0) / len;
+    uy = dir(g, q, 1) / len;
+  }
+}
+
+// shortcut: an older third tube crossing the over hypha within ±reach gets painted over; upgrade if seen
+/**
+ * Crossing c's bridge, drawn with segment `holder`: the over hypha's lumen over its whole span,
+ * and each wall side as a half-stroke only where its visible wall lies over the under tube (its
+ * outer half at most, + wall/2), so junctions just past the under tube stay open. Both read only
+ * the crossing's own tubes, whose width changes repaint the crossing (widthClip).
+ */
+function bridge(
+  ctx: CanvasRenderingContext2D,
+  g: Growth,
+  c: number,
+  holder: number,
+  palette: Palette,
+  scale: number,
+): void {
+  const wall = WALL * scale;
+  const reach = bridgeReach(g, c, wall);
+  walkBridge(g, c, holder, reach);
+  const o = g.crossOver[c];
+  const u = g.crossUnder[c];
+  const lo = g.segLen[o] || 1;
+  const lu = g.segLen[u] || 1;
+  const tx = dir(g, o, 0) / lo;
+  const ty = dir(g, o, 1) / lo;
+  const bx = dir(g, u, 0) / lu;
+  const by = dir(g, u, 1) / lu;
+  const cr = tx * by - ty * bx;
+  const sn = cr < 0 ? Math.min(cr, -0.15) : Math.max(cr, 0.15);
+  const tb = tx * bx + ty * by;
+  // the under tube's reach from its centre line; the over tube's visible wall band, ow0 to ow
+  // off its own, at any wobble (the lumen, drawn after, hides the band inside it)
+  const F = (g.segWidth[u] / 2) * (1 + WOBBLE) + wall / 2;
+  const ow = (g.segWidth[o] / 2) * (1 + WOBBLE);
+  const ow0 = (g.segWidth[o] / 2) * (1 - WOBBLE) - wall;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.lineCap = 'butt';
+  for (let side = -1; side <= 1; side += 2) {
+    // the side's wall band, side·ow0 to side·ow off the centre line, lies over the under tube
+    // where |s·sn − off·tb| < F (s along the over hypha from the crossing)
+    const e = side * ow * tb;
+    const e0 = side * ow0 * tb;
+    const a0 = (e0 - F) / sn;
+    const a1 = (e0 + F) / sn;
+    const b0 = (e - F) / sn;
+    const b1 = (e + F) / sn;
+    const s0 = crossAt + Math.max(-reach, Math.min(a0, a1, b0, b1));
+    const s1 = crossAt + Math.min(reach, Math.max(a0, a1, b0, b1));
+    strokeRuns(ctx, g, palette, wall, side, s0, s1);
+  }
+  strokeRuns(ctx, g, palette, wall, 0, 0, Infinity);
+}
+
+/**
+ * Strokes the walked runs within arc lengths [s0, s1]: a wall half-stroke on side ±1 (ow wide,
+ * ow/2 off the centre line), or the lumen (side 0).
+ */
+function strokeRuns(
+  ctx: CanvasRenderingContext2D,
+  g: Growth,
+  palette: Palette,
+  wall: number,
+  side: number,
+  s0: number,
+  s1: number,
+): void {
+  for (let i = 0; i < nRuns; i++) {
+    const k = 7 * i;
+    const r0 = runs[k + 4];
+    const r1 = runs[k + 5];
+    const a = Math.max(s0, r0);
+    const b = Math.min(s1, r1);
+    if (b <= a) continue;
+    const ex = runs[k + 2] - runs[k];
+    const ey = runs[k + 3] - runs[k + 1];
+    const span = r1 - r0 || 1;
+    const q = runs[k + 6];
+    const ow = outerHalf(g, q);
+    const off = (side * ow) / 2 / (Math.hypot(ex, ey) || 1);
+    const f0 = (a - r0) / span;
+    const f1 = (b - r0) / span;
+    ctx.beginPath();
+    ctx.moveTo(runs[k] + ex * f0 - ey * off, runs[k + 1] + ey * f0 + ex * off);
+    ctx.lineTo(runs[k] + ex * f1 - ey * off, runs[k + 1] + ey * f1 + ex * off);
+    ctx.lineWidth = side ? ow : 2 * (ow - wall);
+    ctx.strokeStyle = side
+      ? wallStyle(g, q, palette)
+      : lumenStyle(g, q, palette);
+    ctx.stroke();
+  }
+}
+
+/** Lumen shade index (unrounded, 0–7) of segment s, read at its A end. */
+function shadeAt(g: Growth, s: number): number {
+  const pa = g.segPos[s] - g.segLen[s];
+  return (0.5 + 0.5 * noise1(g.hyphaKey[g.segHypha[s]] + 7919, pa / 18)) * 7;
+}
+
+/**
+ * The host segment of fusion segment f: the oldest other hypha's segment starting at
+ * f's B end (a split's tail piece; it never moves). -1 if the host ends there.
+ */
+function host(g: Growth, f: number): number {
+  const j = g.segB[f];
+  let best = -1;
+  for (const q of g.nodeSegs[j])
+    if (
+      q < f &&
+      g.segA[q] === j &&
+      g.segHypha[q] !== g.segHypha[f] &&
+      (best < 0 || q < best)
+    )
+      best = q;
+  return best;
+}
+
+/** Drawn outer half-width: a render-only ±6 % wobble along the hypha, read at the A end. */
+function outerHalf(g: Growth, s: number): number {
+  const pa = g.segPos[s] - g.segLen[s];
+  return (
+    (g.segWidth[s] / 2) *
+    (1 + WOBBLE * noise1(g.hyphaKey[g.segHypha[s]], pa / 40))
+  );
+}
+
+/**
+ * A glow sprite at (x, y) under `lighter`, varied by `key`: which sprite, radius
+ * 0.6–1.4 × `r`, alpha 0.6–1 × `alpha`. Leaves source-over.
+ */
+export function glow(
+  ctx: CanvasRenderingContext2D,
+  glows: CanvasImageSource[],
+  key: number,
+  x: number,
+  y: number,
+  r: number,
+  alpha: number,
+): void {
+  const rad = r * (0.6 + 0.8 * hash01(key, 2));
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha * (0.6 + 0.4 * hash01(key, 3));
+  ctx.drawImage(
+    glows[Math.floor(4 * hash01(key, 1))],
+    x - rad,
+    y - rad,
+    2 * rad,
+    2 * rad,
+  );
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+}
+
+/** x (k = 0) or y (k = 1) of segment s's B − A. */
+function dir(g: Growth, s: number, k: number): number {
+  const p = k ? g.nodeY : g.nodeX;
+  return p[g.segB[s]] - p[g.segA[s]];
+}
+
+/**
+ * The segment of hypha h that starts (end 0) or ends (end 1) at `node`, or -1. Fusion
+ * segments end their hypha, so they are never another segment's predecessor.
+ */
+export function ofHypha(
+  g: Growth,
+  node: number,
+  h: number,
+  end: number,
+): number {
+  for (const q of g.nodeSegs[node])
+    if (
+      g.segHypha[q] === h &&
+      (end ? g.segB[q] === node && g.segFusion[q] < 0 : g.segA[q] === node)
+    )
+      return q;
+  return -1;
+}
+
+/** Path along segment s, shifted sideways by `off` px, extended `back` px before A. */
+function line(
+  ctx: CanvasRenderingContext2D,
+  g: Growth,
+  s: number,
+  off: number,
+  back = 0,
+): void {
+  const len = g.segLen[s] || 1;
+  const ux = dir(g, s, 0) / len;
+  const uy = dir(g, s, 1) / len;
+  const ax = g.nodeX[g.segA[s]];
+  const ay = g.nodeY[g.segA[s]];
+  const bx = g.nodeX[g.segB[s]];
+  const by = g.nodeY[g.segB[s]];
+  ctx.beginPath();
+  ctx.moveTo(ax - ux * back - uy * off, ay - uy * back + ux * off);
+  ctx.lineTo(bx - uy * off, by + ux * off);
+}

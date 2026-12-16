@@ -1,0 +1,183 @@
+import type { Source, Trigger, TriggerResult } from '../../src/audio/index';
+
+export type Rule = Trigger['rule'];
+export type Kind = 'gate' | 'cv';
+export interface Sig {
+  id: Source;
+  name: string;
+  fam: string;
+  h: number;
+  kind: 'beats' | 'onsets' | 'curve';
+  adds: Rule[];
+  fmt?: (v: number) => string;
+}
+export interface Dev {
+  i: number;
+  t: Trigger;
+  type: Kind;
+  res: TriggerResult | null;
+  /** the back row's activity window */
+  bk?: HTMLElement;
+  peak?: number;
+}
+
+export const f2 = (v: number) => v.toFixed(2);
+export const ms = (v: number) => `${Math.round(v * 1000)} ms`;
+export const gapText = (v: number) => (v >= 1 ? `${+v.toFixed(2)} s` : ms(v));
+
+export const SIGNALS: Sig[] = [
+  {
+    id: 'beats',
+    name: 'Beats',
+    fam: 'rhythm',
+    h: 40,
+    kind: 'beats',
+    adds: ['every'],
+  },
+  {
+    id: 'onsets',
+    name: 'Onsets',
+    fam: 'rhythm',
+    h: 52,
+    kind: 'onsets',
+    adds: ['onset'],
+  },
+  {
+    id: 'loud',
+    name: 'Loudness',
+    fam: 'intensity',
+    h: 52,
+    kind: 'curve',
+    adds: ['cross', 'cv'],
+    fmt: (v) => `${(v * 48 - 48).toFixed(0)} dB`,
+  },
+  {
+    id: 'low',
+    name: 'Low',
+    fam: 'intensity',
+    h: 48,
+    kind: 'curve',
+    adds: ['cross', 'cv'],
+  },
+  {
+    id: 'mid',
+    name: 'Mid',
+    fam: 'intensity',
+    h: 48,
+    kind: 'curve',
+    adds: ['cross', 'cv'],
+  },
+  {
+    id: 'high',
+    name: 'High',
+    fam: 'intensity',
+    h: 48,
+    kind: 'curve',
+    adds: ['cross', 'cv'],
+  },
+  {
+    id: 'bright',
+    name: 'Brightness',
+    fam: 'timbre',
+    h: 48,
+    kind: 'curve',
+    adds: ['cross', 'cv'],
+  },
+  {
+    id: 'flux',
+    name: 'Change',
+    fam: 'timbre',
+    h: 44,
+    kind: 'curve',
+    adds: ['cross', 'cv'],
+  },
+];
+export const sigOf = (t: Trigger) =>
+  SIGNALS.find((s) => s.id === t.source) as Sig;
+export const BANDS3 = ['low', 'mid', 'high'] as const;
+export const isBand = (id: string) =>
+  (BANDS3 as readonly string[]).includes(id);
+
+export const beatsText = (v: number) =>
+  `${v} beat${v === 1 ? '' : 's'}${v % 4 === 0 && v >= 8 ? ` · ${v / 4} bars` : ''}`;
+
+// key, label, min, max, step, format
+export type Knob = [
+  string,
+  string,
+  number,
+  number,
+  number,
+  (v: number) => string,
+];
+export const RULES: Record<
+  Rule,
+  { type: Kind; label: string; help: string; knobs: (s: Sig) => Knob[] }
+> = {
+  every: {
+    type: 'gate',
+    label: 'every N beats',
+    help: 'a hit on every Nth beat',
+    knobs: () => [
+      ['every', 'Every', 1, 128, 1, beatsText],
+      ['offset', 'Offset', 0, 127, 1, (v) => `+${v}`],
+    ],
+  },
+  onset: {
+    type: 'gate',
+    label: 'onset over threshold',
+    help: 'a hit when an onset is strong enough',
+    knobs: () => [
+      ['thr', 'Threshold', 0, 1, 0.01, f2],
+      ['gap', 'Min gap', 0.05, 15, 0.01, gapText],
+    ],
+  },
+  cross: {
+    type: 'gate',
+    label: 'rises over threshold',
+    help: 'a hit when the curve rises over a level',
+    knobs: () => [
+      ['thr', 'Threshold', 0, 1, 0.01, f2],
+      ['gap', 'Min gap', 0.05, 15, 0.01, gapText],
+    ],
+  },
+  cv: {
+    type: 'cv',
+    label: 'follows',
+    help: 'a value 0–1 that follows the curve',
+    knobs: () => [
+      ['att', 'Attack', 0.005, 4, 0.005, ms],
+      ['rel', 'Release', 0.005, 8, 0.005, ms],
+      ['omin', 'Out min', 0, 1, 0.01, f2],
+      ['omax', 'Out max', 0, 1, 0.01, f2],
+    ],
+  },
+};
+export function ruleText(t: Trigger): string {
+  if (t.rule === 'every')
+    return `every ${t.every === 1 ? '' : `${t.every} `}beat${t.every === 1 ? '' : 's'}${t.offset ? ` +${t.offset}` : ''}`;
+  if (t.rule === 'onset') return `onset > ${t.thr.toFixed(2)}`;
+  if (t.rule === 'cross') return `rises > ${t.thr.toFixed(2)}`;
+  return t.omin !== 0 || t.omax !== 1
+    ? `→ ${t.omin.toFixed(2)}…${t.omax.toFixed(2)}`
+    : 'follows';
+}
+
+/** the empty rack unit that ends both sides: screws and vents */
+export const BLANK = `<i class="sc" style="left:12px;top:10px"></i><i class="sc" style="left:12px;bottom:10px"></i><i class="sc" style="right:12px;top:10px"></i><i class="sc" style="right:12px;bottom:10px"></i><div class="vent">${'<b></b>'.repeat(24)}</div>`;
+
+/** Moves trigger i to output; a CV trigger already there takes i's old output. */
+export function swapOutput(
+  triggers: Trigger[],
+  i: number,
+  output: Trigger['output'],
+): Trigger[] {
+  const own = triggers[i].output;
+  return triggers.map((t, j) =>
+    j === i
+      ? ({ ...t, output } as Trigger)
+      : t.rule === 'cv' && t.output === output
+        ? ({ ...t, output: own } as Trigger)
+        : t,
+  );
+}

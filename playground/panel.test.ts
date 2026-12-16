@@ -1,0 +1,344 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from 'vitest';
+import { NEUTRAL_STATE } from '../src/sim/modulation';
+import { createPanel } from './panel';
+
+const ev = () => ({
+  change: vi.fn(),
+  resetAll: vi.fn(),
+  newSeed: vi.fn(),
+  regrow: vi.fn(),
+  burst: vi.fn(),
+  gate: vi.fn(),
+  openDaw: vi.fn(),
+  embed: vi.fn(),
+});
+const row = (p: { el: HTMLElement }, k: string) =>
+  p.el.querySelector(`[data-key="${k}"]`) as HTMLElement;
+const shown = (e: HTMLElement | null): boolean => {
+  for (let n = e; n; n = n.parentElement) if (n.hidden) return false;
+  return !!e;
+};
+const btn = (p: { el: HTMLElement }, label: string) =>
+  [...p.el.querySelectorAll('button')].find(
+    (b) => b.ariaLabel === label,
+  ) as HTMLButtonElement;
+const radio = (p: { el: HTMLElement }, sel: string) =>
+  p.el.querySelector(sel) as HTMLInputElement;
+
+describe('panel', () => {
+  it('simple tier hides advanced rows and empty groups', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    expect(shown(row(p, 'theme'))).toBe(true);
+    expect(shown(row(p, 'tipSpeed'))).toBe(false);
+    expect(shown(row(p, 'density'))).toBe(false);
+    expect(
+      [...p.el.querySelectorAll('details')].find((d) =>
+        d.textContent?.startsWith('Nuclei'),
+      )?.hidden,
+    ).toBe(true);
+  });
+  it('opens only the Look group; all groups share one accordion name', () => {
+    const p = createPanel({ seed: 1 }, ev(), 2);
+    const ds = [...p.el.querySelectorAll('details')];
+    expect(ds.map((d) => d.open)).toEqual([true, false, false, false]);
+    expect(new Set(ds.map((d) => d.name))).toEqual(new Set(['mp-group']));
+  });
+  it('addGroup puts a group after Modulation', () => {
+    const p = createPanel({ seed: 1 }, ev(), 2);
+    const g = document.createElement('details');
+    p.addGroup(g);
+    expect(g.previousElementSibling?.textContent).toMatch(/^Modulation/);
+  });
+  it('expert shows tipSpeed as auto', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    p.setTier(2);
+    expect(shown(row(p, 'tipSpeed'))).toBe(true);
+    const val = row(p, 'tipSpeed').querySelector('.val') as HTMLInputElement;
+    expect(val.value).toBe('');
+    expect(val.placeholder).toBe('auto');
+  });
+  it('value field commits clamped, reverts on bad input and Esc', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 2);
+    const n = row(p, 'tips').querySelector('.val') as HTMLInputElement;
+    n.value = '40';
+    n.dispatchEvent(new Event('change'));
+    expect(e.change).toHaveBeenLastCalledWith('tips', 12, true);
+    n.value = '7';
+    n.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(n.value).toBe('5');
+  });
+  it('reset of a set field emits undefined', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1, growth: 0.7 }, e, 0);
+    (row(p, 'growth').querySelector('.reset') as HTMLElement).click();
+    expect(e.change).toHaveBeenCalledWith('growth', undefined, true);
+  });
+  it('row reset and panel toggle have accessible names', () => {
+    const p = createPanel({ seed: 1, growth: 0.7 }, ev(), 0);
+    expect(
+      (row(p, 'growth').querySelector('.reset') as HTMLElement).ariaLabel,
+    ).toMatch(/^Reset .+/);
+    const t = btn(p, 'Settings');
+    expect(t.getAttribute('aria-expanded')).toBe('true');
+    t.click();
+    expect(t.getAttribute('aria-expanded')).toBe('false');
+    expect(p.el.classList.contains('collapsed')).toBe(true);
+  });
+  it('help button names, targets and describes its input', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    const i = row(p, 'growth').querySelector('.info') as HTMLElement;
+    expect(i.ariaLabel).toBe('About Speed');
+    const id = i.getAttribute('popovertarget') as string;
+    expect(p.el.querySelector(`#${id}`)?.getAttribute('popover')).toBe('auto');
+    expect(
+      row(p, 'growth')
+        .querySelector('input[type=range]')
+        ?.getAttribute('aria-describedby'),
+    ).toBe(id);
+    expect(row(p, 'spread').textContent).toContain(
+      'Changing this regrows the picture',
+    );
+    expect(row(p, 'tipSpeed').textContent).toContain(
+      'Default auto (from Speed) · Applies live; back to auto regrows the picture',
+    );
+  });
+  it('notes an overriding field', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 0);
+    p.refresh({ seed: 1, tipSpeed: 80 });
+    expect(row(p, 'growth').textContent).toContain('Overridden by Tip speed');
+    (row(p, 'growth').querySelector('.over button') as HTMLElement).click();
+    expect(e.change).toHaveBeenCalledWith('tipSpeed', undefined, true);
+  });
+  it('spread 1 shows radial and hides to and spread', () => {
+    const p = createPanel({ seed: 1 }, ev(), 1);
+    p.refresh({ seed: 1, spread: 1 });
+    expect(radio(p, 'input[name=grows][value=radial]').checked).toBe(true);
+    expect(shown(row(p, 'to'))).toBe(false);
+    expect(shown(row(p, 'spread'))).toBe(false);
+  });
+  it('Grows presets: radial from the centre, toward bottom left to top right', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 1);
+    expect(radio(p, 'input[name=grows][value=radial]').checked).toBe(true);
+    radio(p, 'input[name=grows][value=toward]').dispatchEvent(
+      new Event('change'),
+    );
+    expect(e.change.mock.calls).toEqual([
+      ['from', [0, 1], true],
+      ['to', [1, 0], true],
+      ['spread', 0.35, true],
+    ]);
+    e.change.mockClear();
+    p.refresh({ seed: 1, from: [0, 1], to: [1, 0], spread: 0.35 });
+    radio(p, 'input[name=grows][value=radial]').dispatchEvent(
+      new Event('change'),
+    );
+    expect(e.change.mock.calls).toEqual([
+      ['from', undefined, true], // the defaults: radial from the centre
+      ['spread', undefined, true],
+    ]);
+  });
+  it('a switch stores only what differs from its default', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 0);
+    const sw = (k: string, c: string) =>
+      radio(p, `input[name=seg-${k}][value=${c}]`).dispatchEvent(
+        new Event('change'),
+      );
+    sw('autoBursts', 'on');
+    expect(e.change).toHaveBeenLastCalledWith('autoBursts', 1, true);
+    sw('drift', 'on');
+    expect(e.change).toHaveBeenLastCalledWith('drift', 1, true);
+    sw('drift', 'off');
+    expect(e.change).toHaveBeenLastCalledWith('drift', undefined, true);
+  });
+  it('toward restores the last spread below 1', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 1);
+    p.refresh({ seed: 1, spread: 0.6 });
+    radio(p, 'input[name=grows][value=radial]').dispatchEvent(
+      new Event('change'),
+    );
+    p.refresh({ seed: 1, spread: 1 });
+    radio(p, 'input[name=grows][value=toward]').dispatchEvent(
+      new Event('change'),
+    );
+    expect(e.change).toHaveBeenLastCalledWith('spread', 0.6, true);
+  });
+  it('shows edited when a color is set; grid emits library y', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1, 'colors.glow': '#ff8800' }, e, 0);
+    expect(shown(row(p, 'theme').querySelector('.edited'))).toBe(true);
+    radio(p, 'input[name="pos-from"][value="0,0"]').dispatchEvent(
+      new Event('change'),
+    );
+    expect(e.change).toHaveBeenLastCalledWith('from', [0, 0], true);
+  });
+  it('only the theme row shows edited; themes read as words', () => {
+    const p = createPanel({ seed: 1, 'colors.glow': '#ff8800' }, ev(), 1);
+    expect(shown(row(p, 'tips').querySelector('.edited'))).toBe(false);
+    const o = row(p, 'theme').querySelector(
+      'option[value=amber_bone]',
+    ) as HTMLOptionElement;
+    expect(o.textContent).toBe('Amber bone');
+  });
+  it('keeps Spread visible while dragged to 1, hides after release', () => {
+    const p = createPanel({ seed: 1 }, ev(), 1);
+    const s = row(p, 'spread').querySelector(
+      'input[type=range]',
+    ) as HTMLInputElement;
+    s.value = '1';
+    s.dispatchEvent(new Event('input'));
+    p.refresh({ seed: 1, spread: 1 });
+    expect(shown(row(p, 'spread'))).toBe(true);
+    s.dispatchEvent(new Event('change'));
+    p.refresh({ seed: 1, spread: 1 });
+    expect(shown(row(p, 'spread'))).toBe(false);
+    expect(radio(p, 'input[name=grows][value=radial]').checked).toBe(true);
+  });
+  it('Grows row has help, no regrow marks; color applies on input', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 1);
+    expect(row(p, 'grows').querySelector('.info')).not.toBeNull();
+    expect(p.el.querySelector('.regrow, .legend')).toBeNull();
+    const c = row(p, 'colors.hypha').querySelector('input') as HTMLInputElement;
+    c.dispatchEvent(new Event('input'));
+    expect(e.change).toHaveBeenCalledWith('colors.hypha', c.value, true);
+  });
+  it('the header has the wordmark and the toggle; Regrow sits at the bottom', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 2);
+    expect(p.el.querySelectorAll('header button').length).toBe(1);
+    const acts = [...p.el.querySelectorAll('.actions button')];
+    expect(acts.map((b) => b.textContent)).toEqual([
+      'Regrow',
+      'New seed',
+      'Reset all',
+    ]);
+    (acts[0] as HTMLButtonElement).click();
+    expect(e.regrow).toHaveBeenCalledOnce();
+    (acts[1] as HTMLButtonElement).click();
+    expect(e.newSeed).toHaveBeenCalledOnce();
+    const a = p.el.querySelector('a.wm') as HTMLAnchorElement;
+    expect(a.href).toBe('https://github.com/ganti/mycelium.js');
+    expect(a.target).toBe('_blank');
+  });
+  it('zoom row sits in Look, steps, resets, and shows the value', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 2);
+    expect(row(p, 'zoom').closest('details')?.textContent).toMatch(/^Look/);
+    expect(btn(p, 'Zoom out').getAttribute('aria-disabled')).toBe('true');
+    btn(p, 'Zoom out').click();
+    expect(e.change).not.toHaveBeenCalled();
+    btn(p, 'Zoom in').click();
+    expect(e.change).toHaveBeenLastCalledWith('zoom', 1.5, true);
+    p.refresh({ seed: 1, zoom: 2.4 });
+    expect(p.el.querySelector('.zv')?.textContent).toBe('2.4×');
+    btn(p, 'Zoom out').click();
+    expect(e.change).toHaveBeenLastCalledWith('zoom', 2, true);
+    btn(p, 'Reset zoom to 1×').click();
+    expect(e.change).toHaveBeenLastCalledWith('zoom', undefined, true);
+  });
+  it('tabs: arrow keys move the tier; Reset all is off with only the seed', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 2);
+    const list = p.el.querySelector('.tabs') as HTMLElement;
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(p.tier).toBe(0);
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    expect(p.tier).toBe(2);
+    const r = p.el.querySelectorAll('.actions button')[2] as HTMLButtonElement;
+    expect(r.disabled).toBe(true);
+    p.refresh({ seed: 1, growth: 0.2 });
+    expect(r.disabled).toBe(false);
+    r.click();
+    expect(e.resetAll).toHaveBeenCalledOnce();
+  });
+  it('gate keys are ignored in text inputs, not on sliders', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 0);
+    document.body.append(p.el);
+    const key = (t: Element, k: string, metaKey = false) =>
+      t.dispatchEvent(
+        new KeyboardEvent('keydown', { key: k, bubbles: true, metaKey }),
+      );
+    const n = row(p, 'mod.flow').querySelector('.val') as HTMLInputElement;
+    n.focus();
+    key(n, 'p');
+    expect(e.gate).not.toHaveBeenCalled();
+    const s = row(p, 'mod.flow').querySelector(
+      'input[type=range]',
+    ) as HTMLInputElement;
+    s.focus();
+    key(s, 'p');
+    expect(e.gate).toHaveBeenCalledWith('pulse');
+    s.blur();
+    key(document.body, 'b', true);
+    expect(e.burst).not.toHaveBeenCalled();
+    key(document.body, 'b');
+    expect(e.burst).toHaveBeenCalledOnce();
+    key(document.body, 'd');
+    expect(e.openDaw).toHaveBeenCalledOnce();
+    p.el.remove();
+  });
+  it('the Embed button calls on.embed', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 0);
+    [...p.el.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Embed on your website')
+      ?.click();
+    expect(e.embed).toHaveBeenCalledOnce();
+    p.el.remove();
+  });
+  it('a held CV slider is not moved by the meter', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    const s = row(p, 'mod.flow').querySelector(
+      'input[type=range]',
+    ) as HTMLInputElement;
+    p.meter({ ...NEUTRAL_STATE, flow: 0.3 });
+    s.dispatchEvent(new Event('pointerdown'));
+    p.meter({ ...NEUTRAL_STATE, flow: 0.8 });
+    expect(s.value).toBe('0.3');
+    document.dispatchEvent(new Event('pointerup'));
+    p.meter({ ...NEUTRAL_STATE, flow: 0.8 });
+    expect(s.value).toBe('0.8');
+  });
+  it('burst ring follows burstLock; a press while locked shakes', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 0);
+    p.meter({ ...NEUTRAL_STATE, burstLock: 0.75 });
+    expect(p.el.style.getPropertyValue('--lock')).toBe('0.5');
+    const b = p.el.querySelector('.gate') as HTMLButtonElement;
+    b.click();
+    expect(b.classList.contains('shake')).toBe(true);
+    expect(b.title).toBe('next in 0.8 s');
+    p.meter({ ...NEUTRAL_STATE });
+    expect(p.el.style.getPropertyValue('--lock')).toBe('0');
+  });
+  it('a burst lights the burst lamp; the status line follows the lock', () => {
+    const p = createPanel({ seed: 1, autoBursts: 1 }, ev(), 0);
+    p.meter({ ...NEUTRAL_STATE, burst: 0.8 });
+    expect(p.el.querySelector('.gate .lamp')?.getAttribute('style')).toContain(
+      '0.8',
+    );
+    const status = () => p.el.querySelector('.autostatus')?.textContent;
+    p.meter({ ...NEUTRAL_STATE, burstLock: 2 });
+    expect(status()).toBe('auto · next in 2.0 s');
+    p.meter({ ...NEUTRAL_STATE });
+    expect(status()).toBe('auto · ready');
+    const q = createPanel({ seed: 1, autoBursts: 0 }, ev(), 0);
+    q.meter({ ...NEUTRAL_STATE, burstLock: 2 });
+    expect(q.el.querySelector('.autostatus')?.textContent).toBe('');
+  });
+  it('an unset CV follows the readout; a pinned one does not', () => {
+    const p = createPanel({ seed: 1, 'mod.glow': 0.2 }, ev(), 0);
+    const r = (k: string) =>
+      row(p, k).querySelector('input[type=range]') as HTMLInputElement;
+    p.meter({ ...NEUTRAL_STATE, flow: 0.8, glow: 0.9 });
+    expect(r('mod.flow').value).toBe('0.8');
+    expect(r('mod.glow').value).toBe('0.2');
+  });
+});
