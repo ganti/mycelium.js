@@ -11,7 +11,7 @@ import {
   normalizeConfig,
   type Trigger,
 } from '../../audio/index';
-import { createDaw } from './daw';
+import { createDaw, pickCurve } from './daw';
 import { drawLane } from './draw';
 import { createFront } from './front';
 import { beatsText, gapText, RULES, SIGNALS, swapOutput } from './model';
@@ -606,14 +606,23 @@ describe('createDaw', () => {
     vi.useRealTimers();
   });
 
-  it('picking: an arrow points at the list and goes with it', () => {
+  it('picking: a hint in the middle of the page goes with the list', () => {
     const { root } = setup(N * DT, false);
     (root.querySelector('.coverbtn') as HTMLElement).click();
-    const arrow = document.querySelector('.pickarrow');
-    expect(arrow?.textContent).toBe('Pick a track to start');
-    expect(arrow?.getAttribute('aria-hidden')).toBe('true');
+    const hint = document.querySelector('.picktext');
+    expect(hint?.textContent).toBe('Pick a track to start');
+    expect(hint?.getAttribute('aria-hidden')).toBe('true');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(document.querySelector('.pickarrow')).toBeNull();
+    expect(document.querySelector('.picktext')).toBeNull();
+    expect(document.querySelector('.pickcurve')).toBeNull();
+  });
+
+  it('pickCurve bends from the hint up to the list and ends in an arrowhead there', () => {
+    const d = pickCurve({ x: 700, y: 450 }, { x: 410, y: 130 }) as string;
+    expect(d.startsWith('M700 450 C')).toBe(true);
+    expect(d).toContain(' 410 130 M460 94 L410 130 L460 166');
+    expect(pickCurve({ x: 420, y: 450 }, { x: 410, y: 130 })).toBeNull();
+    expect(pickCurve({ x: 700, y: 140 }, { x: 410, y: 130 })).toBeNull();
   });
 
   it('with a track, the list opens without the arrow', () => {
@@ -621,7 +630,7 @@ describe('createDaw', () => {
     daw.setTrack({ title: 'One' });
     (root.querySelector('.coverbtn') as HTMLElement).click();
     expect(document.querySelector('.tracklist')).not.toBeNull();
-    expect(document.querySelector('.pickarrow')).toBeNull();
+    expect(document.querySelector('.picktext')).toBeNull();
   });
 
   it('ctrl-wheel zoom stays within 2 s and the whole track', () => {
