@@ -606,6 +606,24 @@ describe('createDaw', () => {
     vi.useRealTimers();
   });
 
+  it('picking: an arrow points at the list and goes with it', () => {
+    const { root } = setup(N * DT, false);
+    (root.querySelector('.coverbtn') as HTMLElement).click();
+    const arrow = document.querySelector('.pickarrow');
+    expect(arrow?.textContent).toBe('Pick a track to start');
+    expect(arrow?.getAttribute('aria-hidden')).toBe('true');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.querySelector('.pickarrow')).toBeNull();
+  });
+
+  it('with a track, the list opens without the arrow', () => {
+    const { root, daw } = setup();
+    daw.setTrack({ title: 'One' });
+    (root.querySelector('.coverbtn') as HTMLElement).click();
+    expect(document.querySelector('.tracklist')).not.toBeNull();
+    expect(document.querySelector('.pickarrow')).toBeNull();
+  });
+
   it('ctrl-wheel zoom stays within 2 s and the whole track', () => {
     const { root } = setup(300);
     const lanes = root.querySelector('.front .lane') as HTMLElement;
