@@ -25,7 +25,7 @@ describe('toOptions', () => {
       from: [0.5, 0.5],
       to: [0.5, 0],
       spread: 1,
-      tips: 5,
+      tips: 8,
       scale: 1,
       growth: 0.1,
       branching: 0.3,

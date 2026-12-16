@@ -67,7 +67,7 @@ describe('panel', () => {
     expect(e.change).toHaveBeenLastCalledWith('tips', 12, true);
     n.value = '7';
     n.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(n.value).toBe('5');
+    expect(n.value).toBe('8');
   });
   it('reset of a set field emits undefined', () => {
     const e = ev();

@@ -174,7 +174,7 @@ export const FIELDS: Field[] = [
     1,
     12,
     1,
-    5,
+    8,
   ),
   range(
     'scale',
