@@ -228,6 +228,12 @@ describe('panel', () => {
     expect(p.el.querySelector('header .phone-note')?.textContent).toBe(
       'This playground is not made for mobile devices. You can watch the mycelium here, but to play around you need a bigger screen.',
     );
+    const phone = [...p.el.querySelectorAll('.phone-acts button')];
+    expect(phone.map((b) => b.ariaLabel)).toEqual(['New seed', 'Burst']);
+    (phone[0] as HTMLButtonElement).click();
+    (phone[1] as HTMLButtonElement).click();
+    expect(e.newSeed).toHaveBeenCalledTimes(2);
+    expect(e.burst).toHaveBeenCalledOnce();
   });
   it('zoom row sits in Look, steps, resets, and shows the value', () => {
     const e = ev();

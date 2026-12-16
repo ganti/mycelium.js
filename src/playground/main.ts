@@ -123,6 +123,20 @@ const panel = createPanel(
     },
     newSeed() {
       v.seed = Math.floor(Math.random() * 2 ** 32);
+      // phones have no settings, so the dice varies the shape too: radial from the centre or corner to opposite corner
+      if (phone) {
+        v.tips = 5 + Math.floor(Math.random() * 5);
+        delete v.from;
+        delete v.to;
+        delete v.spread;
+        if (Math.random() < 0.5) {
+          const x = Math.round(Math.random());
+          const y = Math.round(Math.random());
+          v.from = [x, y];
+          v.to = [1 - x, 1 - y];
+          v.spread = 0.35; // the panel's toward preset
+        }
+      }
       start();
       panel.refresh(v);
       say('Regrown with a new seed');
