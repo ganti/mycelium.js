@@ -4,6 +4,7 @@ import { resolveOptions } from '../options';
 import { createRandom } from '../random';
 import { createGrowth, FADE_S, type Growth } from '../sim/growth';
 import {
+  HITS,
   type Modulation,
   type ModulationState,
   NEUTRAL_STATE,
@@ -145,8 +146,39 @@ function perNucleus(f: ReturnType<typeof fakeCtx>, count: number) {
   return out;
 }
 
-const modOf = (cv: Partial<ModulationState>, m = 1) =>
-  ({ state: { ...NEUTRAL_STATE, ...cv }, m }) as unknown as Modulation;
+/** A hit slot: [envelope, share, pick salt]. */
+type Hit = [number, number, number];
+const hitsOf = (list: Hit[]) => {
+  const h = {
+    env: new Float64Array(HITS),
+    share: new Float64Array(HITS),
+    salt: new Int32Array(HITS),
+  };
+  list.forEach(([env, share, salt], k) => {
+    h.env[k] = env;
+    h.share[k] = share;
+    h.salt[k] = salt;
+  });
+  return h;
+};
+const strongest = (list: Hit[]) => Math.max(0, ...list.map((h) => h[0]));
+const modOf = (
+  cv: Partial<ModulationState>,
+  m = 1,
+  pulses: Hit[] = [],
+  flashes: Hit[] = [],
+) =>
+  ({
+    state: {
+      ...NEUTRAL_STATE,
+      ...cv,
+      pulse: strongest(pulses),
+      flash: strongest(flashes),
+    },
+    m,
+    pulses: hitsOf(pulses),
+    flashes: hitsOf(flashes),
+  }) as unknown as Modulation;
 
 describe('render', () => {
   const mkSprites = (scale = 1) =>
@@ -228,7 +260,9 @@ describe('render', () => {
                   tr.lat[0] = off ? sign : 0;
                   if (swollen) tr.glow[0] = 1;
                 },
-                swollen ? modOf({ swell: 1, glow: 1, pulse: 1 }, 1) : undefined,
+                swollen
+                  ? modOf({ swell: 1, glow: 1 }, 1, [[1, 1, 7]])
+                  : undefined,
               );
               // drawn centre (translation f) plus the rotated half extent of the visible box
               const L = img[3] / 1.4 / 2;
@@ -1191,7 +1225,7 @@ describe('render', () => {
   it('a pulse adds glow on top of the burst glow, capped at the top level', () => {
     const b = busy();
     const z = levels(b);
-    const p = levels(b, modOf({ pulse: 1 }, 1));
+    const p = levels(b, modOf({}, 1, [[1, 1, 7]]));
     for (let i = 0; i < b.tr.count; i++) {
       if (!(z[i].a > 0)) continue;
       const s = sensitivity(b.tr.uid[i]);
@@ -1217,11 +1251,11 @@ describe('render', () => {
     const b = busy();
     b.tr.glow.fill(0); // a burst swell above the pulse's would win by max
     const real0 = perNucleus(drawn(b), b.tr.count);
-    const real1 = perNucleus(drawn(b, modOf({ pulse: 1 }, 1)), b.tr.count);
+    const real1 = perNucleus(drawn(b, modOf({}, 1, [[1, 1, 7]])), b.tr.count);
     // wide tubes: no nucleus touches the cap
     b.g.segWidth.fill(400);
     const z = perNucleus(drawn(b), b.tr.count);
-    const p = perNucleus(drawn(b, modOf({ pulse: 1 }, 1)), b.tr.count);
+    const p = perNucleus(drawn(b, modOf({}, 1, [[1, 1, 7]])), b.tr.count);
     for (let i = 0; i < b.tr.count; i++) {
       const k = 1 + 0.4 * 0.25 - 1e-9;
       // a dividing nucleus's stretch also wins by max along the tube
@@ -1237,6 +1271,72 @@ describe('render', () => {
         (real0[i].imgs[0][4] as number) - 1e-9,
       );
     }
+  });
+
+  it('a pulse lights only the nuclei on its picked branches', () => {
+    const b = busy();
+    const { g, tr } = b;
+    const mod = modOf({}, 1, [[1, 0.27, 5]]);
+    const z = levels(b);
+    const p = levels(b, mod);
+    const zd = perNucleus(drawn(b), tr.count);
+    const pd = perNucleus(drawn(b, mod), tr.count);
+    let on = 0;
+    let off = 0;
+    for (let i = 0; i < tr.count; i++) {
+      if (!(z[i].a > 0)) continue;
+      if (hash01(g.hyphaKey[g.segHypha[tr.seg[i]]], 5) < 0.27) {
+        on++;
+        const s = sensitivity(tr.uid[i]);
+        const gl = Math.min(1, tr.glow[i]);
+        expect(p[i].L).toBeCloseTo(3 * Math.min(1, gl + s), 9);
+      } else {
+        off++;
+        expect(pd[i]).toEqual(zd[i]);
+      }
+    }
+    expect(on).toBeGreaterThan(0);
+    expect(off).toBeGreaterThan(0);
+  });
+
+  it('overlapping pulse hits: a nucleus takes the brighter', () => {
+    const b = busy();
+    const two = drawn(
+      b,
+      modOf({}, 1, [
+        [0.3, 1, 1],
+        [0.8, 1, 2],
+      ]),
+    );
+    const one = drawn(b, modOf({}, 1, [[0.8, 1, 3]]));
+    expect(two.images).toEqual(one.images);
+    expect(two.alphas).toEqual(one.alphas);
+    expect(two.transforms).toEqual(one.transforms);
+  });
+
+  it('a pulse that picks no branch lights the one with the smallest hash', () => {
+    const b = busy();
+    const { g, tr } = b;
+    tr.glow.fill(0); // a lit nucleus then always reads brighter
+    const z = levels(b);
+    const keyOf = (i: number) => g.hyphaKey[g.segHypha[tr.seg[i]]];
+    const living = g.hyphaKey.filter((_, h) => !(g.hyphaDeath[h] >= 0));
+    const fallback = (salt: number) =>
+      living.reduce((a, k) => (hash01(k, salt) < hash01(a, salt) ? k : a));
+    // a salt whose fallback branch holds a visible nucleus
+    const holds = (key: number) =>
+      z.some((n, i) => n.a > 0 && keyOf(i) === key);
+    let salt = 0;
+    while (!holds(fallback(salt))) salt++;
+    const fb = fallback(salt);
+    const p = levels(b, modOf({}, 1, [[1, 0, salt]]));
+    let lit = 0;
+    for (let i = 0; i < tr.count; i++) {
+      if (!(z[i].a > 0)) continue;
+      expect(p[i].L > z[i].L).toBe(keyOf(i) === fb);
+      if (p[i].L > z[i].L) lit++;
+    }
+    expect(lit).toBeGreaterThan(0);
   });
 
   it('the swell CV scales and rounds by sensitivity; the burst swell combines by max', () => {
@@ -1273,7 +1373,7 @@ describe('render', () => {
     const b = busy();
     b.tr.vel.fill(200);
     const all = perNucleus(
-      drawn(b, modOf({ swell: 1, glow: 1, pulse: 1 }, 1.5)),
+      drawn(b, modOf({ swell: 1, glow: 1 }, 1.5, [[1, 1, 7]])),
       b.tr.count,
     );
     expect(b.tr.count).toBeGreaterThan(50);
@@ -3058,9 +3158,66 @@ describe('flash', () => {
       crossKey: [11, 12, 13],
     }) as unknown as Growth;
   const keyed = (key: number, a: number) => a * (0.6 + 0.4 * hash01(key, 3));
+  /** A grown network; the view holds all of it (it reaches past the growth box). */
+  const grown = () => run({ ...base, width: 1200, height: 800 }, 4);
+  const whole = (g: Growth, mod: Modulation) =>
+    live(g, mod, 1e5, 1e5, { zoom: 1, ox: 1e4, oy: 1e4 });
+  type Junction = { key: number; kind: number; x: number; y: number };
+  /** The living fusions (kind 0), branch points (1) and crossings (2). */
+  const junctions = (g: Growth) => {
+    const alive = (s: number) => !(g.segDeath[s] >= 0);
+    const out: Junction[] = [];
+    g.fusionSeg.forEach((s, i) => {
+      const n = g.fusionNode[i];
+      if (alive(s))
+        out.push({
+          key: g.fusionKey[i],
+          kind: 0,
+          x: g.nodeX[n],
+          y: g.nodeY[n],
+        });
+    });
+    g.segA.forEach((n, s) => {
+      const h = g.segHypha[s];
+      if (
+        g.hyphaParentSeg[h] >= 0 &&
+        Math.abs(g.segPos[s] - g.segLen[s]) < 1e-6 &&
+        alive(s)
+      )
+        out.push({ key: g.hyphaKey[h], kind: 1, x: g.nodeX[n], y: g.nodeY[n] });
+    });
+    g.crossOver.forEach((o, c) => {
+      if (alive(o) && alive(g.crossUnder[c]))
+        out.push({
+          key: g.crossKey[c],
+          kind: 2,
+          x: g.crossX[c],
+          y: g.crossY[c],
+        });
+    });
+    return out;
+  };
+  /** Glow centres (world px), sorted, to compare as sets. */
+  const centres = (f: ReturnType<typeof fakeCtx>) =>
+    f.images
+      .map(
+        (a) =>
+          `${((a[1] as number) + (a[3] as number) / 2).toFixed(3)},${((a[2] as number) + (a[4] as number) / 2).toFixed(3)}`,
+      )
+      .sort();
+  const at = (js: Junction[]) =>
+    js.map(({ x, y }) => `${x.toFixed(3)},${y.toFixed(3)}`).sort();
+  /** A leaf side branch with a crossing on it. */
+  const leafWithCrossing = (g: Growth) => {
+    const parent = (h: number) =>
+      g.hyphaParentSeg.some((ps) => ps >= 0 && g.segHypha[ps] === h);
+    return g.crossOver
+      .map((o) => g.segHypha[o])
+      .find((h) => g.hyphaOrder[h] >= 1 && !parent(h)) as number;
+  };
 
   it('flash lights living fusions, branch points and crossings', () => {
-    const f = live(hand(), modOf({ flash: 0.5 }));
+    const f = live(hand(), modOf({}, 1, [], [[0.5, 1, 9]]));
     // fusion 0 at the flash, fresh fusion 2 at its own full glow (once), branch hypha 1 at
     // node 1 (dead hypha 2 skipped), crossing 0 (dead 1 and out-of-view 2 skipped)
     const at = [
@@ -3087,31 +3244,11 @@ describe('flash', () => {
   });
 
   it('flash lights the living on a grown network, before and after compactNow', () => {
-    const g = run({ ...base, width: 1200, height: 800 }, 4);
-    // the network reaches past the growth box: a view that holds all of it
-    const all = () =>
-      live(g, modOf({ flash: 1 }), 1e5, 1e5, {
-        zoom: 1,
-        ox: 1e4,
-        oy: 1e4,
-      }).images.length;
-    // a leaf side branch with a crossing on it
-    const parent = (h: number) =>
-      g.hyphaParentSeg.some((ps) => ps >= 0 && g.segHypha[ps] === h);
-    const victim = g.crossOver
-      .map((o) => g.segHypha[o])
-      .find((h) => g.hyphaOrder[h] >= 1 && !parent(h)) as number;
-    g.kill([victim]);
+    const g = grown();
+    const all = () => whole(g, modOf({}, 1, [], [[1, 1, 9]])).images.length;
+    g.kill([leafWithCrossing(g)]);
     const alive = (s: number) => !(g.segDeath[s] >= 0);
-    const living = () =>
-      g.fusionSeg.filter(alive).length +
-      g.segA.filter(
-        (_, s) =>
-          g.hyphaParentSeg[g.segHypha[s]] >= 0 &&
-          Math.abs(g.segPos[s] - g.segLen[s]) < 1e-6 &&
-          alive(s),
-      ).length +
-      g.crossOver.filter((o, c) => alive(o) && alive(g.crossUnder[c])).length;
+    const living = () => junctions(g).length;
     const before = living();
     expect(g.crossOver.length).toBeGreaterThan(0);
     expect(g.fusionSeg.filter(alive).length).toBeLessThan(before);
@@ -3121,13 +3258,105 @@ describe('flash', () => {
     expect(all()).toBe(living());
   });
 
+  it('a flash lights only its pick, before and after compactNow', () => {
+    const g = grown();
+    g.time = (g.fusionTime.at(-1) as number) + 40; // every fusion's own glow is spent
+    const mod = modOf({}, 1, [], [[1, 0.27, 5]]);
+    const check = () => {
+      const all = junctions(g);
+      const pick = all.filter((j) => hash01(j.key, 5 + j.kind) < 0.27);
+      expect(pick.length).toBeGreaterThan(0);
+      expect(pick.length).toBeLessThan(all.length);
+      expect(centres(whole(g, mod))).toEqual(at(pick));
+    };
+    check();
+    const before = junctions(g).length;
+    g.kill([leafWithCrossing(g)]);
+    g.time += FADE_S;
+    g.compactNow();
+    expect(junctions(g).length).toBeLessThan(before);
+    check();
+  });
+
+  it('overlapping flash hits light the union at the brighter', () => {
+    const two = live(
+      hand(),
+      modOf(
+        {},
+        1,
+        [],
+        [
+          [0.3, 1, 1],
+          [0.5, 1, 2],
+        ],
+      ),
+    );
+    const one = live(hand(), modOf({}, 1, [], [[0.5, 1, 9]]));
+    expect(two.images).toEqual(one.images);
+    expect(two.alphas).toEqual(one.alphas);
+    // partial picks: the union lights
+    const g = grown();
+    g.time = (g.fusionTime.at(-1) as number) + 40;
+    const all = junctions(g);
+    const inA = (j: Junction) => hash01(j.key, 100 + j.kind) < 0.27;
+    const inB = (j: Junction) => hash01(j.key, 200 + j.kind) < 0.27;
+    expect(all.some((j) => inA(j) && !inB(j))).toBe(true);
+    expect(all.some((j) => inB(j) && !inA(j))).toBe(true);
+    const f = whole(
+      g,
+      modOf(
+        {},
+        1,
+        [],
+        [
+          [0.3, 0.27, 100],
+          [0.5, 0.27, 200],
+        ],
+      ),
+    );
+    expect(centres(f)).toEqual(at(all.filter((j) => inA(j) || inB(j))));
+  });
+
+  it('a flash that picks no junction lights exactly one; nothing to light draws nothing', () => {
+    const g = grown();
+    g.time = (g.fusionTime.at(-1) as number) + 40;
+    const h = (j: Junction) => hash01(j.key, 5 + j.kind);
+    const min = junctions(g).reduce((a, j) => (h(j) < h(a) ? j : a));
+    expect(centres(whole(g, modOf({}, 1, [], [[1, 0, 5]])))).toEqual(at([min]));
+    const empty = {
+      time: 0,
+      tips: [],
+      segWidth: [],
+      segA: [],
+      segHypha: [],
+      segPos: [],
+      segLen: [],
+      hyphaParentSeg: [],
+      hyphaKey: [],
+      nodeX: [],
+      nodeY: [],
+      fusionKey: [],
+      fusionTime: [],
+      fusionSeg: [],
+      fusionNode: [],
+      fusionWidth: [],
+      crossOver: [],
+      crossUnder: [],
+      crossX: [],
+      crossY: [],
+      crossKey: [],
+    } as unknown as Growth;
+    const f = live(empty, modOf({}, 1, [[1, 0, 5]], [[1, 0, 5]]));
+    expect(f.images.length).toBe(0);
+  });
+
   it('no flash, no extra draws', () => {
     const g = run({ ...base, width: 1200, height: 800 }, 4);
     g.time = (g.fusionTime.at(-1) as number) + 10;
     const ref = live(g);
     expect(ref.images.length).toBeGreaterThan(0);
-    for (const flash of [0, 0.01]) {
-      const f = live(g, modOf({ flash }));
+    for (const flashes of [[], [[0.01, 1, 0]]] as Hit[][]) {
+      const f = live(g, modOf({}, 1, [], flashes));
       expect(f.images).toEqual(ref.images);
       expect(f.alphas).toEqual(ref.alphas);
     }

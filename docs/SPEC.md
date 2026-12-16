@@ -79,8 +79,8 @@ The videos show red-stained hyphae (wall and cytoplasm) with green or cyan nucle
 - The drifts of flow, glow and swell share one slow energy curve (60 %, 45 s period), so they rise and fall together.
 - Each nucleus has a keyed sensitivity: 80 % take glow, swell and pulse at 0.8–1, the rest at 0.4–0.7.
 - **burst:** fires a burst at half the gate's strength.
-- **pulse:** a short push outward: rises in 0.03 s, decays with τ 0.2 s. The outward speed scales by 1 + 2.5·pulse (the motion factor at most × 3), and nuclei gain 0.4·pulse glow and 0.25·pulse size.
-- **flash:** lights every living fusion, its halo up to twice its own glow's size; holds 0.04 s, decays with τ 0.4 s, at most every 0.33 s.
+- **pulse:** each hit lights the nuclei of a random 20–33 % of the living branches (at least one), with pulse glow and 0.25·pulse size, scaled by sensitivity. It rises in 0.03 s, then fades with τ drawn per hit from 0.15–0.35 s; up to 4 hits overlap, and there is no speed push.
+- **flash:** each hit lights a random 20–33 % of the living fusions, branch points and crossings (at least one), a fusion's halo up to twice its own glow's size. It holds 0.04 s, then fades with τ drawn per hit from 0.15–0.35 s, at most one every 0.33 s, up to 4 overlapping.
 - **autoBursts:** about 0.3 bursts per second at strength 0.5, paused for 10 s after any external burst.
 - With drift off, every CV at rest and no gate, the mycelium shows its unmodulated look.
 
