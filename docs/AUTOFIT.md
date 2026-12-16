@@ -17,7 +17,7 @@ The DAW fits its triggers to each track: which instrument drives each output, an
 
 ## The table
 
-Everything tunable is in `playground/daw/characters.ts`. Ranges are `[a, b]`: *e* or *α* picks the point inside.
+Everything tunable is in `src/playground/daw/characters.ts`. Ranges are `[a, b]`: *e* or *α* picks the point inside.
 
 | Field | Meaning | Picked by |
 |---|---|---|
@@ -37,7 +37,7 @@ A gate fires at most 60/gap times a minute, so `perMin` must stay below that.
 
 ## Tuning
 
-1. `npm run dev`, open `/playground/`, pick a track. The console shows the fit: per output the instrument, target, measured and ✗ for a miss, then `{ energy, activity, busy }`.
+1. `npm run dev` (it opens the playground at `/`), pick a track. The console shows the fit: per output the instrument, target, measured and ✗ for a miss, then `{ energy, activity, busy }`.
 2. Watch it with the music. Write down what is off: per output, per track, in plain words ("cluster never happens", "hue too fast on Luss").
 3. Change the table, then check every demo track (below) so one fix does not break another track. Reload to refit.
 
@@ -49,9 +49,9 @@ Decode the tracks once, then run the skipped-by-default check:
 
 ```bash
 ffmpeg -i track.mp3 -f f32le -ac 1 -ar 44100 track.f32
-PCM=<folder with .f32 files> npx vitest run playground/daw/fit.tracks.test.ts
+PCM=<folder with .f32 files> npx vitest run src/playground/daw/fit.tracks.test.ts
 ```
 
 It prints the fit for each track and how long it took. The decoded files stay outside the repo.
 
-The budget tests in `playground/daw/fit.test.ts` use their own table. Other tests there start from `CHARACTERS`, so a big retune can need a test update; run `npx vitest run playground/daw/fit.test.ts` after each change.
+The budget tests in `src/playground/daw/fit.test.ts` use their own table. Other tests there start from `CHARACTERS`, so a big retune can need a test update; run `npx vitest run src/playground/daw/fit.test.ts` after each change.
