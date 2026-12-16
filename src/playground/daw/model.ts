@@ -98,8 +98,11 @@ export const BANDS3 = ['low', 'mid', 'high'] as const;
 export const isBand = (id: string) =>
   (BANDS3 as readonly string[]).includes(id);
 
+// whole bars as bars, the rest as beats (4 beats a bar), so the label stays one short word pair
 export const beatsText = (v: number) =>
-  `${v} beat${v === 1 ? '' : 's'}${v % 4 === 0 && v >= 8 ? ` · ${v / 4} bars` : ''}`;
+  v % 4 === 0
+    ? `${v / 4} bar${v === 4 ? '' : 's'}`
+    : `${v} beat${v === 1 ? '' : 's'}`;
 
 // key, label, min, max, step, format
 export type Knob = [
@@ -155,7 +158,7 @@ export const RULES: Record<
 };
 export function ruleText(t: Trigger): string {
   if (t.rule === 'every')
-    return `every ${t.every === 1 ? '' : `${t.every} `}beat${t.every === 1 ? '' : 's'}${t.offset ? ` +${t.offset}` : ''}`;
+    return `every ${t.every === 1 ? 'beat' : beatsText(t.every)}${t.offset ? ` +${t.offset}` : ''}`;
   if (t.rule === 'onset') return `onset > ${t.thr.toFixed(2)}`;
   if (t.rule === 'cross') return `rises > ${t.thr.toFixed(2)}`;
   return t.omin !== 0 || t.omax !== 1
