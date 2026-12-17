@@ -240,15 +240,30 @@ const setTrack = (t: DawTrack | null) => {
   section.setTrack(t);
   daw.setTrack(t);
 };
-function pickDemo(t: Track, fitIt: boolean) {
-  fileUrl = revoke(fileUrl);
+let loads = 0;
+async function pickDemo(t: Track, fitIt: boolean) {
+  const mine = ++loads;
   v = { ...v, 'daw.track': t.name };
   writeHash();
-  play(t.url, t.name, async () => (await fetch(t.url)).arrayBuffer(), fitIt);
+  // the demo .bin files are MP3s; the typed Blob lets every browser play them
+  let blob: Blob;
+  try {
+    const r = await fetch(t.url);
+    if (!r.ok) throw new Error(`${r.status}`);
+    blob = new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' });
+  } catch (e) {
+    if (mine === loads) section.setStatus('error', String(e));
+    return;
+  }
+  if (mine !== loads) return;
+  revoke(fileUrl);
+  fileUrl = URL.createObjectURL(blob);
+  play(fileUrl, t.name, () => blob.arrayBuffer(), fitIt);
 }
 
 function pick(t: Track | File) {
   if (!(t instanceof File)) return pickDemo(t, true);
+  loads++;
   revoke(fileUrl);
   fileUrl = URL.createObjectURL(t);
   v = { ...v };
@@ -265,6 +280,7 @@ const section = createMusicSection({
     handle = null;
     music = null;
     picks++;
+    loads++;
     audio.removeAttribute('src');
     audio.load();
     sendModulate();
