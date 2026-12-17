@@ -26,6 +26,7 @@ import {
 import { fallbackCover, readID3 } from './id3';
 import { createMusicSection, sidebarModulate } from './music';
 import { createPanel } from './panel';
+import { THEME_NAMES } from './themes';
 import { TRACKS, type Track } from './tracks';
 import { type View, viewFromHash, withView } from './views';
 
@@ -123,9 +124,12 @@ const panel = createPanel(
     },
     newSeed() {
       v.seed = Math.floor(Math.random() * 2 ** 32);
-      // phones have no settings, so the dice varies the shape too: radial from the centre or corner to opposite corner
+      // phones have no settings, so the dice varies the theme and shape too: radial from the centre or corner to opposite corner
       if (phone) {
         v.tips = 5 + Math.floor(Math.random() * 5);
+        v.theme = THEME_NAMES[Math.floor(Math.random() * THEME_NAMES.length)];
+        for (const k of Object.keys(v))
+          if (k.startsWith('colors.')) delete v[k];
         delete v.from;
         delete v.to;
         delete v.spread;
