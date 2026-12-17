@@ -2,10 +2,10 @@ import { hash01, noise1 } from '../noise';
 import { createRandom } from '../random';
 
 export type CvKey = 'flow' | 'glow' | 'hue' | 'swell' | 'cluster';
-export type GateKey = 'burst' | 'pulse' | 'flash';
+export type GateKey = 'burst' | 'pulse' | 'pulseBranch' | 'flash';
 export type ModulateValues = Partial<Record<CvKey, number | null>> &
   Partial<Record<GateKey, number | boolean>>;
-/** The readout (m.modulation): CVs 0–1 after the slew, gate envelopes 0–1, burstLock s left. */
+/** The readout (m.modulation): CVs 0–1 after the slew (cluster with the pulse on top), gate envelopes 0–1, burstLock s left. */
 export interface ModulationState {
   flow: number;
   glow: number;
@@ -14,6 +14,7 @@ export interface ModulationState {
   cluster: number;
   burst: number;
   pulse: number;
+  pulseBranch: number;
   flash: number;
   burstLock: number;
 }
@@ -35,7 +36,7 @@ interface HitSlots extends Hits {
 }
 export interface Modulation {
   readonly state: ModulationState;
-  readonly pulses: Hits;
+  readonly branchPulses: Hits;
   readonly flashes: Hits;
   /** Motion factor: 2^(2·flow − 1) below 0.5, 1.5^(2·flow − 1) above (×0.5–×1.5). */
   readonly m: number;
@@ -60,6 +61,7 @@ export const NEUTRAL_STATE: Readonly<ModulationState> = Object.freeze({
   cluster: 0.5,
   burst: 0,
   pulse: 0,
+  pulseBranch: 0,
   flash: 0,
   burstLock: 0,
 });
@@ -87,6 +89,10 @@ const DRIFT: readonly (readonly [number, number, number, number] | null)[] = [
 const E_PERIOD = 45;
 const SALT_E = 0x68e31da4;
 const PULSE_RISE = 0.03;
+// the cluster pulse: a quick rise and a short hold at the top before the fade
+const CLUSTER_RISE = 0.05;
+const CLUSTER_HOLD = 0.1;
+const CLUSTER_SALT = 0x510e527f;
 const FLASH_HOLD = 0.04;
 const PULSE_SALT = 0x3c6ef372;
 const FLASH_SALT = 0xa54ff53a;
@@ -171,8 +177,10 @@ export function createModulation(
   const cv = Float64Array.from(REST);
   let rand = createRandom(seed ^ AUTO_SALT);
   const pulses = createHits(PULSE_RISE, 0);
+  const clusterHits = createHits(CLUSTER_RISE, CLUSTER_HOLD);
   const flashes = createHits(0, FLASH_HOLD);
   freeHits(pulses, seed ^ PULSE_SALT);
+  freeHits(clusterHits, seed ^ CLUSTER_SALT);
   freeHits(flashes, seed ^ FLASH_SALT);
   // object fields, not closure lets: a double stored in a closure slot allocates
   const c = {
@@ -181,6 +189,7 @@ export function createModulation(
     lastFlash: Number.NEGATIVE_INFINITY,
     pendBurst: 0,
     pendPulse: 0,
+    pendBranch: 0,
     pendFlash: 0,
   };
 
@@ -200,7 +209,7 @@ export function createModulation(
 
   const mod = {
     state,
-    pulses,
+    branchPulses: pulses,
     flashes,
     m: 1,
     latch(values: ModulateValues | null) {
@@ -217,6 +226,7 @@ export function createModulation(
       pin(4, values.cluster);
       c.pendBurst = Math.max(c.pendBurst, hit(values.burst));
       c.pendPulse = Math.max(c.pendPulse, hit(values.pulse));
+      c.pendBranch = Math.max(c.pendBranch, hit(values.pulseBranch));
       c.pendFlash = Math.max(c.pendFlash, hit(values.flash));
     },
     requestBurst,
@@ -253,17 +263,21 @@ export function createModulation(
       // capped at ×1.5: at ×2 the bead share leaves the steady state
       mod.m = (state.flow < 0.5 ? 3 : 2) ** (2 * state.flow - 1);
 
-      pulses.io[4] = c.pendPulse;
-      c.pendPulse = 0;
+      clusterHits.io[4] = c.pendPulse;
+      pulses.io[4] = c.pendBranch;
+      c.pendPulse = c.pendBranch = 0;
       if (c.pendFlash > 0 && c.t - c.lastFlash >= FLASH_GAP) {
         flashes.io[4] = c.pendFlash;
         c.lastFlash = c.t;
       }
       c.pendFlash = 0;
-      pulses.io[3] = flashes.io[3] = dt;
+      clusterHits.io[3] = pulses.io[3] = flashes.io[3] = dt;
+      stepHits(clusterHits);
       stepHits(pulses);
       stepHits(flashes);
-      state.pulse = pulses.io[0];
+      state.pulse = clusterHits.io[0];
+      state.cluster += (1 - state.cluster) * state.pulse;
+      state.pulseBranch = pulses.io[0];
       state.flash = flashes.io[0];
 
       // the snap absorbs the float error of summed 1/60 s steps
@@ -293,9 +307,15 @@ export function createModulation(
       rand = createRandom(seed ^ AUTO_SALT);
       c.lastExternal = c.lastFlash = Number.NEGATIVE_INFINITY;
       freeHits(pulses, seed ^ PULSE_SALT);
+      freeHits(clusterHits, seed ^ CLUSTER_SALT);
       freeHits(flashes, seed ^ FLASH_SALT);
-      c.pendBurst = c.pendPulse = c.pendFlash = 0;
-      state.burst = state.pulse = state.flash = state.burstLock = 0;
+      c.pendBurst = c.pendPulse = c.pendBranch = c.pendFlash = 0;
+      state.burst =
+        state.pulse =
+        state.pulseBranch =
+        state.flash =
+        state.burstLock =
+          0;
     },
   };
   return mod;

@@ -184,7 +184,7 @@ export function createTransport(
 ): Transport {
   const p = { ...params };
   // flow m, read once per step (fields: closure doubles box)
-  const mf = { m: 1, cluster: 0.5 };
+  const mf = { m: 1, cluster: 0.5, pulse: 0 };
   const timer = new Float32Array(MAX_NUCLEI);
   const noAdopt = new Uint8Array(MAX_NUCLEI); // 1 = ignore flow adoption until the next re-roll
   const flowTimer: number[] = [];
@@ -862,6 +862,7 @@ export function createTransport(
   function step(dt: number) {
     mf.m = mod ? mod.m : 1;
     mf.cluster = mod ? mod.state.cluster : 0.5;
+    mf.pulse = mod ? mod.state.pulse : 0;
     if (g.compactions !== compactions) {
       if (primed && g.compactions - compactions > 1)
         throw new Error(
@@ -1641,7 +1642,8 @@ export function createTransport(
       const r = ((slot[i] % n) + n) % n;
       d = Math.min(1, 2 * (v - 0.5)) * ((n - 1) / 2 - r) * d0;
     } else if (v < 0.5) d = -1.5 * (1 - 2 * v) * jitter(i, d0);
-    easeOff(i, d, 4 * d0 * dt, along, end);
+    // a pulse moves the beads up to 5× faster, or the hit is over before they bunch
+    easeOff(i, d, 4 * (1 + 4 * mf.pulse) * d0 * dt, along, end);
     hyphaSegAt(g, h, along, at, segIx);
     const s = at.seg;
     tr.seg[i] = s;

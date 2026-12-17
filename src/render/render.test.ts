@@ -172,11 +172,11 @@ const modOf = (
     state: {
       ...NEUTRAL_STATE,
       ...cv,
-      pulse: strongest(pulses),
+      pulseBranch: strongest(pulses),
       flash: strongest(flashes),
     },
     m,
-    pulses: hitsOf(pulses),
+    branchPulses: hitsOf(pulses),
     flashes: hitsOf(flashes),
   }) as unknown as Modulation;
 

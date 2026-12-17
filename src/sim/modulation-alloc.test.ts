@@ -5,7 +5,14 @@ import { createModulation } from './modulation';
 // calls in modulation.test.ts make the reads megamorphic, which box doubles.
 it('latch and step allocate nothing', async () => {
   const mod = createModulation(1, true, () => true);
-  const values = { flow: 0.7, glow: null, pulse: 1, flash: 1, burst: 1 };
+  const values = {
+    flow: 0.7,
+    glow: null,
+    pulse: 1,
+    pulseBranch: 1,
+    flash: 1,
+    burst: 1,
+  };
   const run = (n: number) => {
     for (let i = 0; i < n; i++) {
       mod.latch(values);

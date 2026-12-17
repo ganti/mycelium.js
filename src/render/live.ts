@@ -71,7 +71,7 @@ export function drawLive(
   const glowCv = mod ? mod.state.glow : 0;
   const swell = mod ? mod.state.swell : 0;
   const speed = mod ? mod.m : 1;
-  const ps = mod ? mod.pulses : NONE;
+  const ps = mod ? mod.branchPulses : NONE;
   const fs = mod ? mod.flashes : NONE;
   fallbacks(g, ps, fs);
 
