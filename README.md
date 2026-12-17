@@ -1,5 +1,8 @@
 # mycelium.js
 
+[![DeployPlayground](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml)
+[![Publish](https://github.com/ganti/mycelium.js/actions/workflows/publish.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/publish.yml)
+
 A living mycelium for your canvas. Red hyphae grow from a single point, branch and fuse, while glowing nuclei stream through them in pulses. One seed, one mycelium: the same number always grows the same network.
 
 <!-- Hero image, linked to the playground once it is online:
@@ -135,7 +138,7 @@ Use opaque colors. A `'transparent'` background lets your page show through, whi
 | `swell`       | CV   | Nucleus size, from normal to half again as big                                        | 0                 |
 | `cluster`     | CV   | Nuclei from evenly spread to bunched together                                         | 0.5               |
 | `burst`       | gate | Fires a burst; the value sets its strength                                            |                   |
-| `pulse`       | gate | Cluster jumps to 1 and falls back: the nuclei bunch for a moment                      |                   |
+| `pulse`       | gate | Cluster jumps to 0.7 and eases back over 1.5 s: the nuclei bunch like a breath        |                   |
 | `pulseBranch` | gate | The nuclei in a random fifth to third of the branches glow and swell briefly          |                   |
 | `flash`       | gate | A random fifth to third of the junctions (fusions, branch points, crossings) light up |                   |
 
