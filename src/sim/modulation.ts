@@ -29,7 +29,7 @@ interface HitSlots extends Hits {
   readonly age: Float64Array;
   readonly peak: Float64Array;
   readonly tau: Float64Array;
-  /** [strongest envelope, rise, hold, dt, pending strength]: doubles in typed arrays, as a non-inlined call boxes double arguments and results. */
+  /** [strongest envelope, rise, hold, dt, pending strength, fall (0: exponential by tau)]: doubles in typed arrays, as a non-inlined call boxes double arguments and results. */
   readonly io: Float64Array;
   /** [seed for the pick draws, hit counter] */
   readonly key: Int32Array;
@@ -89,9 +89,12 @@ const DRIFT: readonly (readonly [number, number, number, number] | null)[] = [
 const E_PERIOD = 45;
 const SALT_E = 0x68e31da4;
 const PULSE_RISE = 0.03;
-// the cluster pulse: a quick rise and a short hold at the top before the fade
-const CLUSTER_RISE = 0.05;
-const CLUSTER_HOLD = 0.1;
+// the cluster pulse: a quick rise, a short hold at the top, then a slow cosine fall like an exhale
+const CLUSTER_RISE = 0.08;
+const CLUSTER_HOLD = 0.15;
+const CLUSTER_FALL = 1.5;
+const CLUSTER_PEAK = 0.6;
+const PULSE_SWELL = 0.2;
 const CLUSTER_SALT = 0x510e527f;
 const FLASH_HOLD = 0.04;
 const PULSE_SALT = 0x3c6ef372;
@@ -113,10 +116,11 @@ function hit(v: unknown): number {
     : 0;
 }
 
-function createHits(rise: number, hold: number): HitSlots {
-  const io = new Float64Array(5);
+function createHits(rise: number, hold: number, fall = 0): HitSlots {
+  const io = new Float64Array(6);
   io[1] = rise;
   io[2] = hold;
+  io[5] = fall;
   return {
     env: new Float64Array(HITS),
     share: new Float64Array(HITS),
@@ -156,8 +160,14 @@ function stepHits(h: HitSlots) {
     h.age[i] += h.io[3];
     h.env[i] = h.peak[i];
     if (h.age[i] < h.io[1]) h.env[i] *= h.age[i] / h.io[1];
-    if (h.age[i] > h.io[1] + h.io[2])
-      h.env[i] *= Math.exp(-(h.age[i] - h.io[1] - h.io[2]) / h.tau[i]);
+    const t = h.age[i] - h.io[1] - h.io[2];
+    if (t > 0)
+      h.env[i] *=
+        h.io[5] > 0
+          ? t < h.io[5]
+            ? 0.5 + 0.5 * Math.cos((Math.PI * t) / h.io[5])
+            : 0
+          : Math.exp(-t / h.tau[i]);
     if (h.env[i] < 1e-3) {
       h.age[i] = Number.POSITIVE_INFINITY;
       h.env[i] = 0;
@@ -177,7 +187,7 @@ export function createModulation(
   const cv = Float64Array.from(REST);
   let rand = createRandom(seed ^ AUTO_SALT);
   const pulses = createHits(PULSE_RISE, 0);
-  const clusterHits = createHits(CLUSTER_RISE, CLUSTER_HOLD);
+  const clusterHits = createHits(CLUSTER_RISE, CLUSTER_HOLD, CLUSTER_FALL);
   const flashes = createHits(0, FLASH_HOLD);
   freeHits(pulses, seed ^ PULSE_SALT);
   freeHits(clusterHits, seed ^ CLUSTER_SALT);
@@ -276,7 +286,8 @@ export function createModulation(
       stepHits(pulses);
       stepHits(flashes);
       state.pulse = clusterHits.io[0];
-      state.cluster += (1 - state.cluster) * state.pulse;
+      state.cluster += Math.max(0, CLUSTER_PEAK - state.cluster) * state.pulse;
+      state.swell += Math.max(0, PULSE_SWELL - state.swell) * state.pulse;
       state.pulseBranch = pulses.io[0];
       state.flash = flashes.io[0];
 

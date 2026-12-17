@@ -138,7 +138,7 @@ Use opaque colors. A `'transparent'` background lets your page show through, whi
 | `swell`       | CV   | Nucleus size, from normal to half again as big                                        | 0                 |
 | `cluster`     | CV   | Nuclei from evenly spread to bunched together                                         | 0.5               |
 | `burst`       | gate | Fires a burst; the value sets its strength                                            |                   |
-| `pulse`       | gate | Cluster jumps to 0.7 and eases back over 1.5 s: the nuclei bunch like a breath        |                   |
+| `pulse`       | gate | Cluster jumps to 0.6, swell to 0.2, and both ease back over 1.5 s, like a breath      |                   |
 | `pulseBranch` | gate | The nuclei in a random fifth to third of the branches glow and swell briefly          |                   |
 | `flash`       | gate | A random fifth to third of the junctions (fusions, branch points, crossings) light up |                   |
 

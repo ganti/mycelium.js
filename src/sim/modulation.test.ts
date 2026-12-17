@@ -243,21 +243,25 @@ describe('modulation', () => {
 });
 
 describe('gate hits', () => {
-  it('a pulse takes cluster up to 1 in 0.05 s, holds 0.1 s, and falls back to the CV', () => {
+  it('a pulse takes cluster up to 0.6 in 0.08 s, swells nuclei slightly, holds 0.15 s, and falls back to the CV over 1.5 s', () => {
     const { mod } = make(1, false, false);
     mod.latch({ cluster: 0 });
     for (let i = 0; i < 120; i++) mod.step(STEP);
     expect(mod.state.cluster).toBe(0);
     mod.latch({ pulse: 1 });
     for (let i = 0; i < 6; i++) mod.step(STEP); // 0.1 s: past the rise, inside the hold
-    expect(mod.state.cluster).toBeCloseTo(1, 9);
+    expect(mod.state.cluster).toBeCloseTo(0.6, 9);
+    expect(mod.state.swell).toBeCloseTo(0.2, 9);
     expect(mod.state.pulseBranch).toBe(0);
+    for (let i = 0; i < 53; i++) mod.step(STEP); // 0.75 s into the 1.5 s cosine fall
+    expect(mod.state.cluster).toBeCloseTo(0.3, 1);
     for (let i = 0; i < 300; i++) mod.step(STEP);
     expect(mod.state.cluster).toBe(0);
+    expect(mod.state.swell).toBe(0);
     mod.latch({ cluster: 0.6, pulse: 0.5 });
     for (let i = 0; i < 6; i++) mod.step(STEP);
-    // the CV slews 1/s toward 0.6: 0.1 after 0.1 s, and a half-strength hit adds half the room above it
-    expect(mod.state.cluster).toBeCloseTo(0.1 + 0.5 * 0.9, 9);
+    // the CV slews 1/s toward 0.6: 0.1 after 0.1 s, and a half-strength hit adds half the room up to 0.6
+    expect(mod.state.cluster).toBeCloseTo(0.1 + 0.5 * 0.5, 9);
   });
 
   it('each hit draws its own share 0.2–0.33 and fade τ 0.25–0.5 s', () => {
