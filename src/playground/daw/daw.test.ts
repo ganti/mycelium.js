@@ -1620,15 +1620,16 @@ describe('gap knob label', () => {
 });
 
 describe('every knob', () => {
-  it('spans the library range and names whole bars from 8 beats', () => {
+  it('spans the library range and names whole bars as bars', () => {
     const [every, offset] = RULES.every.knobs(SIGNALS[0]);
     expect(every.slice(2, 4)).toEqual([1, 128]);
     expect(offset.slice(2, 4)).toEqual([0, 127]);
     expect(beatsText(1)).toBe('1 beat');
-    expect(beatsText(4)).toBe('4 beats');
-    expect(beatsText(12)).toBe('12 beats · 3 bars');
+    expect(beatsText(4)).toBe('1 bar');
+    expect(beatsText(6)).toBe('6 beats');
+    expect(beatsText(12)).toBe('3 bars');
     expect(beatsText(14)).toBe('14 beats');
-    expect(beatsText(128)).toBe('128 beats · 32 bars');
+    expect(beatsText(128)).toBe('32 bars');
   });
 });
 

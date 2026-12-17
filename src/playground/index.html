@@ -91,6 +91,26 @@
       .ib[aria-pressed='true'] { background: var(--raise); color: var(--text-1); }
       .phone-note { display: none; margin: 0 0 4px; color: var(--text-2); font: 13px/1.45 var(--font); }
       .phone .phone-note { display: block; }
+      .phone-acts { display: none; }
+      .phone, .phone body { overflow: hidden; overscroll-behavior: none; }
+      .phone #app { height: 100dvh; }
+      .phone #mpanel { left: 0; right: 0; width: max-content; max-width: min(440px, calc(100vw - 16px)); margin: 0 auto; text-align: center; }
+      .phone .bar { justify-content: center; }
+      .phone #mpanel header { padding: 4px 16px; }
+      /* as much under the note as above the title */
+      .phone .phone-note { margin-bottom: 12.5px; text-align: left; }
+      .phone .wm { margin-right: 0; }
+      .phone .phone-acts {
+        position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      #mpanel .phone-acts .ib {
+        width: 46px; height: 46px; border: 1px solid var(--line); border-radius: 14px;
+        background: var(--surface); color: var(--text-1); box-shadow: var(--shadow);
+        transition: scale 0.1s, background-color 0.12s;
+      }
+      #mpanel .phone-acts .ib:active { scale: 0.92; background: var(--raise); }
+      #mpanel .phone-acts svg { width: 32px; height: 32px; }
       .phone #mpanel .bar .ib, .phone #mp-main, .phone #stats { display: none; }
       @media (pointer: coarse) { #mpanel .bar .ib { width: 40px; height: 40px; } .bar { height: 44px; } }
       .tabs { margin: 4px 16px 12px; flex: none; }
