@@ -60,7 +60,10 @@ const say = (t: string) => {
 };
 
 const flushHash = () => history.replaceState(null, '', `#${encodeHash(v)}`);
+// A bare URL stays bare through boot, so each reload grows a new seed until the first change pins it.
+let linked = location.hash.length > 1;
 function writeHash() {
+  if (!linked) return;
   clearTimeout(hashTimer);
   hashTimer = setTimeout(flushHash, 250);
 }
@@ -120,6 +123,20 @@ const panel = createPanel(
     },
     newSeed() {
       v.seed = Math.floor(Math.random() * 2 ** 32);
+      // phones have no settings, so the dice varies the shape too: radial from the centre or corner to opposite corner
+      if (phone) {
+        v.tips = 5 + Math.floor(Math.random() * 5);
+        delete v.from;
+        delete v.to;
+        delete v.spread;
+        if (Math.random() < 0.5) {
+          const x = Math.round(Math.random());
+          const y = Math.round(Math.random());
+          v.from = [x, y];
+          v.to = [1 - x, 1 - y];
+          v.spread = 0.35; // the panel's toward preset
+        }
+      }
       start();
       panel.refresh(v);
       say('Regrown with a new seed');
@@ -427,6 +444,7 @@ if (v.music === '1') {
   const t = TRACKS.find((x) => x.name === v['daw.track']);
   if (t) pickDemo(t, typeof v['daw.dev'] !== 'string');
 }
+linked = true;
 
 // the DAW's track list then shows real covers and titles at once
 addEventListener('load', () => {
