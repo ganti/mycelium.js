@@ -3,12 +3,17 @@ import {
   clickToFocus,
   decodeHash,
   encodeHash,
+  FIELDS,
   flipY,
   needsRecreate,
   overriddenBy,
   pickerColor,
+  themeLabel,
+  tierFor,
   toModulate,
   toOptions,
+  toward,
+  undone,
   zoomAt,
 } from './fields';
 import { EXTRA } from './themes';
@@ -16,6 +21,17 @@ import { EXTRA } from './themes';
 const exp = Object.keys(EXTRA)[0];
 
 describe('toOptions', () => {
+  it('passes inward and random targets; inward heads for the centre', () => {
+    const v = { seed: 1, grows: 'inward', targets: 'random' };
+    expect(decodeHash(encodeHash(v))).toEqual(v);
+    expect(toOptions(v)).toMatchObject({ grows: 'inward', targets: 'random' });
+    expect(toOptions({ seed: 1, grows: 'inward' }).to).toEqual([0.5, 0.5]);
+    expect(toward({ seed: 1, grows: 'inward' })).toEqual([0.5, 0.5]);
+    expect(toward({ seed: 1 })).toEqual([0.5, 0]);
+    expect(toOptions({ seed: 1, grows: 'inward', to: [1, 0] }).to).toEqual([
+      1, 0,
+    ]);
+  });
   it('passes the playground defaults for unset fields, nothing for auto fields', () => {
     expect(toOptions({ seed: 7 })).toEqual({
       seed: 7,
@@ -37,6 +53,8 @@ describe('toOptions', () => {
       zoom: 1,
       focus: [0.5, 0.5],
     });
+    expect(toOptions({ seed: 1 })).not.toHaveProperty('grows');
+    expect(toOptions({ seed: 1 })).not.toHaveProperty('targets');
     expect(toOptions({ seed: 7, drift: 1, autoBursts: 1 })).toMatchObject({
       drift: true,
       autoBursts: true,
@@ -275,5 +293,80 @@ describe('music keys', () => {
     expect('flow' in o).toBe(false);
     expect('hue' in o).toBe(false);
     expect(o.glow).toBe(0);
+  });
+});
+
+describe('sidebar F field table', () => {
+  const by = (k: string) => FIELDS.find((f) => f.key === k);
+  it('tierFor names the lowest level that shows every set value', () => {
+    expect(tierFor({})).toBe(0);
+    expect(tierFor({ seed: 1 })).toBe(0); // the seed is always there
+    expect(tierFor({ tipSpeed: 80 })).toBe(2);
+    expect(tierFor({ fusion: 0.2, zoom: 2 })).toBe(1);
+    expect(tierFor({ 'colors.background': '#ffffff' })).toBe(0);
+  });
+  it('relabels the clashing names', () => {
+    expect(by('fusion')?.label).toBe('Joins');
+    expect(by('growth')?.label).toBe('Growth speed');
+    expect(by('colors.glow')?.label).toBe('Join color');
+    expect(by('colors.hypha')?.label).toBe('Thread color');
+  });
+  it('orders Growth in sections', () => {
+    expect(
+      FIELDS.filter((f) => f.group === 'shape').map((f) => [f.key, f.section]),
+    ).toEqual([
+      ['from', 'Shape'],
+      ['to', 'Shape'],
+      ['spread', 'Shape'],
+      ['grows', 'Shape'],
+      ['targets', 'Shape'],
+      ['tips', 'Shape'],
+      ['growth', 'Speed'],
+      ['tipSpeed', 'Speed'],
+      ['branching', 'Branches'],
+      ['branchSpacing', 'Branches'],
+      ['branchAngle', 'Branches'],
+      ['fusion', 'Branches'],
+      ['renewal', 'Branches'],
+      ['seed', 'Seed & scale'],
+      ['scale', 'Seed & scale'],
+    ]);
+  });
+  it('moves Density to Modulation and sets the new tiers', () => {
+    expect(by('density')?.group).toBe('modulation');
+    expect(
+      ['seed', 'spread', 'colors.background', 'tips'].map((k) => by(k)?.tier),
+    ).toEqual([0, 0, 0, 0]);
+  });
+  it('shows cyan as Classic', () => {
+    expect(themeLabel('cyan')).toBe('Classic');
+    expect(themeLabel('exp_neon_moss')).toBe('Exp neon moss');
+  });
+  it('help texts spell center and only CV help may not promise Drift', () => {
+    for (const f of FIELDS) expect(f.help).not.toMatch(/centre/);
+    for (const f of FIELDS.filter((f) => f.key.startsWith('mod.')))
+      expect(f.help).not.toMatch(/Drift/);
+  });
+});
+
+describe('undone', () => {
+  it('brings the settings back but keeps the seed and music keys of now', () => {
+    const before = {
+      seed: 1,
+      growth: 0.2,
+      'colors.tip': '#ffffff',
+      zoom: 2,
+      daw: '1',
+      'daw.v': 'a',
+    };
+    const now = { seed: 5, 'daw.v': 'b', music: '1' };
+    expect(undone(before, now)).toEqual({
+      seed: 5,
+      'daw.v': 'b',
+      music: '1',
+      growth: 0.2,
+      'colors.tip': '#ffffff',
+      zoom: 2,
+    });
   });
 });

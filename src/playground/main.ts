@@ -1,5 +1,6 @@
 import {
   attachMusic,
+  connectedCvs,
   fromHash,
   type MusicConfig,
   type MusicHandle,
@@ -20,14 +21,17 @@ import {
   kept,
   needsRecreate,
   toOptions,
+  undone,
   type Value,
+  type Values,
   zoomAt,
 } from './fields';
 import { fallbackCover, readID3 } from './id3';
 import { createMusicSection, sidebarModulate } from './music';
 import { createPanel } from './panel';
+import { THEME_NAMES } from './themes';
 import { TRACKS, type Track } from './tracks';
-import { type View, viewFromHash, withView } from './views';
+import { flyTransform, type View, viewFromHash, withView } from './views';
 
 const app = document.getElementById('app') as HTMLElement;
 const dawEl = document.getElementById('daw') as HTMLElement;
@@ -48,6 +52,7 @@ const sendModulate = () => m.modulate(sidebarModulate(v, music));
 const linkConfig = () =>
   fromHash((k) => (typeof v[k] === 'string' ? (v[k] as string) : null));
 let hashTimer: ReturnType<typeof setTimeout> | undefined;
+let undoV: Values | null = null;
 let regrowTimer: ReturnType<typeof setTimeout> | undefined;
 // Cleared first so a repeated message is announced again.
 let sayTimer: ReturnType<typeof setTimeout> | undefined;
@@ -111,59 +116,83 @@ function change(key: string, value: Value | undefined, final: boolean) {
   writeHash();
 }
 
-const panel = createPanel(
-  v,
-  {
-    change,
-    resetAll() {
-      v = Object.fromEntries(Object.entries(v).filter(([k]) => kept(k)));
-      start();
-      panel.refresh(v);
-      say('Settings reset');
-    },
-    newSeed() {
-      v.seed = Math.floor(Math.random() * 2 ** 32);
-      // phones have no settings, so the dice varies the shape too: radial from the centre or corner to opposite corner
-      if (phone) {
-        v.tips = 5 + Math.floor(Math.random() * 5);
-        delete v.from;
-        delete v.to;
-        delete v.spread;
-        if (Math.random() < 0.5) {
-          const x = Math.round(Math.random());
-          const y = Math.round(Math.random());
-          v.from = [x, y];
-          v.to = [1 - x, 1 - y];
-          v.spread = 0.35; // the panel's toward preset
-        }
-      }
-      start();
-      panel.refresh(v);
-      say('Regrown with a new seed');
-    },
-    regrow() {
-      m.regrow();
-      say('Regrown');
-    },
-    burst() {
-      m.burst();
-    },
-    gate(k) {
-      m.modulate({ [k]: 1 });
-    },
-    openDaw,
-    embed() {
-      clearTimeout(hashTimer);
-      flushHash();
-      openEmbed({
-        hasMusic: handle !== null,
-        code: (on) =>
-          embedCode(v, on ? (music ?? linkConfig()) : null, location.href),
-      });
-    },
+/** Random seed, theme, tips and growth: radial from the centre, corner to opposite corner, or inward. */
+function randomize() {
+  const r = Math.random;
+  v.seed = Math.floor(r() * 2 ** 32);
+  v.tips = 5 + Math.floor(r() * 5);
+  v.theme = THEME_NAMES[Math.floor(r() * THEME_NAMES.length)];
+  for (const k of Object.keys(v)) if (k.startsWith('colors.')) delete v[k];
+  delete v.from;
+  delete v.to;
+  delete v.spread;
+  delete v.grows;
+  delete v.targets;
+  const mode = Math.floor(r() * 3);
+  if (mode === 1) {
+    const x = Math.round(r());
+    const y = Math.round(r());
+    v.from = [x, y];
+    v.to = [1 - x, 1 - y];
+    v.spread = 0.35; // the panel's toward preset
+  } else if (mode === 2) {
+    v.grows = 'inward';
+    if (r() < 0.5) v.targets = 'random';
+    v.to = [0.5, 0.5];
+  }
+  start();
+  panel.refresh(v);
+  say('Something different');
+}
+
+const panel = createPanel(v, {
+  change,
+  resetAll() {
+    undoV = v;
+    v = Object.fromEntries(Object.entries(v).filter(([k]) => kept(k)));
+    start();
+    panel.refresh(v);
+    panel.armUndo();
+    say('Settings reset');
   },
-  0,
-);
+  undo() {
+    if (!undoV) return;
+    v = undone(undoV, v);
+    undoV = null;
+    start();
+    panel.refresh(v);
+    say('Settings restored');
+  },
+  newSeed() {
+    v.seed = Math.floor(Math.random() * 2 ** 32);
+    start();
+    panel.refresh(v);
+    say('Regrown with a new seed');
+  },
+  random: randomize,
+  regrow() {
+    v.seed = Math.floor(Math.random() * 2 ** 32);
+    start();
+    panel.refresh(v);
+    say('Regrown with a new seed');
+  },
+  burst() {
+    m.burst();
+  },
+  gate(k) {
+    m.modulate({ [k]: 1 });
+  },
+  openDaw,
+  embed() {
+    clearTimeout(hashTimer);
+    flushHash();
+    openEmbed({
+      hasMusic: handle !== null,
+      code: (on) =>
+        embedCode(v, on ? (music ?? linkConfig()) : null, location.href),
+    });
+  },
+});
 document.body.append(panel.el);
 
 const audio = document.createElement('audio');
@@ -187,6 +216,7 @@ async function play(
   audio.src = src;
   if (!handle) {
     music = linkConfig();
+    drive();
     handle = attachMusic(m, audio, music, { autoplay: false });
     handle.onStatus((s, msg) => {
       section.setStatus(s, msg);
@@ -240,15 +270,30 @@ const setTrack = (t: DawTrack | null) => {
   section.setTrack(t);
   daw.setTrack(t);
 };
-function pickDemo(t: Track, fitIt: boolean) {
-  fileUrl = revoke(fileUrl);
+let loads = 0;
+async function pickDemo(t: Track, fitIt: boolean) {
+  const mine = ++loads;
   v = { ...v, 'daw.track': t.name };
   writeHash();
-  play(t.url, t.name, async () => (await fetch(t.url)).arrayBuffer(), fitIt);
+  // the demo .bin files are MP3s; the typed Blob lets every browser play them
+  let blob: Blob;
+  try {
+    const r = await fetch(t.url);
+    if (!r.ok) throw new Error(`${r.status}`);
+    blob = new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' });
+  } catch (e) {
+    if (mine === loads) section.setStatus('error', String(e));
+    return;
+  }
+  if (mine !== loads) return;
+  revoke(fileUrl);
+  fileUrl = URL.createObjectURL(blob);
+  play(fileUrl, t.name, () => blob.arrayBuffer(), fitIt);
 }
 
 function pick(t: Track | File) {
   if (!(t instanceof File)) return pickDemo(t, true);
+  loads++;
   revoke(fileUrl);
   fileUrl = URL.createObjectURL(t);
   v = { ...v };
@@ -257,6 +302,8 @@ function pick(t: Track | File) {
   play(fileUrl, t.name, () => t.arrayBuffer(), true);
 }
 
+const drive = () =>
+  panel.setDriven(music ? [...connectedCvs(music)].map((k) => `mod.${k}`) : []);
 const section = createMusicSection({
   stop() {
     if (view === 'daw') setView('mycelium');
@@ -264,7 +311,9 @@ const section = createMusicSection({
     handle?.detach();
     handle = null;
     music = null;
+    drive();
     picks++;
+    loads++;
     audio.removeAttribute('src');
     audio.load();
     sendModulate();
@@ -280,13 +329,16 @@ const section = createMusicSection({
   openDaw,
 });
 section.bind(audio);
-panel.addGroup(section.el);
+panel.setFooter(section.el, section.pick);
 
 // Edits land in the link at once; the recompile runs at most once per frame while a knob is dragged.
 let configFrame = 0;
 function applyConfig(c: MusicConfig) {
   const n = normalizeConfig(c);
-  if (handle) music = n;
+  if (handle) {
+    music = n;
+    drive();
+  }
   v = { ...v, ...toHash(n) };
   writeHash();
   if (!configFrame)
@@ -308,16 +360,58 @@ const daw = createDaw(dawEl, {
     pick(t);
   },
   onBack: () => setView('mycelium'),
+  onReady: () => {
+    if (view === 'daw') dock();
+  },
 });
 
 // The same #app moves between full screen and the preview, so the mycelium and the music run on.
 let view: View = 'mycelium';
+let flight: Animation | null = null;
+let savedStyle = '';
+
+// Restores the library's own inline styles on #app, which the flight styles replace.
+function endFlight() {
+  if (!flight) return;
+  flight.cancel();
+  flight = null;
+  app.style.cssText = savedStyle;
+}
+
+// Flies outside the DAW, whose clipping and layout would cut or push the full-screen box.
+function dock() {
+  if (flight) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    daw.previewSlot.append(app);
+    return;
+  }
+  const from = app.getBoundingClientRect();
+  const to = daw.previewSlot.getBoundingClientRect();
+  savedStyle = app.style.cssText;
+  app.style.cssText =
+    'position:fixed;left:0;top:0;z-index:70;transform-origin:0 0';
+  const a = app.animate(
+    [{ transform: 'none' }, { transform: flyTransform(to, from) }],
+    {
+      duration: 900,
+      easing: 'cubic-bezier(0.6, 0, 0.25, 1)',
+      fill: 'forwards',
+    },
+  );
+  flight = a;
+  a.onfinish = () => {
+    endFlight();
+    daw.previewSlot.append(app);
+  };
+}
+
 function setView(next: View) {
   if (phone) next = 'mycelium';
   view = next;
   const inDaw = next === 'daw';
-  if (inDaw) daw.previewSlot.append(app);
-  else dawEl.before(app);
+  endFlight();
+  if (!inDaw) dawEl.before(app);
+  else if (daw.ready()) daw.previewSlot.append(app);
   panel.el.hidden = inDaw;
   if (inDaw) daw.show();
   else daw.hide();

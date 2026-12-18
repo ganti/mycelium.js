@@ -53,7 +53,7 @@ describe('conveyor layout', () => {
           `seed ${seed} share ${share}`,
         ).toBeLessThan(0.1);
       }
-  }, 60000);
+  });
 
   it('wide tubes use lanes, not extra capacity', () => {
     const g = run(small, 1);
@@ -71,7 +71,7 @@ describe('conveyor layout', () => {
       expect((c.lanes[h] / c.d0[h] / w) * 0.85).toBeCloseTo(perArea, 9);
     }
     expect(seen.size).toBeGreaterThan(1);
-  }, 60000);
+  });
 
   it('slots never enter the apex zone', () => {
     const g = createGrowth(small, createRandom(2));
@@ -92,7 +92,7 @@ describe('conveyor layout', () => {
       }
     }
     expect(live).toBeGreaterThan(0);
-  }, 60000);
+  });
 
   it('slots appear at the base and leave at the end', () => {
     const g = run(small, 1);
@@ -116,7 +116,7 @@ describe('conveyor layout', () => {
     for (let i = 0; i < kept; i++)
       expect(slotPos(c, h, first + i)).toBeCloseTo(before[i] + c.d0[h], 6);
     expect(slotPos(c, h, c.first[h])).toBeLessThan(c.d0[h]);
-  }, 60000);
+  });
 
   it('exactly one slot leaves per d0 of drift on a long hypha', () => {
     const g = run(small, 1);
@@ -130,7 +130,7 @@ describe('conveyor layout', () => {
     const steps = 50;
     for (let i = 0; i < steps; i++) out += advance(c, h, c.d0[h] / c.u[h] / 10);
     expect(out).toBe(5);
-  }, 60000);
+  });
 
   it('re-layout keeps phase and slot ids of unchanged hyphae', () => {
     const g = run(small, 1);
@@ -146,7 +146,7 @@ describe('conveyor layout', () => {
       expect(c.phase[h]).toBe(phase[h]);
       expect(c.first[h]).toBe(first[h]);
     }
-  }, 60000);
+  });
 
   it('hyphaSegAt maps positions across a fusion split', () => {
     let checks = 0;
@@ -178,7 +178,7 @@ describe('conveyor layout', () => {
     }
     expect(fusions).toBeGreaterThan(0);
     expect(checks).toBeGreaterThan(100);
-  }, 60000);
+  });
 
   it('re-layout moves surviving slots by at most 0.1 d0 unless d0 changed', () => {
     const g = createGrowth(small, createRandom(2));
@@ -225,7 +225,7 @@ describe('conveyor layout', () => {
     expect(compared).toBeGreaterThan(500);
     // measured: 6 of 284 (2.1 %) hypha re-layouts change d0 (seed 2, 20 s, every 0.5 s)
     expect(changed / total).toBeLessThan(0.1);
-  }, 60000);
+  });
 
   it('allocates nothing per advance', () => {
     const g = run(small, 1);
@@ -257,5 +257,5 @@ describe('conveyor layout', () => {
       vi.unstubAllGlobals();
     }
     expect(made).toBe(0);
-  }, 60000);
+  });
 });

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   build: {
@@ -10,4 +10,6 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
   },
+  // the sim tests run seconds of simulation; the limit only catches a hang, so a busy machine or CI runner must not trip it
+  test: { testTimeout: 180_000, hookTimeout: 180_000 },
 });

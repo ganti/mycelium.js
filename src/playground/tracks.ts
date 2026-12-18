@@ -6,7 +6,7 @@ export interface Track {
 }
 
 const files = import.meta.glob<string>(
-  '../../docs/music/*.{mp3,wav,flac,ogg,m4a}',
+  '../../docs/music/*.{bin,mp3,wav,flac,ogg,m4a}',
   {
     query: '?url',
     import: 'default',

@@ -1,4 +1,5 @@
 import type { ModulationState } from '../index';
+import { createRandom } from '../random';
 import {
   FIELDS,
   type Field,
@@ -7,6 +8,9 @@ import {
   overriddenBy,
   pickerColor,
   type Tier,
+  themeLabel,
+  tierFor,
+  toward,
   type Value,
   type Values,
 } from './fields';
@@ -14,8 +18,11 @@ import {
 export interface PanelEvents {
   change(key: string, value: Value | undefined, final: boolean): void; // undefined = unset
   resetAll(): void;
+  undo(): void;
   newSeed(): void;
   regrow(): void;
+  /** New seed, theme, tips and growth direction. */
+  random(): void;
   burst(): void;
   gate(key: 'pulse' | 'flash'): void;
   openDaw(): void;
@@ -26,16 +33,19 @@ export interface Panel {
   readonly tier: Tier;
   refresh(v: Values): void;
   setTier(t: Tier): void;
+  /** Reset all reads Undo for 6 s; a click then calls on.undo(). */
+  armUndo(): void;
+  /** CV keys ('mod.hue') the loaded music drives; [] when none. */
+  setDriven(keys: readonly string[]): void;
   /** Called every animation frame with the live readout. */
   meter(state: ModulationState): void;
-  /** Adds a group after the others, outside their one-open rule. */
-  addGroup(el: HTMLElement): void;
+  /** Puts the music line right above Get embed code, and pick at the end of Modulation. */
+  setFooter(el: HTMLElement, pick: HTMLElement): void;
 }
 
 const GROUPS = [
   ['look', 'Look'],
-  ['shape', 'Shape / Growth'],
-  ['nuclei', 'Nuclei'],
+  ['shape', 'Growth'],
   ['modulation', 'Modulation'],
 ] as const;
 const TIERS = ['Simple', 'Advanced', 'Expert'];
@@ -46,7 +56,7 @@ const PLACE_X = ['left', 'center', 'right'];
 // The one icon set: 16px box, stroked in currentColor (stroke styles in index.html).
 export const ICONS = {
   regrow:
-    '<path d="M8 14V8M8 8C8 5.2 6.2 3.5 3 3.5c0 2.8 1.8 4.5 5 4.5ZM8 10c0-3.3 1.8-5.5 5-5.5 0 3.3-1.8 5.5-5 5.5Z"/>',
+    '<path pathLength="1" d="M8 14V8M8 8C8 5.2 6.2 3.5 3 3.5c0 2.8 1.8 4.5 5 4.5ZM8 10c0-3.3 1.8-5.5 5-5.5 0 3.3-1.8 5.5-5 5.5Z"/>',
   pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>',
   play: '<path d="M5 3.2v9.6L12.5 8Z" fill="currentColor"/>',
   burst:
@@ -54,7 +64,7 @@ export const ICONS = {
   panel:
     '<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M10 2.75v10.5"/>',
   info: '<circle cx="8" cy="8" r="6.25"/><path d="M8 7.25V11"/><circle cx="8" cy="5" r=".8" fill="currentColor" stroke="none"/>',
-  reset: '<path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2L3 6.5M3 3v3.5h3.5"/>',
+  reset: '<path d="M3 8a5 5 0 1 0 1.46-3.54M6.96 4.46h-2.5v-2.5"/>',
   die: '<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><g fill="currentColor" stroke="none"><circle cx="5.5" cy="5.5" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="10.5" cy="10.5" r="1"/></g>',
   chevron: '<path d="M4 6l4 4 4-4"/>',
   ext: '<path d="M6.5 3.5h6v6M12.5 3.5 4 12"/>',
@@ -107,27 +117,20 @@ const split = (label: string): [string, string] => {
 const dropDef = (f: Field, x: Value): Value | undefined =>
   JSON.stringify(x) === JSON.stringify(f.def) ? undefined : x;
 const byField = (k: string) => FIELDS.find((f) => f.key === k) as Field;
-const isSwitch = (f: Field) => f.key === 'drift' || f.key === 'autoBursts';
 const nameOf = (k: string) =>
   split(FIELDS.find((f) => f.key === k)?.label ?? k)[0];
 const defText = (f: Field, unit: string) =>
-  isSwitch(f)
-    ? f.def
-      ? 'on'
-      : 'off'
-    : f.def === undefined
-      ? f.kind === 'number'
-        ? 'random'
-        : 'auto'
-      : Array.isArray(f.def)
-        ? posText(f.def)
-        : `${f.def}${unit && ` ${unit}`}`;
+  f.def === undefined
+    ? f.kind === 'number'
+      ? 'random'
+      : 'auto'
+    : Array.isArray(f.def)
+      ? posText(f.def)
+      : `${f.def}${unit && ` ${unit}`}`;
 const foot = (f: Field, unit: string) =>
   f.kind === 'range' && f.def === undefined && f.group !== 'modulation'
-    ? `Default auto (from ${f.key === 'tipSpeed' ? 'Speed' : 'Branching'}) · Applies live; back to auto regrows the picture`
-    : `Default ${defText(f, unit)} · ${f.live ? 'Applies live' : 'Changing this regrows the picture'}`;
-const pretty = (c: string) =>
-  c[0].toUpperCase() + c.slice(1).replace(/_/g, ' ');
+    ? `Default: follows ${f.key === 'tipSpeed' ? 'Growth speed' : 'Branching'}`
+    : `Default ${defText(f, unit)}${f.live ? '' : ' · Changing it regrows the picture'}`;
 const LOCKOUT = 1.5; // s, the library's burst lockout
 const BURST_TITLE = 'Burst (B)';
 const ZOOMS = [1, 1.5, 2, 3, 4, 6, 8]; // − / + steps
@@ -137,18 +140,25 @@ const fill = (s: HTMLInputElement) =>
     String((+s.value - +s.min) / (+s.max - +s.min || 1)),
   );
 
+let panels = 0; // one arrowhead marker id per panel
+type Mode = 'toward' | 'radial' | 'inward';
 interface Row {
   f: Field;
   el: HTMLElement;
   sync(v: Values): void;
 }
 
-export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
+export function createPanel(
+  v0: Values,
+  on: PanelEvents,
+  tier0: Tier = tierFor(v0),
+): Panel {
   let tier = tier0;
   let radial = false;
+  let mode: Mode = 'toward';
+  let next: 'start' | 'target' = 'start'; // what a toward click on the grid sets
   let dragSpread = false; // keep the Spread slider while it is dragged to 1
   let lastSpread = 0.35;
-  let openPop: HTMLElement | null = null;
   const rows: Row[] = [];
   let held: HTMLInputElement | null = null; // a CV slider under the pointer: the meter leaves it alone
   const release = () => {
@@ -157,10 +167,13 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
   document.addEventListener('pointerup', release);
   document.addEventListener('pointercancel', release);
   const meters: {
-    cv: keyof ModulationState;
+    key: string;
     s: HTMLInputElement;
+    n: HTMLInputElement;
     el: HTMLElement;
   }[] = [];
+  let driven = new Set<string>();
+  let lastV = v0;
   const emit = on.change.bind(on);
   const root = h('div', { id: 'mpanel' });
 
@@ -171,62 +184,52 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
       icon(name),
     );
 
-  // Left of the panel level with the icon; under the row on narrow screens; lower half grows up.
-  function placePop(pop: HTMLElement, btn: HTMLElement) {
-    const narrow = innerWidth < 600;
-    const a = (
-      narrow ? (btn.closest('.row') ?? btn) : btn
-    ).getBoundingClientRect();
-    const low = a.top > innerHeight * 0.55;
-    const s = pop.style;
-    s.left = narrow ? '8px' : 'auto';
-    s.right = narrow
-      ? '8px'
-      : `${innerWidth - root.getBoundingClientRect().left + 8}px`;
-    s.top = low ? 'auto' : `${narrow ? a.bottom + 4 : a.top - 6}px`;
-    s.bottom = low
-      ? `${innerHeight - (narrow ? a.top - 4 : a.bottom + 6)}px`
-      : 'auto';
-  }
+  // The label is the help button: it opens a note under its row; one note at a time.
+  let openNote: [HTMLButtonElement, HTMLElement] | null = null;
+  const closeNote = () => {
+    if (!openNote) return;
+    openNote[0].setAttribute('aria-expanded', 'false');
+    openNote[1].hidden = true;
+    openNote = null;
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeNote();
+  });
   function help(
     id: string,
     name: string,
     text: string,
     foot: string,
-  ): [HTMLButtonElement, HTMLElement] {
-    const pop = h(
+  ): [HTMLElement, HTMLElement] {
+    const note = h(
       'div',
-      { id, className: 'pop' },
+      { id, className: 'hlp', hidden: true },
       h('p', { textContent: text }),
       h('p', { className: 'foot', textContent: foot }),
     );
-    pop.setAttribute('popover', 'auto');
-    const btn = h(
-      'button',
-      { type: 'button', className: 'info', ariaLabel: `About ${name}` },
-      icon('info'),
-    );
-    btn.setAttribute('popovertarget', id);
-    pop.addEventListener('beforetoggle', (e) => {
-      if ((e as ToggleEvent).newState === 'open') placePop(pop, btn);
+    const btn = h('button', {
+      type: 'button',
+      className: 'lbl',
+      textContent: name,
     });
-    pop.addEventListener('toggle', (e) => {
-      openPop = (e as ToggleEvent).newState === 'open' ? pop : null;
-    });
-    return [btn, pop];
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', id);
+    btn.onclick = () => {
+      const was = openNote?.[1] === note;
+      closeNote();
+      if (was) return;
+      openNote = [btn, note];
+      note.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+    };
+    return [h('span', { className: 'lblc' }, btn), note];
   }
-  const lblc = (name: string, info: HTMLElement) =>
-    h(
-      'span',
-      { className: 'lblc' },
-      h('span', { className: 'lbl', textContent: name }),
-      info,
-    );
   const seg = (
     name: string,
     label: string,
     choices: string[],
     pick: (c: string) => void,
+    labels = choices,
   ): [HTMLElement, HTMLInputElement[]] => {
     const radios = choices.map((c) => {
       const r = h('input', { type: 'radio', name, value: c });
@@ -236,8 +239,8 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     const el = h(
       'div',
       { className: 'seg', role: 'radiogroup', ariaLabel: label },
-      ...radios.map((r) =>
-        h('label', {}, r, h('span', { textContent: r.value })),
+      ...radios.map((r, i) =>
+        h('label', {}, r, h('span', { textContent: labels[i] })),
       ),
     );
     return [el, radios];
@@ -249,7 +252,9 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
       max: String(f.max),
       step: String(f.step),
       ariaLabel: label,
+      title: 'Double-click to reset',
     });
+    el.ondblclick = () => emit(f.key, undefined, true);
     el.oninput = () => {
       dragSpread = f.key === 'spread';
       emit(f.key, get(), false);
@@ -264,9 +269,9 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
   function makeRow(f: Field): Row {
     const [name, unit] = split(f.label);
     const id = `help-${f.key.replace('.', '-')}`;
-    const cur = (v: Values) => (f.key in v ? v[f.key] : f.def);
-    const [info, pop] = help(id, name, f.help, foot(f, unit));
-    const head = lblc(name, info);
+    const cur = (v: Values) =>
+      f.key === 'to' ? toward(v) : f.key in v ? v[f.key] : f.def;
+    const [head, pop] = help(id, name, f.help, foot(f, unit));
     const el = h('div', { className: `row ${f.kind}` });
     el.dataset.key = f.key;
     let ctl: Node[] = [];
@@ -274,25 +279,18 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     let described: HTMLElement[];
     let sync: (v: Values) => void;
 
-    if (isSwitch(f)) {
-      const [g, radios] = seg(`seg-${f.key}`, name, ['on', 'off'], (c) =>
-        emit(f.key, dropDef(f, c === 'on' ? 1 : 0), true),
+    if (f.key === 'drift') {
+      const [g, radios] = seg('seg-drift', name, ['still', 'wander'], (c) =>
+        emit(f.key, c === 'wander' ? 1 : undefined, true),
       );
       ctl = [g];
       described = [g];
       sync = (v) => {
-        radios[0].checked = cur(v) !== 0;
-        radios[1].checked = cur(v) === 0;
-        if (f.key === 'autoBursts') autoOn = cur(v) !== 0;
+        radios[0].checked = cur(v) !== 1;
+        radios[1].checked = cur(v) === 1;
       };
     } else if (f.kind === 'range') {
       const s = slider(f, name, () => Number(s.value));
-      if (f.group === 'modulation') {
-        meters.push({ cv: f.key.slice(4) as keyof ModulationState, s, el });
-        s.addEventListener('pointerdown', () => {
-          held = s;
-        });
-      }
       const n = h('input', {
         type: 'number',
         className: 'val',
@@ -303,6 +301,14 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
         ariaLabel: `${name} value`,
       });
       let shown = '';
+      const chip = h('span', { className: 'st' });
+      if (f.key.startsWith('mod.')) {
+        meters.push({ key: f.key, s, n, el });
+        s.addEventListener('pointerdown', () => {
+          held = s;
+        });
+        head.append(chip);
+      }
       n.onchange = () => {
         const x = Number(n.value);
         if (n.value === shown) return;
@@ -322,6 +328,7 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
       };
       n.onkeydown = (e) => {
         if (e.key === 'Escape') n.value = shown;
+        if (e.key === 'Escape' || e.key === 'Enter') n.blur();
       };
       ctl = [
         h(
@@ -345,10 +352,16 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
           'aria-valuetext',
           x === undefined ? 'auto' : `${x}${unit && ` ${unit}`}`,
         );
+        chip.textContent = driven.has(f.key)
+          ? '♪ music'
+          : f.key in v
+            ? 'held'
+            : 'auto';
+        el.classList.toggle('driven', driven.has(f.key));
       };
     } else if (f.kind === 'select' && f.key === 'theme') {
       const o = (c: string) =>
-        h('option', { value: c, textContent: pretty(c) });
+        h('option', { value: c, textContent: themeLabel(c) });
       const s = h('select', { ariaLabel: name }, ...(f.choices ?? []).map(o));
       s.onchange = () => emit(f.key, s.value, true);
       const edited = h('span', { className: 'edited', textContent: 'edited' });
@@ -383,6 +396,7 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
       };
       s.onkeydown = (e) => {
         if (e.key === 'Escape') s.value = shown;
+        if (e.key === 'Escape' || e.key === 'Enter') s.blur();
       };
       ctl = [
         h(
@@ -398,31 +412,7 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
         s.value = shown;
       };
     } else {
-      // pos: 3x3 radio map (tiers 0-1) or x/y sliders (tier 2) on one value; CSS picks by data-tier
-      const grid = h('div', {
-        role: 'radiogroup',
-        className: 'grid',
-        ariaLabel: name,
-      });
-      const cells: [HTMLInputElement, [number, number]][] = [];
-      for (const y of POS)
-        for (const x of POS) {
-          const r = h('input', {
-            type: 'radio',
-            name: `pos-${f.key}`,
-            value: `${x},${y}`,
-          });
-          r.onchange = () => emit(f.key, [x, y], true);
-          cells.push([r, [x, y]]);
-          grid.append(
-            h(
-              'label',
-              { title: place(x, y) },
-              r,
-              h('span', { className: 'sr', textContent: place(x, y) }),
-            ),
-          );
-        }
+      // pos: x/y sliders for fine values (Expert), under the shared Start/Toward grid
       const mk = (axis: string): HTMLInputElement =>
         slider({ ...f, min: 0, max: 1, step: 0.01 }, `${name} ${axis}`, () => [
           Number(sx.value),
@@ -431,10 +421,8 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
       const sx: HTMLInputElement = mk('x');
       const sy: HTMLInputElement = mk('y');
       const val = h('span', { className: 'val' });
-      const where = h('span', { className: 'place' });
       ctl = [val];
       full = [
-        grid,
         h(
           'div',
           { className: 'xy' },
@@ -443,18 +431,15 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
           h('span', { textContent: 'y' }),
           sy,
         ),
-        where,
       ];
-      described = [grid, sx, sy];
+      described = [sx, sy];
       sync = (v) => {
         const x = cur(v) as [number, number];
-        for (const [r, c] of cells) r.checked = same(x, c);
         sx.value = String(x[0]);
         sy.value = String(flipY(x[1]));
         fill(sx);
         fill(sy);
         val.textContent = `${x[0]}, ${flipY(x[1])}`;
-        where.textContent = posText(x);
       };
     }
     for (const d of described) d.setAttribute('aria-describedby', id);
@@ -479,7 +464,15 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
       },
     });
     const over = h('p', { className: 'over', hidden: true }, overTxt, clear);
-    el.append(head, ...ctl, reset, ...full, over, pop);
+    // slider rows reset by double-click, so the slider gets the reset slot's width
+    el.append(
+      head,
+      ...ctl,
+      ...(f.kind === 'range' ? [] : [reset]),
+      ...full,
+      over,
+      pop,
+    );
     return {
       f,
       el,
@@ -533,64 +526,260 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     };
   }
 
+  // zoom and focus: the zoom row and the picture; auto bursts: link and embed only
   for (const f of FIELDS)
-    if (f.group !== 'view')
-      // zoom and focus: the zoom row and the picture
+    if (
+      f.group !== 'view' &&
+      f.key !== 'autoBursts' &&
+      f.key !== 'grows' &&
+      f.key !== 'targets'
+    )
       rows.push(f.kind === 'color' ? makeSwatch(f) : makeRow(f));
   const byKey = (k: string) =>
     rows.find((r) => r.f.key === k)?.el as HTMLElement;
-  const swatches = rows.filter((r) => r.f.kind === 'color').map((r) => r.el);
+  const swatches = rows
+    .filter((r) => r.f.kind === 'color' && r.f.key !== 'colors.background')
+    .map((r) => r.el);
+  // Background: a normal row (help label, swatch, row reset), not a strip swatch
+  const bgSwatch = byKey('colors.background');
+  const bgField = byField('colors.background');
+  const [bgHead, bgNote] = help(
+    'help-background',
+    'Background',
+    bgField.help,
+    'Default from theme',
+  );
+  const bgReset = h(
+    'button',
+    {
+      type: 'button',
+      className: 'reset',
+      title: 'Back to the theme color',
+      ariaLabel: 'Reset background color',
+      onclick: () => emit(bgField.key, undefined, true),
+    },
+    icon('reset'),
+  );
+  const bgInput = bgSwatch.querySelector('input') as HTMLInputElement;
+  const bgRow = h(
+    'div',
+    { className: 'row color bgrow' },
+    bgHead,
+    bgInput,
+    bgReset,
+    bgNote,
+  );
+  bgRow.dataset.key = 'background';
+  const bgRowSync = rows.find((r) => r.f.key === bgField.key) as Row;
+  const swatchSync = bgRowSync.sync;
+  bgRowSync.sync = (v) => {
+    swatchSync(v);
+    const set = bgField.key in v;
+    bgReset.hidden = !set;
+    bgRow.classList.toggle('set', set);
+  };
 
-  const [cInfo, cPop] = help(
+  const [cHead, cPop] = help(
     'help-colors',
     'Colors',
-    'Change single colors of the theme: hypha (the threads), tip (their growing ends), nucleus (the dots streaming inside; bursts use it too) and glow (where threads join or cross); background on Expert. The rest follow the theme; picking a theme resets them.',
-    'Default from theme · Applies live',
+    'Change single colors of the theme: the threads, their growing tips, the dots streaming inside, and the glow where threads join. Picking a theme resets them.',
+    'Default from theme',
   );
   const colorsRow = h(
     'div',
     { className: 'row colors' },
-    lblc('Colors', cInfo),
+    cHead,
     h('div', { className: 'strip' }, ...swatches),
     cPop,
   );
   colorsRow.dataset.key = 'colors';
 
-  // Toward/radial: two radios over the shared spread value.
-  const [gInfo, gPop] = help(
-    'help-grows',
-    'Grows',
-    'Toward: the mycelium grows from Start toward a target point, fanning out as far as Spread allows; picking it puts Start bottom left and Toward top right. Radial: it grows out from Start in every direction, like a colony on a dish; picking it puts Start in the centre.',
-    'Default radial · Changing this regrows the picture',
-  );
-  // Presets (library y counts from the top): radial from the centre, toward bottom left→top right.
+  // Toward/radial follow from the shared spread value; inward is stored as grows.
+  // Presets (library y counts from the top): radial from the centre, toward bottom left→top right, inward to the centre.
   const [gSeg, growsRadios] = seg(
     'grows',
     'Grows',
-    ['toward', 'radial'],
+    ['toward', 'radial', 'inward'],
     (m) => {
-      const put = (k: string, x: Value) =>
-        emit(k, dropDef(byField(k), x), true);
+      const put = (k: string, x: Value | undefined) =>
+        emit(k, x === undefined ? x : dropDef(byField(k), x), true);
+      if (m === 'inward') put('grows', 'inward');
+      else
+        for (const k of ['grows', 'targets']) if (k in lastV) put(k, undefined);
       if (m === 'radial') put('from', [0.5, 0.5]);
-      else {
+      else if (m === 'inward') {
+        put('to', [0.5, 0.5]);
+        put('tips', 12); // from every side: more tips fill the frame
+      } else {
         put('from', [0, 1]);
         put('to', [1, 0]);
       }
-      // toward: back to the last spread below 1
+      // toward and inward: back to the last spread below 1
       put('spread', m === 'radial' ? 1 : lastSpread);
     },
   );
-  gSeg.setAttribute('aria-describedby', 'help-grows');
-  const growsEl = h(
-    'div',
-    { className: 'row select' },
-    lblc('Grows', gInfo),
-    gSeg,
-    gPop,
-  );
+  const growsEl = h('div', { className: 'row select grows' }, gSeg);
   growsEl.dataset.key = 'grows';
 
-  let autoOn = true;
+  // One 3x3 grid for Start and Toward. Its buttons are not radios: a click sets the next point.
+  const CW = 48;
+  const CH = 34;
+  const W = CW * 3;
+  const H = CH * 3;
+  const px = ([x, y]: [number, number]) => [
+    CW / 2 + x * 2 * CW,
+    CH / 2 + y * 2 * CH,
+  ];
+  const SPOTS = [
+    [0.15, 0],
+    [0.7, 0],
+    [1, 0.35],
+    [1, 0.85],
+    [0.45, 1],
+    [0, 0.6],
+  ].map(([x, y]) => [x * W, y * H]);
+  const grid = h('div', {
+    className: 'grid',
+    role: 'group',
+    ariaLabel: 'Start and Toward',
+  });
+  const cells: [HTMLButtonElement, [number, number]][] = [];
+  let focused = 0;
+  const pos = (k: 'from' | 'to') =>
+    k === 'to'
+      ? toward(lastV)
+      : ((lastV.from ?? byField(k).def) as [number, number]);
+  const clickCell = (c: [number, number]) => {
+    if (mode === 'radial') emit('from', c, true);
+    else if (mode === 'inward')
+      lastV.targets === 'random' ? on.newSeed() : emit('to', c, true);
+    else if (next === 'start') {
+      emit('from', c, true);
+      next = 'target';
+    } else {
+      if (!same(pos('from'), c)) emit('to', c, true);
+      next = 'start';
+    }
+    labelGrid();
+  };
+  // the group name says what a click sets: the cells are not radios
+  const labelGrid = () => {
+    const to = mode === 'toward' ? next === 'target' : mode === 'inward';
+    grid.ariaLabel =
+      mode === 'inward' && lastV.targets === 'random'
+        ? 'New random targets'
+        : `Start and Toward, next: ${to ? 'Toward' : 'Start'}`;
+  };
+  for (const y of POS)
+    for (const x of POS) {
+      const i = cells.length;
+      const b = h('button', { type: 'button', tabIndex: i ? -1 : 0 }, h('i'));
+      b.onclick = () => clickCell([x, y]);
+      b.onfocus = () => {
+        cells[focused][0].tabIndex = -1;
+        b.tabIndex = 0;
+        focused = i;
+      };
+      b.onkeydown = (e) => {
+        const d = {
+          ArrowLeft: [-1, 0],
+          ArrowRight: [1, 0],
+          ArrowUp: [0, -1],
+          ArrowDown: [0, 1],
+        }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        const nx = Math.min(2, Math.max(0, (i % 3) + d[0]));
+        const ny = Math.min(2, Math.max(0, Math.floor(i / 3) + d[1]));
+        cells[ny * 3 + nx][0].focus();
+      };
+      cells.push([b, [x, y]]);
+      grid.append(b);
+    }
+  const SVG = 'http://www.w3.org/2000/svg';
+  const arrowId = `mp-arrow-${++panels}`;
+  const overlay = document.createElementNS(SVG, 'svg');
+  overlay.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.innerHTML = `<defs><marker id="${arrowId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs><g></g>`;
+  const arrows = overlay.lastChild as SVGGElement;
+  grid.append(overlay);
+  // a straight arrow from a to b, trimmed by ta at the start and tb at the end
+  const arrow = (a: number[], b: number[], ta: number, tb: number, w = 2) => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const ux = (b[0] - a[0]) / l;
+    const uy = (b[1] - a[1]) / l;
+    const r = (n: number) => Math.round(n * 10) / 10;
+    const p = document.createElementNS(SVG, 'path');
+    p.setAttribute(
+      'd',
+      `M${r(a[0] + ux * ta)} ${r(a[1] + uy * ta)} L${r(b[0] - ux * tb)} ${r(b[1] - uy * tb)}`,
+    );
+    p.setAttribute('stroke-width', String(w));
+    p.setAttribute('marker-end', `url(#${arrowId})`);
+    arrows.append(p);
+  };
+  const [tSeg, tRadios] = seg(
+    'targets',
+    'Targets',
+    ['one', 'random'],
+    (c) => emit('targets', c === 'random' ? c : undefined, true),
+    ['One target', 'Random targets'],
+  );
+  tSeg.classList.add('sub');
+  growsEl.append(tSeg);
+  const placeEl = h('div', { className: 'row pick' }, grid);
+  placeEl.dataset.key = 'place';
+  function syncPlace(v: Values) {
+    const from = pos('from');
+    const to = pos('to');
+    const random = mode === 'inward' && v.targets === 'random';
+    labelGrid();
+    for (const [b, c] of cells) {
+      const s = mode !== 'inward' && same(from, c);
+      const t =
+        mode === 'toward' || (mode === 'inward' && !random)
+          ? same(to, c)
+          : false;
+      b.className = s ? 'start' : t ? 'to' : '';
+      b.ariaLabel = `${place(c[0], c[1])}${s ? ', Start' : t ? ', Toward' : ''}`;
+    }
+    for (const r of tRadios) r.checked = (r.value === 'random') === random;
+    arrows.replaceChildren();
+    const a = px(from);
+    const b = px(to);
+    if (mode === 'toward') {
+      if (!same(from, to)) arrow(a, b, 9, 11);
+    } else if (mode === 'radial')
+      for (let k = 0; k < 8; k++) {
+        const t = ((k + 0.5) / 8) * Math.PI * 2;
+        const c = (x: number, hi: number) => Math.max(3, Math.min(hi - 3, x));
+        const end = [
+          c(a[0] + Math.cos(t) * 40, W),
+          c(a[1] + Math.sin(t) * 40, H),
+        ];
+        const d = Math.hypot(end[0] - a[0], end[1] - a[1]);
+        if (d > 18) arrow(a, end, 10, 0, 1.5);
+      }
+    else if (random) {
+      // where the targets land is an indication only, from the seed
+      const rnd = createRandom(Number(v.seed));
+      const n = Number(v.tips ?? byField('tips').def);
+      // at most the six edge spots, so the arrows stay readable
+      for (let k = 0; k < Math.min(n, 6); k++) {
+        const t = [(0.15 + 0.7 * rnd()) * W, (0.15 + 0.7 * rnd()) * H];
+        const ring = document.createElementNS(SVG, 'circle');
+        ring.setAttribute('cx', String(Math.round(t[0])));
+        ring.setAttribute('cy', String(Math.round(t[1])));
+        ring.setAttribute('r', '5');
+        arrows.append(ring);
+        arrow(SPOTS[k], t, 2, 8, 1.4);
+      }
+    } else
+      for (const s of SPOTS)
+        if (Math.hypot(s[0] - b[0], s[1] - b[1]) >= 22) arrow(s, b, 2, 12, 1.5);
+  }
+
   // Gates: the Burst button shows the lockout ring (--lock on the root, 1 = just fired).
   let lock = 0;
   const pressBurst = (b: HTMLElement) => {
@@ -610,14 +799,11 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     press: (b: HTMLElement) => void,
   ) => {
     const lamp = h('span', { className: 'lamp' });
-    const kbd = h('kbd', { textContent: key });
-    kbd.ariaHidden = 'true';
     const b = h(
       'button',
       { type: 'button', className: 'gate', title: `${name} (${key})` },
       lamp,
       name,
-      kbd,
     );
     b.setAttribute('aria-keyshortcuts', key);
     b.onclick = () => press(b);
@@ -632,21 +818,7 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
   burstBtn.addEventListener('animationend', unshake);
   (gates[0].firstChild as HTMLElement).classList.add('lockring');
   const lamps = gates.map((b) => b.firstChild as HTMLElement);
-  const [tInfo, tPop] = help(
-    'help-trigger',
-    'Trigger',
-    'One-off effects. Burst sends a bright wave of nuclei out from the start. Pulse lights the nuclei in a few random branches; Flash lights a few random joins. Keys: B, P and F (not while typing in a field).',
-    'Each press is one hit · The lamps show the live level',
-  );
-  const status = h('span', { className: 'autostatus' });
-  const triggerRow = h(
-    'div',
-    { className: 'row gates' },
-    lblc('Trigger', tInfo),
-    h('div', { className: 'gatebar' }, ...gates),
-    status,
-    tPop,
-  );
+  const gatebar = h('div', { className: 'gatebar' }, ...gates);
   document.addEventListener('keydown', (e) => {
     const t = document.activeElement;
     if (
@@ -710,32 +882,38 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     zin,
     zreset,
   );
-  const [zInfo, zPop] = help(
+  const [zHead, zPop] = help(
     'help-zoom',
     'Zoom',
-    'Magnifies the picture, 1× to 8×, without changing what grows. You can also scroll on the picture to zoom toward the cursor, and click it to pick the point the zoom centres on.',
-    'Default 1× · Applies live',
+    'Magnifies the picture, 1× to 8×. You can also scroll on the picture to zoom, and click it to pick the point the zoom centers on.',
+    'Default 1×',
   );
-  const zoomRow = h(
-    'div',
-    { className: 'row zoomrow' },
-    lblc('Zoom', zInfo),
-    chip,
-    zPop,
-  );
+  const zoomRow = h('div', { className: 'row zoomrow' }, zHead, chip, zPop);
   zoomRow.dataset.key = 'zoom';
-  const tabs = TIERS.map((name, i) =>
-    h('button', {
-      type: 'button',
-      role: 'tab',
-      id: `mp-tab-${i}`,
-      textContent: name,
-      onclick: () => api.setTier(i as Tier),
+  const dots = TIERS.map(() =>
+    h('span', {
+      className: 'dot',
+      hidden: true,
+      title: 'Settings changed here',
     }),
   );
+  const tabs = TIERS.map((name, i) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        role: 'tab',
+        id: `mp-tab-${i}`,
+        onclick: () => api.setTier(i as Tier),
+      },
+      name,
+      dots[i],
+    ),
+  );
+  let need: Tier = 0;
   const tablist = h(
     'div',
-    { role: 'tablist', className: 'seg tabs', ariaLabel: 'Settings level' },
+    { role: 'tablist', className: 'tabs', ariaLabel: 'Settings level' },
     ...tabs,
   );
   tablist.onkeydown = (e) => {
@@ -746,55 +924,71 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     tabs[tier].focus();
   };
   const body = h('div', { className: 'body', role: 'tabpanel' });
-  body.addEventListener('scroll', () => openPop?.hidePopover(), {
-    passive: true,
-  });
+  let undoT: ReturnType<typeof setTimeout> | undefined;
+  let atDefault = true;
+  const resetTxt = h('span', { textContent: 'Reset' });
+  const disarm = () => {
+    clearTimeout(undoT);
+    undoT = undefined;
+    resetTxt.textContent = 'Reset';
+    resetAll.disabled = atDefault;
+  };
   const resetAll = h(
     'button',
-    { type: 'button', className: 'act', onclick: () => on.resetAll() },
+    {
+      type: 'button',
+      className: 'act',
+      onclick: () => {
+        if (!undoT) return on.resetAll();
+        disarm();
+        on.undo();
+      },
+    },
     icon('reset'),
-    'Reset all',
+    resetTxt,
   );
-  const actions = h(
-    'div',
-    { className: 'actions' },
-    h(
-      'button',
-      {
-        type: 'button',
-        className: 'act',
-        title: 'Regrow (same seed)',
-        onclick: () => on.regrow(),
-      },
-      icon('regrow'),
-      'Regrow',
-    ),
-    h(
-      'button',
-      {
-        type: 'button',
-        className: 'act',
-        title: 'Grow a new mycelium, keep the settings',
-        onclick: () => on.newSeed(),
-      },
-      icon('die'),
-      'New seed',
-    ),
-    resetAll,
+  resetAll.title = 'Back to the default settings';
+  const regrow = h(
+    'button',
+    {
+      type: 'button',
+      className: 'act grow',
+      title: 'Grow again with a new seed',
+      onclick: () => on.regrow(),
+    },
+    icon('regrow'),
+    'Regrow',
+  );
+  const random = h(
+    'button',
+    {
+      type: 'button',
+      className: 'act rand',
+      title: 'Surprise me: a new seed, theme and shape',
+      onclick: () => on.random(),
+    },
+    icon('die'),
+    'Random',
   );
   const embed = h(
     'button',
     {
       type: 'button',
       className: 'act embed',
-      title:
-        'Get the code to put this mycelium, with every setting, on your website',
+      title: 'Put this mycelium on your website',
       onclick: () => on.embed(),
     },
     icon('code'),
-    'Embed on your website',
+    'Get the mycelium.js embed code',
   );
-  const main = h('div', { id: 'mp-main' }, tablist, body, actions, embed);
+  const main = h(
+    'div',
+    { id: 'mp-main' },
+    h('div', { className: 'actions' }, regrow, random, resetAll),
+    tablist,
+    body,
+    embed,
+  );
   root.append(
     h(
       'header',
@@ -827,7 +1021,7 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     h(
       'div',
       { className: 'phone-acts' },
-      ib('die', 'New seed', () => on.newSeed()),
+      ib('die', 'Random', () => on.random()),
       ib('firework', 'Burst', () => on.burst()),
     ),
   );
@@ -839,34 +1033,57 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
   }
   setOpen(!(typeof innerWidth === 'number' && innerWidth < 600));
 
-  const groupEls: { el: HTMLElement; rows: HTMLElement[] }[] = [];
+  const groupEls: { el: HTMLDetailsElement; rows: HTMLElement[] }[] = [];
+  const heads: { el: HTMLElement; rows: HTMLElement[] }[] = [];
   for (const [g, title] of GROUPS) {
-    // one shared name: opening a group closes the others
+    // one shared name and the toggle handler: opening a group closes the others
     const d = h(
       'details',
       { open: g === 'look', name: 'mp-group' },
       h('summary', {}, h('span', { textContent: title }), icon('chevron')),
     );
+    d.dataset.group = g;
+    d.addEventListener('toggle', () => {
+      if (d.open) for (const o of groupEls) if (o.el !== d) o.el.open = false;
+    });
     const mine: HTMLElement[] = [];
+    if (g === 'modulation') {
+      d.append(gatebar);
+      mine.push(gatebar);
+    }
+    if (g === 'shape') d.append(growsEl);
     for (const f of FIELDS) {
-      if (f.group !== g || f.kind === 'color' || f.key === 'to') continue;
+      if (
+        f.group !== g ||
+        f.kind === 'color' ||
+        f.key === 'autoBursts' ||
+        f.key === 'grows' ||
+        f.key === 'targets'
+      )
+        continue;
       const e = byKey(f.key);
-      if (f.key === 'from')
-        d.append(growsEl, h('div', { className: 'pair' }, e, byKey('to')));
-      else d.append(e);
+      if (f.section && f.section !== heads.at(-1)?.el.dataset.section) {
+        const sh = h('h4', { className: 'sh', textContent: f.section });
+        sh.dataset.section = f.section;
+        d.append(sh);
+        heads.push({ el: sh, rows: [] });
+      }
+      if (f.section) heads[heads.length - 1].rows.push(e);
+      if (f.key === 'from') {
+        d.append(placeEl);
+        mine.push(placeEl);
+        heads[heads.length - 1].rows.push(placeEl);
+      }
+      d.append(e);
       mine.push(e);
       if (f.key === 'theme') {
-        d.append(colorsRow);
-        mine.push(colorsRow);
+        d.append(bgRow, colorsRow);
+        mine.push(bgRow, colorsRow);
       }
     }
     if (g === 'look') {
       d.append(zoomRow);
       mine.push(zoomRow);
-    }
-    if (g === 'modulation') {
-      d.append(triggerRow);
-      mine.push(triggerRow);
     }
     body.append(d);
     groupEls.push({ el: d, rows: mine });
@@ -877,8 +1094,19 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     for (const r of rows)
       r.el.hidden =
         r.f.tier > tier ||
+        ((r.f.key === 'from' || r.f.key === 'to') && tier < 2) ||
+        (mode === 'inward' && r.f.key === 'from') ||
         (radial && (r.f.key === 'to' || (r.f.key === 'spread' && !dragSpread)));
+    tSeg.hidden = mode !== 'inward';
     colorsRow.hidden = swatches.every((e) => e.hidden);
+    bgRow.hidden = bgSwatch.hidden;
+    for (const s of heads) {
+      s.el.hidden = s.rows.every((e) => e.hidden);
+      if (s.el.dataset.section === 'Seed & scale')
+        s.el.textContent = tier < 2 ? 'Seed' : 'Seed & scale';
+    }
+    for (const [i, d] of dots.entries())
+      d.hidden = !(i === need && need > tier);
     for (const g of groupEls) g.el.hidden = g.rows.every((e) => e.hidden);
     for (const [i, t] of tabs.entries()) {
       t.setAttribute('aria-selected', String(i === tier));
@@ -892,53 +1120,86 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     get tier() {
       return tier;
     },
+    armUndo() {
+      clearTimeout(undoT);
+      undoT = setTimeout(disarm, 6000);
+      resetTxt.textContent = 'Undo';
+      resetAll.disabled = false;
+    },
     setTier(t) {
+      // the open group stays open and where it was on screen; one the new tier hides falls back to Look
+      const open = groupEls.find((g) => g.el.open)?.el;
+      const top = open?.getBoundingClientRect().top ?? 0;
       tier = t;
       layout();
+      if (!open) return;
+      if (open.hidden) groupEls[0].el.open = true;
+      else body.scrollTop += open.getBoundingClientRect().top - top;
     },
     meter(st) {
       for (let i = 0; i < meters.length; i++) {
         const r = meters[i];
-        const q = Math.round(st[r.cv] * 100) / 100; // the slider step
+        const q =
+          Math.round(st[r.key.slice(4) as keyof ModulationState] * 100) / 100; // the slider step
         if (
-          r.s !== held &&
-          !r.el.classList.contains('set') &&
-          r.s.valueAsNumber !== q
+          r.s === held ||
+          !(driven.has(r.key) || !r.el.classList.contains('set'))
         )
+          continue;
+        if (r.s.valueAsNumber !== q) {
           r.s.valueAsNumber = q;
+          fill(r.s);
+        }
+        if (r.n !== document.activeElement && r.n.valueAsNumber !== q)
+          r.n.value = String(q);
       }
       if (st.burstLock === 0 && lock > 0) burstBtn.title = BURST_TITLE;
       lock = st.burstLock;
       put(0, root, '--lock', lock / LOCKOUT);
       put(1, lamps[0], '--a', st.burst);
-      // shown only while auto bursts are on
-      const s = !autoOn
-        ? ''
-        : lock > 0
-          ? `auto · next in ${lock.toFixed(1)} s`
-          : 'auto · ready';
-      if (status.textContent !== s) status.textContent = s;
       put(2, lamps[1], '--a', st.pulse);
       put(3, lamps[2], '--a', st.flash);
     },
+    setDriven(keys) {
+      driven = new Set(keys);
+      for (const r of rows) r.sync(lastV);
+    },
     refresh(v) {
+      lastV = v;
+      root.style.setProperty(
+        '--acc',
+        `color-mix(in oklch, ${pickerColor('colors.tip', v)} 75%, white)`,
+      );
       if (!dragSpread && typeof v.spread === 'number' && v.spread < 1)
         lastSpread = v.spread;
       else if (Object.keys(v).every(kept)) lastSpread = 0.35; // Reset all
-      radial = (v.spread ?? byField('spread').def) === 1;
+      const m: Mode =
+        v.grows === 'inward'
+          ? 'inward'
+          : (v.spread ?? byField('spread').def) === 1
+            ? 'radial'
+            : 'toward';
+      if (m !== mode) next = 'start';
+      mode = m;
+      radial = m === 'radial';
       zoom = typeof v.zoom === 'number' ? v.zoom : 1;
       zv.textContent = `${zoom.toFixed(1)}×`;
       zout.setAttribute('aria-disabled', String(zoom <= 1));
       zin.setAttribute('aria-disabled', String(zoom >= 8));
       zreset.hidden = !('zoom' in v);
       for (const r of rows) r.sync(v);
-      growsRadios[0].checked = !radial;
-      growsRadios[1].checked = radial;
-      resetAll.disabled = Object.keys(v).every(kept);
+      need = tierFor(v);
+      for (const r of growsRadios) r.checked = r.value === mode;
+      syncPlace(v);
+      atDefault = Object.keys(v).every(kept);
+      resetAll.disabled = atDefault && !undoT;
       layout();
     },
-    addGroup(el) {
-      body.append(el);
+    setFooter(el, pick) {
+      embed.before(el);
+      groupEls
+        .find((g) => g.el.dataset.group === 'modulation')
+        ?.el.append(pick);
     },
   };
   api.refresh(v0);

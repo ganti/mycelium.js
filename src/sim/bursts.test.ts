@@ -347,7 +347,7 @@ describe('burst packets', () => {
         // the stream holds near its target; entry, division, sinks and row exits fade by design
         expect(tr.count).toBeGreaterThanOrEqual(0.95 * tr.baseCount);
       }
-  }, 30000);
+  });
 
   it('transients fade out linearly over 0.5 s', () => {
     for (const seed of SEEDS) {
@@ -373,7 +373,7 @@ describe('burst packets', () => {
       }
       expect(faded).toBeGreaterThan(100);
     }
-  }, 30000);
+  });
 
   it('auto bursts keep the count near the target on a growing network', () => {
     let fired = 0;
@@ -405,7 +405,7 @@ describe('burst packets', () => {
     }
     // pooled; Poisson at 0.3/s (12 in 40 s): ensemble worst 29, - 15 % = 24; null (no auto burst) 0
     expect(fired).toBeGreaterThanOrEqual(24);
-  }, 10000);
+  });
 
   it('transients fade in', () => {
     const g = net(1);
@@ -434,7 +434,7 @@ describe('burst packets', () => {
     }
     expect(pile.ratio()).toBeLessThanOrEqual(PILE_K);
     expect(pile.maxRatio()).toBeLessThanOrEqual(PILE_MAX);
-  }, 10000);
+  });
 
   it('transients spawned in one step keep a contact apart', () => {
     // long steps spawn several at once; null (not recorded for crowded()) 3 pairs in contact
@@ -485,6 +485,22 @@ describe('burst packets', () => {
       expect(tr.fade[i]).toBeGreaterThanOrEqual(0);
       expect(tr.fade[i]).toBeLessThanOrEqual(1);
     }
+  });
+  it('density is a share of the cap on a network past it', () => {
+    const g = net(2);
+    const target = (density: number) => {
+      // a scale that puts the full count at twice the cap
+      const scale = (0.2 * g.livingLength) / (2 * MAX_NUCLEI);
+      const tr = createTransport(
+        g,
+        { ...params, density, scale },
+        createRandom(2 ^ 0x9e3779b9),
+      );
+      tr.step(STEP);
+      return tr.baseCount;
+    };
+    expect(target(1)).toBe(MAX_NUCLEI);
+    expect(target(0.5)).toBe(MAX_NUCLEI / 2);
   });
   it('a burst sends a bright, dense packet up the trunk', () => {
     // seeds 1-4 pooled; ensemble: top-level peak (glow >= 5/6, 3 s) 657–686, wake 1.551–1.662,

@@ -12,3 +12,9 @@ export function withView(v: Values, view: View): Values {
   else delete n.daw;
   return n;
 }
+
+type Box = { left: number; top: number; width: number; height: number };
+
+/** The transform (origin top left) that puts the box `to` where `from` is. */
+export const flyTransform = (from: Box, to: Box): string =>
+  `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;

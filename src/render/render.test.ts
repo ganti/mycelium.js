@@ -77,6 +77,9 @@ function repainted(g: Growth, clip: number[], limit: number): number[] {
 }
 
 /** Fake 2D context: counts calls, ignores property writes' effects. */
+// the test networks grow up to ~140 px past the top edge: this view keeps them on a 1200 × 1000 canvas
+const FIT = { zoom: 1, ox: 0, oy: 200 };
+
 function fakeCtx() {
   const strokes: {
     op: unknown;
@@ -172,11 +175,11 @@ const modOf = (
     state: {
       ...NEUTRAL_STATE,
       ...cv,
-      pulse: strongest(pulses),
+      pulseBranch: strongest(pulses),
       flash: strongest(flashes),
     },
     m,
-    pulses: hitsOf(pulses),
+    branchPulses: hitsOf(pulses),
     flashes: hitsOf(flashes),
   }) as unknown as Modulation;
 
@@ -274,7 +277,7 @@ describe('render', () => {
             }
         }
     expect(offsetSeen).toBeGreaterThan(0);
-  }, 30000);
+  });
 
   it('a carried nucleus shines at the top level and swells, inside the walls', () => {
     // the sim holds a carried nucleus's glow at exactly 1 ...
@@ -293,11 +296,11 @@ describe('render', () => {
     // ... so it draws once at the top sprite level (the stream at level 0), in a bigger box
     const sprites = mkSprites();
     const lit = fakeCtx();
-    drawLive(lit.ctx, g, tr, sprites, palette, 1200, 800);
+    drawLive(lit.ctx, g, tr, sprites, palette, 1200, 1000, 1, FIT);
     const glow = tr.glow.slice();
     tr.glow.fill(0);
     const plain = fakeCtx();
-    drawLive(plain.ctx, g, tr, sprites, palette, 1200, 800);
+    drawLive(plain.ctx, g, tr, sprites, palette, 1200, 1000, 1, FIT);
     tr.glow.set(glow);
     const litN = perNucleus(lit, tr.count);
     const plainN = perNucleus(plain, tr.count);
@@ -337,14 +340,14 @@ describe('render', () => {
             expect(edge).toBeLessThanOrEqual(w / 2 - 1.2 * scale + 1e-6);
           }
         }
-  }, 30000);
+  });
 
   it('draws nuclei by size and squish', () => {
     const base1 = oneNucleus(40, 1, 0).img;
     const big = oneNucleus(40, 1.3, 0.25).img;
     expect(big[3]).toBeCloseTo(1.3 * base1[3], 6);
     expect(big[4]).toBeCloseTo(0.75 * 1.3 * base1[4], 6);
-  }, 30000);
+  });
 
   it('stretches fast nuclei and dims out-of-focus ones', () => {
     for (const scale of [1, 2]) {
@@ -581,7 +584,7 @@ describe('render', () => {
       }
     }
     expect(splits).toBeGreaterThan(0);
-  }, 30000);
+  });
 
   it('the hypha layer draws no glow sprites', () => {
     const g = run(big, 4);
@@ -615,7 +618,7 @@ describe('render', () => {
     const none = { count: 0 } as ReturnType<typeof createTransport>;
     const live = (g: ReturnType<typeof run>, t: number) => {
       const f = fakeCtx();
-      drawLive(f.ctx, g, none, sprites, palette, 1200, 800, 1, undefined, t);
+      drawLive(f.ctx, g, none, sprites, palette, 1200, 1000, 1, FIT, t);
       return f;
     };
     /** A growth holding only fusion `key`, made at t = 10 s. */
@@ -1094,7 +1097,7 @@ describe('render', () => {
     });
     expect(made.length).toBe(53); // 12 plain + 1 burst gradient + 36 glow levels + 4 hypha glows
     const { ctx, calls, alphas, images } = fakeCtx();
-    drawLive(ctx, g, tr, sprites, palette, 1200, 800);
+    drawLive(ctx, g, tr, sprites, palette, 1200, 1000, 1, FIT);
     expect(calls.clearRect).toBe(1);
     expect(calls.drawImage).toBe(tr.count);
     // full, or faded under a bridge
@@ -1124,7 +1127,7 @@ describe('render', () => {
     tr.glow[0] = 0.8;
     const sprites = mkSprites();
     const { ctx, calls, images, alphas } = fakeCtx();
-    drawLive(ctx, g, tr, sprites, palette, 1200, 800);
+    drawLive(ctx, g, tr, sprites, palette, 1200, 1000, 1, FIT);
     expect(calls.drawImage).toBe(tr.count + 1);
     // 0.8 · 3 = level 2.4: level 2 at 0.6, level 3 at 0.4, in one box
     const a = alphas[0] + alphas[1];
@@ -1150,19 +1153,7 @@ describe('render', () => {
     mod?: Modulation,
   ) => {
     const f = fakeCtx();
-    drawLive(
-      f.ctx,
-      g,
-      tr,
-      sprites,
-      palette,
-      1200,
-      800,
-      1,
-      undefined,
-      g.time,
-      mod,
-    );
+    drawLive(f.ctx, g, tr, sprites, palette, 1200, 1000, 1, FIT, g.time, mod);
     return f;
   };
 
@@ -1500,7 +1491,7 @@ describe('render', () => {
       } as unknown as HTMLCanvasElement;
     });
     const { ctx, transforms } = fakeCtx();
-    drawLive(ctx, g, tr, sprites, palette, 1200, 800, 2);
+    drawLive(ctx, g, tr, sprites, palette, 1200, 1000, 2, FIT);
     expect(transforms[0][0]).toBe(2);
     expect(tr.count).toBeGreaterThan(0);
     for (let i = 0; i < tr.count; i++)
@@ -1512,17 +1503,52 @@ describe('render', () => {
     const tr = createTransport(g, { density: 0.4, scale: 1 }, createRandom(5));
     for (let i = 0; i < 300; i++) tr.step(1 / 60);
     const { ctx, transforms } = fakeCtx();
-    const view = { zoom: 2, ox: -100, oy: -50 };
-    drawLive(ctx, g, tr, mkSprites(), palette, 1200, 800, 1, view);
+    // a canvas the whole zoomed world fits in, so every nucleus is drawn
+    const view = { zoom: 2, ox: 100, oy: 400 };
+    drawLive(ctx, g, tr, mkSprites(), palette, 2600, 2100, 1, view);
     expect(transforms[0]).toEqual([1, 0, 0, 1, 0, 0]); // the clear covers the canvas
     expect(tr.count).toBeGreaterThan(0);
     for (let i = 0; i < tr.count; i++) {
       const [a, b, , , e, f] = transforms[1 + i];
-      expect(e).toBeCloseTo(2 * tr.x[i] - 100, 9);
-      expect(f).toBeCloseTo(2 * tr.y[i] - 50, 9);
+      expect(e).toBeCloseTo(2 * tr.x[i] + 100, 9);
+      expect(f).toBeCloseTo(2 * tr.y[i] + 400, 9);
       expect(Math.hypot(a, b)).toBeCloseTo(2, 9);
     }
-    expect(transforms[1 + tr.count]).toEqual([2, 0, 0, 2, -100, -50]); // tips
+    expect(transforms[1 + tr.count]).toEqual([2, 0, 0, 2, 100, 400]); // tips
+  });
+
+  it('skips nuclei off screen, but not one whose reach is on it', () => {
+    const g = run({ ...base, width: 1200, height: 800 }, 4);
+    const tr = createTransport(g, { density: 0.4, scale: 1 }, createRandom(5));
+    for (let i = 0; i < 300; i++) tr.step(1 / 60);
+    tr.glow.fill(0); // one sprite per nucleus
+    const sprites = mkSprites();
+    const drawn = (view: { zoom: number; ox: number; oy: number }) => {
+      const { ctx, calls } = fakeCtx();
+      drawLive(ctx, g, tr, sprites, palette, 1200, 800, 1, view);
+      return calls.drawImage;
+    };
+    const { ctx, calls } = fakeCtx();
+    drawLive(ctx, g, tr, sprites, palette, 1200, 1000, 1, FIT);
+    expect(calls.drawImage).toBe(tr.count);
+    // zoom 4 on the top left: the world's [0, 300] × [0, 200] is on screen
+    const reach = (i: number) => 4 * sprites.radius * tr.size[i];
+    let near = 0;
+    for (let i = 0; i < tr.count; i++) {
+      const x = tr.x[i] + tr.ox[i];
+      const y = tr.y[i] + tr.oy[i];
+      const r = reach(i);
+      if (x > -r && y > -r && x < 300 + r && y < 200 + r) near++;
+    }
+    expect(near).toBeGreaterThan(0);
+    expect(near).toBeLessThan(tr.count / 2);
+    expect(drawn({ zoom: 4, ox: 0, oy: 0 })).toBe(near);
+    // just past the right edge, its reach still on screen: drawn
+    tr.x[0] = 300 + reach(0) / 2 - tr.ox[0];
+    tr.y[0] = 100 - tr.oy[0];
+    const withIt = drawn({ zoom: 4, ox: 0, oy: 0 });
+    tr.x[0] = 300 + 2 * reach(0) - tr.ox[0];
+    expect(drawn({ zoom: 4, ox: 0, oy: 0 })).toBe(withIt - 1);
   });
 
   it('sizes sprites for the ratio', () => {
@@ -1681,7 +1707,7 @@ describe('render', () => {
         return true;
       },
     }) as unknown as CanvasRenderingContext2D;
-    drawLive(ctx, g, tr, mkSprites(scale), palette, 1200, 800);
+    drawLive(ctx, g, tr, mkSprites(scale), palette, 1200, 1000, 1, FIT);
     // the tips that already have a tube, in drawing order
     const tips = g.tips
       .map((tip) => {
@@ -2556,7 +2582,7 @@ describe('junctions', () => {
     expect(moved).toBeGreaterThan(0);
     // what shows at a crossing is the over hypha (a few lie under a third tube or past a kink)
     expect(along / samples).toBeGreaterThan(0.9);
-  }, 120000);
+  });
 
   it('a fusion wall runs to the host centre, behind the host lumen (R2)', () => {
     for (const deg of [40, 70, 90]) {
@@ -2728,7 +2754,7 @@ describe('death', () => {
     const centres = () => {
       const c = fakeCtx();
       const t = g.fusionTime[i];
-      drawLive(c.ctx, g, none, sprites, palette, 1200, 800, 1, undefined, t);
+      drawLive(c.ctx, g, none, sprites, palette, 1200, 1000, 1, FIT, t);
       return c.images.map((a) => [
         (a[1] as number) + (a[3] as number) / 2,
         (a[2] as number) + (a[4] as number) / 2,
@@ -3001,7 +3027,7 @@ describe('thickening', () => {
     expect(own).toBeGreaterThan(0);
     // crossing overlays of other hyphae read the width too
     expect(other).toBeGreaterThan(0);
-  }, 60000);
+  });
 
   it("the width repaint reuses its scratch: no Set, Map or typed array per call, the clip in the caller's array", () => {
     const g = run({ ...base, width: 1200, height: 800 }, 4);
@@ -3111,7 +3137,7 @@ describe('thickening', () => {
       expect(ovl).toBeLessThanOrEqual(4);
       expect(ovl).toBeGreaterThan(0);
     }
-  }, 60000);
+  });
 });
 
 describe('flash', () => {

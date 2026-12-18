@@ -171,7 +171,7 @@ describe('renewal', () => {
       expect(r.maxL).toBeLessThanOrEqual(target + BAND_HI * r.L0);
       expect(r.undone).toBe(0);
     }
-  }, 20_000);
+  });
 
   it('soak: the same seed gives identical arrays', () => {
     const a = soaked(1).g;
@@ -180,14 +180,14 @@ describe('renewal', () => {
     expect(b.nodeX).toEqual(a.nodeX);
     expect(b.segDeath).toEqual(a.segDeath);
     expect(b.hyphaKey).toEqual(a.hyphaKey);
-  }, 20_000);
+  });
 
   it('only eligible leaves die', () => {
     for (const seed of SEEDS) {
       expect(soaked(seed).g.cohortsStarted).toBeGreaterThan(0);
       expect(soaked(seed).bad).toEqual([]);
     }
-  }, 20_000);
+  });
 
   it('a hypha fused into a dead host dies once', () => {
     // a fusing hypha dies after its host; killing its fusion segment twice threw
@@ -235,14 +235,14 @@ describe('renewal', () => {
     // snapshot: renewal 0 keeps this exact growth (seed 1, 600 s)
     expect([r.g.segA.length, fnv(r.g.segA)]).toEqual([623, 3989056480]);
     expect([r.g.nodeX.length, fnv(r.g.nodeX)]).toEqual([623, 508978938]);
-  }, 20_000);
+  });
 
   it('branching 0: nothing dies, nothing regrows', () => {
     const r = soak({ ...soakP, branchSpacing: 1e9 }, 1, 10);
     expect(r.g.cohortsStarted).toBe(0);
     expect(r.g.hyphaKey).toHaveLength(soakP.tips);
     expect(r.undone).toBe(0);
-  }, 20_000);
+  });
 
   it('live renewal changes stay healthy', () => {
     for (const [width, height] of [
@@ -284,7 +284,7 @@ describe('renewal', () => {
         expect(mean1 / r.L0).toBeLessThan(LIVE_MEAN1);
       }
     }
-  }, 20_000);
+  });
 
   /** Living length of the side hyphae (order >= 1). */
   const side = (g: ReturnType<typeof createGrowth>) => {
@@ -309,7 +309,7 @@ describe('renewal', () => {
       expect(side(r.g)).toBeGreaterThan(0);
       expect(r.graphErrors).toEqual([]);
     }
-  }, 20_000);
+  });
 
   it('live branching 0 stops deaths: side hyphae survive', () => {
     for (const seed of [1, 2]) {
@@ -324,5 +324,5 @@ describe('renewal', () => {
       expect(side(r.g)).toBeGreaterThan(0);
       expect(r.graphErrors).toEqual([]);
     }
-  }, 20_000);
+  });
 });

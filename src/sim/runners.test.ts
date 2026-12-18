@@ -140,7 +140,7 @@ describe('runners', () => {
         }
       runs.push(r);
     }
-  }, 90000);
+  });
 
   it('the motion mix matches the reference', () => {
     // reference motion mix 47/30/20/3 % parked / drifting / streaming / express, ±10 points each

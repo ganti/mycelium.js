@@ -27,8 +27,10 @@ import { createTransport, type Transport } from './sim/transport';
 
 // .js extensions on public types: node16 consumers resolve the emitted .d.ts imports literally.
 export type {
+  Grows,
   LiveOptions,
   MyceliumOptions,
+  Targets,
   ThemeName,
   Vec2,
 } from './options.js';
@@ -442,7 +444,7 @@ export function createMycelium(
     mod.reset(seed);
     tr = createTransport(
       g,
-      { ...o, radial: o.spread >= 1 ? 1 : 0 },
+      { ...o, radial: o.grows === 'radial' ? 1 : 0 },
       createRandom(seed ^ 0x9e3779b9),
       mod,
     );

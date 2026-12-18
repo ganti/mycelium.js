@@ -56,7 +56,7 @@ The videos show red-stained hyphae (wall and cytoplasm) with green or cyan nucle
 
 ## 5. Nuclei and transport
 
-- **Count:** 0.2·`density` nuclei per px of living hypha (at most 4000). Nuclei are kept 5 w away from growing tips.
+- **Count:** `density` × the full count, 0.2 nuclei per px of living hypha (÷ scale) up to 15000, so density still spans its whole range on networks past the cap. Nuclei are kept 5 w away from growing tips.
 - **Look:** an ellipse with aspect 3.8 / 5.4 and a soft edge, its short axis at most 0.6 w, the long axis along the tube with ±8° wobble.
 - **Beads (77 %):** a conveyor. Each living hypha carries a row of evenly spaced slots (2–3 interleaved lanes in wide tubes) that drifts outward at 11 px/s on the trunk and 8 px/s × a keyed 0.7–1.3 on side hyphae. A bead jitters about its slot (±0.25 slot spacing). Rows refill by division into a free neighbour slot, by entry at the start node and across each bud node; a row's end bead fades out at a dead end or hands over at a fusion. Rows stop dividing at 85 % fill, so tubes almost never run empty.
 - **Runners (23 %):** they stream and dart through the tube both ways at up to 480 px/s, squeeze past beads and each other, settle into a free slot when they slow below 30 px/s, and beads leave their slots at random while runners are short. While the network grows, divisions add runners that feed the front.
@@ -79,7 +79,8 @@ The videos show red-stained hyphae (wall and cytoplasm) with green or cyan nucle
 - The drifts of flow, glow and swell share one slow energy curve (60 %, 45 s period), so they rise and fall together.
 - Each nucleus has a keyed sensitivity: 80 % take glow, swell and pulse at 0.8–1, the rest at 0.4–0.7.
 - **burst:** fires a burst at half the gate's strength.
-- **pulse:** each hit lights the nuclei of a random 20–33 % of the living branches (at least one), with pulse glow and 0.25·pulse size, scaled by sensitivity. It rises in 0.03 s, then fades with τ drawn per hit from 0.25–0.5 s; up to 4 hits overlap, and there is no speed push.
+- **pulse:** each hit takes cluster from its CV value up toward 1 (by the hit's strength): it rises in 0.05 s, holds 0.1 s, then falls back with τ drawn per hit from 0.25–0.5 s, bypassing the cluster slew; while it lasts the beads move to their places up to 5× faster.
+- **pulseBranch** (the former pulse, not wired in the playground or DAW): each hit lights the nuclei of a random 20–33 % of the living branches (at least one), with pulse glow and 0.25·pulse size, scaled by sensitivity. It rises in 0.03 s, then fades with τ drawn per hit from 0.25–0.5 s; up to 4 hits overlap, and there is no speed push.
 - **flash:** each hit lights a random 20–33 % of the living fusions, branch points and crossings (at least one), a fusion's halo up to twice its own glow's size. It holds 0.04 s, then fades with τ drawn per hit from 0.25–0.5 s, at most one every 0.33 s, up to 4 overlapping.
 - **autoBursts:** about 0.3 bursts per second at strength 0.5, paused for 10 s after any external burst.
 - With drift off, every CV at rest and no gate, the mycelium shows its unmodulated look.

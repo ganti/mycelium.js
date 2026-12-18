@@ -1,5 +1,5 @@
 import { noise1 } from '../noise';
-import type { Vec2 } from '../options';
+import type { Grows, Targets, Vec2 } from '../options';
 import { createRandom } from '../random';
 import { SpatialHash, segmentIntersection } from './spatial';
 
@@ -8,6 +8,8 @@ export interface GrowthParams {
   height: number;
   from: Vec2;
   to: Vec2;
+  grows?: Grows;
+  targets?: Targets;
   spread: number;
   tips: number;
   tipSpeed: number;
@@ -66,6 +68,8 @@ export interface Growth {
   fusionTime: number[];
   /** Distance from the root along the tubes. */
   nodeDepth: number[];
+  /** Start nodes are ids 0..roots-1 (depth 0), kept so by compaction: `tips` when inward, else 1. */
+  roots: number;
   /** Crossings: segment `crossOver` passes over `crossUnder` at (crossX, crossY). */
   crossOver: number[];
   crossUnder: number[];
@@ -182,9 +186,13 @@ export function deathInterval(
 
 /** Tips stop up to this fraction of |from→to| before the finish line. */
 export const STOP_MAX = 0.12;
+/** Inward tips stop up to this fraction of |start→to| short of `to`, beyond a fixed floor. */
+export const INWARD_STOP = 0.5;
+/** The fixed floor of an inward tip's stop, at scale 1 (px). */
+export const INWARD_FLOOR = 4 * 12;
 
 interface LiveTip extends Tip {
-  /** Distance before the finish line at which this tip stops (px). */
+  /** Distance before the finish line (inward: from `to`) at which this tip stops (px). */
   stop: number;
   /** Heading change per segment (meander state). */
   turn: number;
@@ -218,6 +226,11 @@ const AVOID_TURN = 2 * DEG;
 const HOME_RANGE = 6;
 const HOME_CONE = 45 * DEG;
 const HOME_TURN = 3 * DEG;
+// An inward tip inside its stop seeks the nearest hypha to join, for up to SEEK_LEN widths more.
+const SEEK_RANGE = 20;
+const SEEK_CONE = 90 * DEG;
+const SEEK_TURN = 8 * DEG;
+const SEEK_LEN = 60;
 /** Fusion needs this many widths of own length and of distance from the bud point on the parent. */
 const FUSE_MIN = 25;
 /** Fusion needs |sin| of the tip heading against the host segment at least this (30°). */
@@ -249,6 +262,8 @@ export function createGrowth(
   ageRandom: () => number = createRandom(0x85ebca6b),
 ): Growth {
   const p = { ...params };
+  const inward = p.grows === 'inward';
+  const scatter = inward && p.targets === 'random';
   const segStep = 4 * p.scale;
   const minWidth = 5 * p.scale;
   // a side branch at least this wide lets two mean-size nuclei pass (transport lateralRoom)
@@ -276,6 +291,11 @@ export function createGrowth(
   /** Per hypha: sim time it stopped growing (Infinity while growing), and its length budget. */
   const hyphaStop: number[] = [];
   const regrowLen: number[] = [];
+  /** Per hypha: its length when an inward tip began seeking a hypha to join (-1: not seeking). */
+  const seekFrom: number[] = [];
+  /** Per hypha: the point it grows toward (inward). */
+  const hyphaTX: number[] = [];
+  const hyphaTY: number[] = [];
   /** Per hypha: committed thickening factor, birth (tip) width, and a commit flag (scratch). */
   const hyphaF: number[] = [];
   const hyphaW: number[] = [];
@@ -326,6 +346,7 @@ export function createGrowth(
     fusionWidth: [],
     fusionTime: [],
     nodeDepth: [],
+    roots: inward ? p.tips : 1,
     crossOver: [],
     crossUnder: [],
     crossX: [],
@@ -373,6 +394,10 @@ export function createGrowth(
       p.height = g.height = height;
       setBudget();
       setLine();
+      if (!scatter) {
+        hyphaTX.fill(toX);
+        hyphaTY.fill(toY);
+      }
       for (const t of tips)
         if (outside(t) || pastLine(t)) {
           g.hyphaAlive[t.hypha] = false;
@@ -396,6 +421,30 @@ export function createGrowth(
   const fx = p.from[0] * p.width;
   const fy = p.from[1] * p.height;
   setBudget();
+  if (inward) {
+    // roots clockwise along the frame from the top-left corner, one per equal share
+    const P = 2 * (p.width + p.height);
+    const tx: number[] = [];
+    const ty: number[] = [];
+    for (let i = 0; i < p.tips; i++) {
+      const d = ((i + random()) * P) / p.tips;
+      const w = p.width;
+      const h = p.height;
+      if (d < w) addNode(d, 0, 0);
+      else if (d < w + h) addNode(w, d - w, 0);
+      else if (d < 2 * w + h) addNode(2 * w + h - d, h, 0);
+      else addNode(0, P - d, 0);
+      tx.push(scatter ? (0.15 + 0.7 * random()) * w : toX);
+      ty.push(scatter ? (0.15 + 0.7 * random()) * h : toY);
+    }
+    for (let n = 0; n < p.tips; n++) {
+      const heading =
+        Math.atan2(ty[n] - g.nodeY[n], tx[n] - g.nodeX[n]) +
+        (random() * 2 - 1) * p.spread * 90 * DEG;
+      spawn(n, heading, 12 * p.scale, -1, undefined, tx[n], ty[n]);
+    }
+    return g;
+  }
   const root = addNode(fx, fy, 0);
   for (let i = 0; i < p.tips; i++) {
     const heading =
@@ -412,7 +461,7 @@ export function createGrowth(
     const dx = toX - p.from[0] * p.width;
     const dy = toY - p.from[1] * p.height;
     const len = Math.hypot(dx, dy);
-    line = p.spread < 1 && len >= 1;
+    line = !inward && p.spread < 1 && len >= 1;
     ux = line ? dx / len : 0;
     uy = line ? dy / len : 0;
     main = line ? Math.atan2(dy, dx) : -Math.PI / 2;
@@ -438,6 +487,12 @@ export function createGrowth(
     budget = (0.0065 * p.width * p.height) / p.scale;
     // before completion the budget gates budding; after it, the living length at completion
     target = fill > 0 ? (1 - 0.35 * p.renewal) * fill * budget : budget;
+    // inward trunks span most of the frame: keep a fifth of the side length so ageing can start
+    if (inward && fill > 0)
+      target = Math.max(
+        target,
+        trunkLen + 2 * AGE_MARGIN * (fill * budget - trunkLen),
+      );
   }
 
   function scheduleDeath() {
@@ -490,10 +545,16 @@ export function createGrowth(
     width: number,
     parentSeg: number,
     lenBudget = Number.POSITIVE_INFINITY,
+    tx = toX,
+    ty = toY,
   ) {
     const hypha = g.hyphaLength.length;
     hyphaStop.push(Number.POSITIVE_INFINITY);
     regrowLen.push(lenBudget);
+    seekFrom.push(-1);
+    const host = parentSeg < 0 ? -1 : g.segHypha[parentSeg];
+    hyphaTX.push(host < 0 ? tx : hyphaTX[host]);
+    hyphaTY.push(host < 0 ? ty : hyphaTY[host]);
     g.hyphaLength.push(0);
     g.hyphaAlive.push(true);
     g.hyphaDeath.push(-1);
@@ -513,13 +574,21 @@ export function createGrowth(
     budGap.push(gap());
     side.push(random() < 0.5 ? 1 : -1);
     // drawn for every tip, also without a line, so the stream stays aligned
-    const stop =
-      STOP_MAX *
-      random() *
-      Math.hypot(
-        (p.to[0] - p.from[0]) * p.width,
-        (p.to[1] - p.from[1]) * p.height,
-      );
+    const u = random();
+    const stop = inward
+      ? INWARD_FLOOR * p.scale +
+        INWARD_STOP *
+          u *
+          Math.hypot(
+            hyphaTX[hypha] - g.nodeX[node],
+            hyphaTY[hypha] - g.nodeY[node],
+          )
+      : STOP_MAX *
+        u *
+        Math.hypot(
+          (p.to[0] - p.from[0]) * p.width,
+          (p.to[1] - p.from[1]) * p.height,
+        );
     tips.push({ hypha, node, heading, width, turn: 0, acc: 0, stop });
   }
 
@@ -580,7 +649,7 @@ export function createGrowth(
     if (
       g.time >= nextDeath &&
       p.branchSpacing < 1e9 &&
-      target > trunkLen + AGE_MARGIN * fill * budget
+      target > trunkLen + AGE_MARGIN * (fill * budget - (inward ? trunkLen : 0))
     )
       age();
     if (gate && ++regrowTick >= REGROW_EVERY) {
@@ -668,7 +737,12 @@ export function createGrowth(
       pending.push(c);
     }
     t.node = b;
-    if (outside(t) || pastLine(t) || g.hyphaLength[h] >= regrowLen[h]) {
+    if (
+      outside(t) ||
+      pastLine(t) ||
+      (inward && seekDone(t, b)) ||
+      g.hyphaLength[h] >= regrowLen[h]
+    ) {
       g.hyphaAlive[h] = false;
       settle(h, over);
       return;
@@ -676,15 +750,18 @@ export function createGrowth(
     settle(h, over);
 
     t.turn = t.turn * TURN_DECAY + (random() - 0.5) * TURN_NOISE;
-    // `to` gives a direction, not a point: pull along u, with a slow keyed left/right drift
+    // with a line `to` gives a direction (pull along u), inward a point; both with a slow keyed drift
+    const drift =
+      DRIFT *
+      Math.sin(
+        (TAU * g.hyphaLength[h]) / (DRIFT_LEN * p.scale) +
+          g.hyphaKey[h] * 2.39996,
+      );
     const goal = line
-      ? main +
-        DRIFT *
-          Math.sin(
-            (TAU * g.hyphaLength[h]) / (DRIFT_LEN * p.scale) +
-              g.hyphaKey[h] * 2.39996,
-          )
-      : t.heading;
+      ? main + drift
+      : inward && seekFrom[h] < 0
+        ? Math.atan2(hyphaTY[h] - g.nodeY[b], hyphaTX[h] - g.nodeX[b]) + drift
+        : t.heading;
     t.heading = wrap(
       t.heading + t.turn + wrap(goal - t.heading) * (1 - p.spread) * PULL,
     );
@@ -776,7 +853,11 @@ export function createGrowth(
   function mayFuse(t: LiveTip, s: number, x: number, y: number): boolean {
     if (g.segFusion[s] >= 0) return false; // a fusion segment is never a host (as in regrow)
     const h = t.hypha;
-    if (g.hyphaOrder[h] < 1 || g.hyphaLength[h] < FUSE_MIN * t.width)
+    // inward trunks come from separate roots, so they join like branches of one tree
+    if (
+      (g.hyphaOrder[h] < 1 && !(inward && p.fusion > 0)) ||
+      g.hyphaLength[h] < FUSE_MIN * t.width
+    )
       return false;
     // no grazing fusions: the tip must meet the host at 30° or more (|sin| >= 0.5)
     const sx = g.nodeX[g.segB[s]] - g.nodeX[g.segA[s]];
@@ -793,15 +874,31 @@ export function createGrowth(
     const end =
       g.hyphaLength[h] + Math.hypot(x - g.nodeX[t.node], y - g.nodeY[t.node]);
     if (!clear(host, pos, J) || !clear(h, end, J)) return false;
-    if (host !== g.segHypha[g.hyphaParentSeg[h]]) return true;
+    const ps = g.hyphaParentSeg[h];
+    if (ps < 0 || host !== g.segHypha[ps]) return true;
     return Math.abs(pos - budPos[h]) >= FUSE_MIN * t.width;
   }
 
-  /** Order 0 turns away from nearby hyphae; fusing branches turn toward them. */
+  /** True when an inward tip stops: inside its stop, at once without fusion, else after seeking SEEK_LEN widths. */
+  function seekDone(t: LiveTip, b: number): boolean {
+    const h = t.hypha;
+    if (seekFrom[h] < 0) {
+      if (
+        Math.hypot(hyphaTX[h] - g.nodeX[b], hyphaTY[h] - g.nodeY[b]) >= t.stop
+      )
+        return false;
+      if (p.fusion <= 0) return true;
+      seekFrom[h] = g.hyphaLength[h];
+    }
+    return g.hyphaLength[h] - seekFrom[h] >= SEEK_LEN * t.width;
+  }
+
+  /** Order 0 turns away from nearby hyphae (inward: homes like a branch); fusing branches turn toward them. */
   function steer(t: LiveTip) {
     const h = t.hypha;
     const w = t.width;
-    const lead = g.hyphaOrder[h] === 0;
+    const lead = g.hyphaOrder[h] === 0 && !(inward && p.fusion > 0);
+    const seek = seekFrom[h] >= 0;
     if (!lead && (p.fusion <= 0 || g.hyphaLength[h] < FUSE_MIN * w)) return;
     const tx = g.nodeX[t.node];
     const ty = g.nodeY[t.node];
@@ -810,7 +907,7 @@ export function createGrowth(
     // probe point and radius
     const px = lead ? tx + cx * AVOID_AHEAD * w : tx;
     const py = lead ? ty + cy * AVOID_AHEAD * w : ty;
-    const r = (lead ? AVOID_RANGE : HOME_RANGE) * w;
+    const r = (lead ? AVOID_RANGE : seek ? SEEK_RANGE : HOME_RANGE) * w;
     let best = r * r;
     let qx = 0;
     let qy = 0;
@@ -836,7 +933,8 @@ export function createGrowth(
       if (d2 >= best || d2 === 0) continue;
       if (
         !lead &&
-        (Math.abs(wrap(Math.atan2(ny, nx) - t.heading)) > HOME_CONE ||
+        (Math.abs(wrap(Math.atan2(ny, nx) - t.heading)) >
+          (seek ? SEEK_CONE : HOME_CONE) ||
           !mayFuse(t, s, px + nx, py + ny))
       )
         continue;
@@ -847,10 +945,11 @@ export function createGrowth(
     }
     if (!found) return;
     const off = wrap(Math.atan2(qy, qx) - t.heading);
+    const turn = seek ? SEEK_TURN : HOME_TURN;
     t.heading = wrap(
       lead
         ? t.heading - Math.sign(off) * AVOID_TURN
-        : t.heading + Math.max(-HOME_TURN, Math.min(HOME_TURN, off)),
+        : t.heading + Math.max(-turn, Math.min(turn, off)),
     );
   }
 
@@ -1268,8 +1367,8 @@ export function createGrowth(
     const segMap: number[] = [];
     const hyphaMap: number[] = [];
     const nodeMap: number[] = [];
-    // marks first (0 = kept): a kept segment keeps its nodes and hypha; so do living hyphae, node 0
-    for (let n = 0; n < g.nodeX.length; n++) nodeMap.push(n === 0 ? 0 : -1);
+    // marks first (0 = kept): a kept segment keeps its nodes and hypha; so do living hyphae, the roots
+    for (let n = 0; n < g.nodeX.length; n++) nodeMap.push(n < g.roots ? 0 : -1);
     for (const t of tips) nodeMap[t.node] = 0;
     for (let h = 0; h < hyphaDeath.length; h++)
       hyphaMap.push(hyphaDeath[h] < 0 ? 0 : -1);
@@ -1378,6 +1477,9 @@ export function createGrowth(
       side,
       hyphaStop,
       regrowLen,
+      seekFrom,
+      hyphaTX,
+      hyphaTY,
     );
     filter(
       crossMap,

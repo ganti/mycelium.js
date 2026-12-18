@@ -471,9 +471,9 @@ describe('transport', () => {
     expect(full.count).toBe(MAX_NUCLEI);
   });
 
-  it('filling 4000 nuclei is not quadratic', () => {
+  it('filling the network is not quadratic', () => {
     const g = bigNetwork();
-    // best of 3 per size; quadratic gives a ratio near 16, linear near 4
+    // best of 3 per size; the time ratio is about the count ratio r when linear, r² when quadratic
     const fill = (density: number) => {
       let best = Number.POSITIVE_INFINITY;
       let count = 0;
@@ -491,11 +491,12 @@ describe('transport', () => {
       return { best, count };
     };
     fill(1); // warm-up
-    const small = fill(0.047);
+    const small = fill(0.1);
     const full = fill(1);
     expect(full.count).toBeGreaterThanOrEqual(3800);
-    expect(small.count).toBeLessThan(1300);
-    expect(full.best / small.best).toBeLessThan(8);
+    const r = full.count / small.count;
+    expect(r).toBeGreaterThan(4);
+    expect(full.best / small.best).toBeLessThan(2 * r);
   });
 
   // class speeds drawn at spawn: 2 samples match 5 (ensemble: max bin deviation 0.005–0.020)
@@ -1053,7 +1054,7 @@ describe('transport', () => {
     }
     expect(made).toBe(0);
     expect(g.cohortsStarted).toBeGreaterThan(0);
-  }, 120000);
+  });
 
   it('the index allocates nothing per step', () => {
     const g = run({ ...base, width: 400, height: 300 }, 1);
@@ -1068,5 +1069,5 @@ describe('transport', () => {
     });
     expect(made).toBe(0);
     expect(tr.count).toBeGreaterThan(0);
-  }, 60000);
+  });
 });

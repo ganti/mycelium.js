@@ -34,7 +34,7 @@ describe('piles', () => {
     }
     expect(pile.ratio()).toBeLessThanOrEqual(PILE_K30);
     expect(pile.maxRatio()).toBeLessThanOrEqual(PILE_MAX30);
-  }, 15000); // 4 × 30 s of simulation with crowding
+  }); // 4 × 30 s of simulation with crowding
 
   it('glow fades and no pile remains after a burst', () => {
     const pile = pileMeter();
@@ -56,5 +56,5 @@ describe('piles', () => {
     }
     expect(pile.ratio()).toBeLessThanOrEqual(PILE_K);
     expect(pile.maxRatio()).toBeLessThanOrEqual(PILE_MAX);
-  }, 15000);
+  });
 });

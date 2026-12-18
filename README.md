@@ -1,5 +1,8 @@
 # mycelium.js
 
+[![DeployPlayground](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml)
+[![Publish](https://github.com/ganti/mycelium.js/actions/workflows/publish.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/publish.yml)
+
 A living mycelium for your canvas. Red hyphae grow from a single point, branch and fuse, while glowing nuclei stream through them in pulses. One seed, one mycelium: the same number always grows the same network.
 
 <!-- Hero image, linked to the playground once it is online:
@@ -70,27 +73,29 @@ The embed code uses `attachMusic(m, audio, config, { autoplay })` from `audio.js
 
 All options are optional. Live options can change while it runs, with `set()`; the others take effect on `regrow()`.
 
-| Option                                     | Default                     | Live           | What it does                                                                                                             |
-| ------------------------------------------ | --------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `seed`                                     | random                      | via `regrow()` | Which mycelium grows. The same seed always grows the same one.                                                           |
-| `from`                                     | `[0.5, 1]`                  | no             | Where it starts, as `[x, y]` across the container: `[0, 0]` is the top left, `[1, 1]` the bottom right.                  |
-| `to`                                       | `[0.5, 0]`                  | no             | Where it grows to. It stops once it gets that far. Not used when `spread` is 1.                                          |
-| `spread`                                   | `0.35`                      | no             | How wide it fans out, from narrow (0) to every direction (1).                                                            |
-| `tips`                                     | `3`                         | no             | How many hyphae start growing, 1 to 12.                                                                                  |
-| `growth`                                   | `0.5`                       | yes            | How fast it grows, from slow (0) to fast (1).                                                                            |
-| `branching`                                | `0.35`                      | yes            | How much it branches, from no side branches (0) to many (1).                                                             |
-| `tipSpeed`, `branchSpacing`, `branchAngle` | from `growth` / `branching` | yes            | Fine control instead of `growth` and `branching`: pixels per second, pixels between branches, branch angle (30° to 90°). |
-| `fusion`                                   | `0.5`                       | yes            | How often hyphae that meet join instead of crossing, from never (0) to always (1).                                       |
-| `density`                                  | `0.5`                       | yes            | How many nuclei stream through, from hardly any (0) to crowded (1).                                                      |
-| `renewal`                                  | `0`                         | yes            | How fast old side branches fade away and grow back, from never (0) to fast (1).                                          |
-| `fps`                                      | `30`                        | yes            | Frames drawn per second, 10 to 60. Fewer save battery; the motion keeps its speed.                                       |
-| `drift`                                    | `true`                      | yes            | Lets the look wander slowly on its own (see [Modulation](#modulation)). `false` keeps it steady.                         |
-| `autoBursts`                               | `false`                     | yes            | Fires a burst now and then on its own, about every 7 seconds.                                                            |
-| `theme`                                    | `'cyan'`                    | yes            | Nucleus color, `'cyan'` or `'green'`.                                                                                    |
-| `colors`                                   | from `theme`                | yes            | Your own colors, see [Your own theme](#your-own-theme).                                                                  |
-| `scale`                                    | `1`                         | no             | Size of everything (hyphae, nuclei, spacing, speed), from a quarter (0.25) to four times (4).                            |
-| `zoom`                                     | `1`                         | yes            | Zooms into the network, 1 to 8 times, and keeps it sharp.                                                                |
-| `focus`                                    | `[0.5, 0.5]`                | yes            | The point to zoom into, as `[x, y]` like `from`.                                                                         |
+| Option                                     | Default                         | Live           | What it does                                                                                                                                                                                                                                           |
+| ------------------------------------------ | ------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `seed`                                     | random                          | via `regrow()` | Which mycelium grows. The same seed always grows the same one.                                                                                                                                                                                         |
+| `from`                                     | `[0.5, 1]`                      | no             | Where it starts, as `[x, y]` across the container: `[0, 0]` is the top left, `[1, 1]` the bottom right. Not used when `grows` is `'inward'`.                                                                                                           |
+| `to`                                       | `[0.5, 0]`, inward `[0.5, 0.5]` | no             | Where it grows to. It stops once it gets that far. Inward, it is the point the tips grow toward. Not used when growth is radial.                                                                                                                       |
+| `spread`                                   | `0.35`                          | no             | How wide it fans out, from narrow (0) to every direction (1).                                                                                                                                                                                          |
+| `grows`                                    | by `spread`                     | no             | `'toward'`, `'radial'` or `'inward'`. Inward: the tips start at random spots on the edge and grow toward `to`; near it they join a neighbour (or, with `fusion` 0, stop short of it). `from` is not used. `spread: 1` is radial, also with `'toward'`. |
+| `targets`                                  | `'one'`                         | no             | Inward only: `'one'` aims every tip at `to`, `'random'` gives each starting tip its own random target.                                                                                                                                                 |
+| `tips`                                     | `3`                             | no             | How many hyphae start growing, 1 to 12.                                                                                                                                                                                                                |
+| `growth`                                   | `0.5`                           | yes            | How fast it grows, from slow (0) to fast (1).                                                                                                                                                                                                          |
+| `branching`                                | `0.35`                          | yes            | How much it branches, from no side branches (0) to many (1).                                                                                                                                                                                           |
+| `tipSpeed`, `branchSpacing`, `branchAngle` | from `growth` / `branching`     | yes            | Fine control instead of `growth` and `branching`: pixels per second, pixels between branches, branch angle (30° to 90°).                                                                                                                               |
+| `fusion`                                   | `0.5`                           | yes            | How often hyphae that meet join instead of crossing, from never (0) to always (1).                                                                                                                                                                     |
+| `density`                                  | `0.5`                           | yes            | How many nuclei stream through, from hardly any (0) to crowded (1).                                                                                                                                                                                    |
+| `renewal`                                  | `0`                             | yes            | How fast old side branches fade away and grow back, from never (0) to fast (1).                                                                                                                                                                        |
+| `fps`                                      | `30`                            | yes            | Frames drawn per second, 10 to 60. Fewer save battery; the motion keeps its speed.                                                                                                                                                                     |
+| `drift`                                    | `true`                          | yes            | Lets the look wander slowly on its own (see [Modulation](#modulation)). `false` keeps it steady.                                                                                                                                                       |
+| `autoBursts`                               | `false`                         | yes            | Fires a burst now and then on its own, about every 7 seconds.                                                                                                                                                                                          |
+| `theme`                                    | `'cyan'`                        | yes            | Nucleus color, `'cyan'` or `'green'`.                                                                                                                                                                                                                  |
+| `colors`                                   | from `theme`                    | yes            | Your own colors, see [Your own theme](#your-own-theme).                                                                                                                                                                                                |
+| `scale`                                    | `1`                             | no             | Size of everything (hyphae, nuclei, spacing, speed), from a quarter (0.25) to four times (4).                                                                                                                                                          |
+| `zoom`                                     | `1`                             | yes            | Zooms into the network, 1 to 8 times, and keeps it sharp.                                                                                                                                                                                              |
+| `focus`                                    | `[0.5, 0.5]`                    | yes            | The point to zoom into, as `[x, y]` like `from`.                                                                                                                                                                                                       |
 
 ## Your own theme
 
@@ -127,16 +132,17 @@ Use opaque colors. A `'transparent'` background lets your page show through, whi
 
 `modulate(values)` changes the look while it runs, for example from audio levels. It takes any of these keys. CVs hold their value until you change it; gates fire once.
 
-| Key       | Kind | From 0 to 1                                                                           | At rest           |
-| --------- | ---- | ------------------------------------------------------------------------------------- | ----------------- |
-| `flow`    | CV   | Nucleus speed, from a third of normal to double                                       | 0.5, normal speed |
-| `glow`    | CV   | Nucleus glow, from normal to full                                                     | 0                 |
-| `hue`     | CV   | Shifts the nuclei, tips and glows from −40° to +40°                                   | 0.5, no shift     |
-| `swell`   | CV   | Nucleus size, from normal to half again as big                                        | 0                 |
-| `cluster` | CV   | Nuclei from evenly spread to bunched together                                         | 0.5               |
-| `burst`   | gate | Fires a burst; the value sets its strength                                            |                   |
-| `pulse`   | gate | The nuclei in a random fifth to third of the branches glow and swell briefly          |                   |
-| `flash`   | gate | A random fifth to third of the junctions (fusions, branch points, crossings) light up |                   |
+| Key           | Kind | From 0 to 1                                                                           | At rest           |
+| ------------- | ---- | ------------------------------------------------------------------------------------- | ----------------- |
+| `flow`        | CV   | Nucleus speed, from a third of normal to double                                       | 0.5, normal speed |
+| `glow`        | CV   | Nucleus glow, from normal to full                                                     | 0                 |
+| `hue`         | CV   | Shifts the nuclei, tips and glows from −40° to +40°                                   | 0.5, no shift     |
+| `swell`       | CV   | Nucleus size, from normal to half again as big                                        | 0                 |
+| `cluster`     | CV   | Nuclei from evenly spread to bunched together                                         | 0.5               |
+| `burst`       | gate | Fires a burst; the value sets its strength                                            |                   |
+| `pulse`       | gate | Cluster jumps to 0.6, swell to 0.2, and both ease back over 1.5 s, like a breath      |                   |
+| `pulseBranch` | gate | The nuclei in a random fifth to third of the branches glow and swell briefly          |                   |
+| `flash`       | gate | A random fifth to third of the junctions (fusions, branch points, crossings) light up |                   |
 
 ```js
 m.modulate({ flow: 0.7, glow: bass, burst: kick ? 1 : 0 });

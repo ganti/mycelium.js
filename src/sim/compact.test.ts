@@ -115,7 +115,7 @@ describe('compaction twin run', () => {
       expect(b.g.compactions).toBe(0);
       expect(living(a.g)).toEqual(living(b.g));
       expect(thickState(a.g)).toEqual(thickState(b.g));
-    }, 10_000);
+    });
 });
 
 describe('compaction twin run with renewal', () => {
@@ -142,5 +142,5 @@ describe('compaction twin run with renewal', () => {
     // widths thickened through the compactions (segWidth is in living()), the queue remapped
     expect(a.widened.length).toBeGreaterThan(0);
     expect(thickState(a)).toEqual(thickState(b));
-  }, 10_000);
+  });
 });

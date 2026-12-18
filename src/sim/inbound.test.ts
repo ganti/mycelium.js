@@ -98,10 +98,10 @@ describe('inbound routing', () => {
       expect(m.inbound).toBeGreaterThan(1000);
       expect(offShare(m)).toBe(0);
     }
-  }, 60000);
+  });
 
   it('outbound nuclei still spread over the branches', () => {
     // outbound departures into another hypha: ensemble 0.367-0.402, - 15 % ~ 0.3; no choice: 0
     for (const m of runs()) expect(m.outSide / m.outBud).toBeGreaterThan(0.3);
-  }, 60000);
+  });
 });

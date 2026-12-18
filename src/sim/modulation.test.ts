@@ -102,35 +102,37 @@ describe('modulation', () => {
 
   it('gates latch once', () => {
     const { mod, run } = make(1, false);
-    mod.latch({ pulse: 1 });
-    mod.latch({ pulse: 1 });
-    mod.latch({ pulse: 1 });
+    mod.latch({ pulseBranch: 1 });
+    mod.latch({ pulseBranch: 1 });
+    mod.latch({ pulseBranch: 1 });
     let peak = 0;
     run(3, (m) => {
-      peak = Math.max(peak, m.state.pulse);
+      peak = Math.max(peak, m.state.pulseBranch);
     });
     expect(peak).toBeLessThanOrEqual(1);
-    expect(mod.state.pulse).toBeLessThan(0.02);
+    expect(mod.state.pulseBranch).toBeLessThan(0.02);
     // a frame with no steps keeps the latched hit for the next step
-    mod.latch({ pulse: 0.6 });
+    mod.latch({ pulseBranch: 0.6 });
     mod.step(STEP);
-    expect(mod.state.pulse).toBeGreaterThan(0);
+    expect(mod.state.pulseBranch).toBeGreaterThan(0);
 
     mod.reset(1);
-    mod.latch({ pulse: 1 });
-    mod.latch({ pulse: 1 });
+    mod.latch({ pulseBranch: 1 });
+    mod.latch({ pulseBranch: 1 });
     mod.step(STEP);
-    expect(Array.from(mod.pulses.env).filter((e) => e > 0)).toHaveLength(1);
+    expect(Array.from(mod.branchPulses.env).filter((e) => e > 0)).toHaveLength(
+      1,
+    );
   });
 
   it('a boolean gate is a full hit, false nothing', () => {
     const { mod } = make(1, false);
-    mod.latch({ pulse: false });
+    mod.latch({ pulseBranch: false });
     mod.step(STEP);
-    expect(mod.state.pulse).toBe(0);
-    mod.latch({ pulse: true });
+    expect(mod.state.pulseBranch).toBe(0);
+    mod.latch({ pulseBranch: true });
     mod.step(STEP);
-    expect(mod.state.pulse).toBeGreaterThan(0);
+    expect(mod.state.pulseBranch).toBeGreaterThan(0);
   });
 
   it('held gates are bounded', () => {
@@ -138,12 +140,12 @@ describe('modulation', () => {
     let flashHits = 0;
     let prevFlash = 0;
     run(2, (m) => {
-      m.latch({ pulse: 1, flash: 1, burst: 1 });
+      m.latch({ pulseBranch: 1, flash: 1, burst: 1 });
       if (prevFlash < 1 && m.state.flash === 1) flashHits++;
       prevFlash = m.state.flash;
-      expect(Math.max(...m.pulses.env, ...m.flashes.env)).toBeLessThanOrEqual(
-        1,
-      );
+      expect(
+        Math.max(...m.branchPulses.env, ...m.flashes.env),
+      ).toBeLessThanOrEqual(1);
     });
     expect(flashHits).toBeGreaterThan(1);
     expect(flashHits).toBeLessThanOrEqual(7);
@@ -225,33 +227,56 @@ describe('modulation', () => {
     mod.latch({ glow: 0.9 });
     mod.requestBurst(0.5, true);
     run(1);
-    mod.latch({ pulse: 1, flash: 1 });
+    mod.latch({ pulseBranch: 1, flash: 1 });
     mod.step(STEP);
-    expect(mod.state.pulse).toBeGreaterThan(0);
+    expect(mod.state.pulseBranch).toBeGreaterThan(0);
     expect(mod.state.flash).toBe(1);
     mod.reset(9);
     expect(mod.state.burstLock).toBe(0);
     expect(mod.state.burst).toBe(0);
-    expect(mod.state.pulse).toBe(0);
+    expect(mod.state.pulseBranch).toBe(0);
     expect(mod.state.flash).toBe(0);
-    expect(Math.max(...mod.pulses.env, ...mod.flashes.env)).toBe(0);
+    expect(Math.max(...mod.branchPulses.env, ...mod.flashes.env)).toBe(0);
     run(1);
     expect(mod.state.glow).toBe(0.9);
   });
 });
 
 describe('gate hits', () => {
+  it('a pulse takes cluster up to 0.6 in 0.08 s, swells nuclei slightly, holds 0.15 s, and falls back to the CV over 1.5 s', () => {
+    const { mod } = make(1, false, false);
+    mod.latch({ cluster: 0 });
+    for (let i = 0; i < 120; i++) mod.step(STEP);
+    expect(mod.state.cluster).toBe(0);
+    mod.latch({ pulse: 1 });
+    for (let i = 0; i < 6; i++) mod.step(STEP); // 0.1 s: past the rise, inside the hold
+    expect(mod.state.cluster).toBeCloseTo(0.6, 9);
+    expect(mod.state.swell).toBeCloseTo(0.2, 9);
+    expect(mod.state.pulseBranch).toBe(0);
+    for (let i = 0; i < 53; i++) mod.step(STEP); // 0.75 s into the 1.5 s cosine fall
+    expect(mod.state.cluster).toBeCloseTo(0.3, 1);
+    for (let i = 0; i < 300; i++) mod.step(STEP);
+    expect(mod.state.cluster).toBe(0);
+    expect(mod.state.swell).toBe(0);
+    mod.latch({ cluster: 0.6, pulse: 0.5 });
+    for (let i = 0; i < 6; i++) mod.step(STEP);
+    // the CV slews 1/s toward 0.6: 0.1 after 0.1 s, and a half-strength hit adds half the room up to 0.6
+    expect(mod.state.cluster).toBeCloseTo(0.1 + 0.5 * 0.5, 9);
+  });
+
   it('each hit draws its own share 0.2–0.33 and fade τ 0.25–0.5 s', () => {
     const { mod } = make(3, false, false);
     const shares: number[] = [];
     const taus: number[] = [];
     for (let k = 0; k < 30; k++) {
-      mod.latch({ pulse: 1 });
+      mod.latch({ pulseBranch: 1 });
       mod.step(STEP);
-      const slot = mod.pulses.env.indexOf(Math.max(...mod.pulses.env));
-      shares.push(mod.pulses.share[slot]);
+      const slot = mod.branchPulses.env.indexOf(
+        Math.max(...mod.branchPulses.env),
+      );
+      shares.push(mod.branchPulses.share[slot]);
       let t = STEP;
-      while (mod.pulses.env[slot] >= Math.exp(-1) || t <= 0.03) {
+      while (mod.branchPulses.env[slot] >= Math.exp(-1) || t <= 0.03) {
         mod.step(STEP);
         t += STEP;
       }
@@ -289,33 +314,35 @@ describe('gate hits', () => {
     const { mod } = make(1, false, false);
     const salts: number[] = [];
     for (let k = 0; k < 5; k++) {
-      mod.latch({ pulse: 1 });
+      mod.latch({ pulseBranch: 1 });
       mod.step(STEP);
       if (k === 0)
-        salts.push(mod.pulses.salt[mod.pulses.env.findIndex((e) => e > 0)]);
+        salts.push(
+          mod.branchPulses.salt[mod.branchPulses.env.findIndex((e) => e > 0)],
+        );
     }
-    expect(Array.from(mod.pulses.env).every((e) => e > 0)).toBe(true);
-    expect(Array.from(mod.pulses.salt)).not.toContain(salts[0]);
+    expect(Array.from(mod.branchPulses.env).every((e) => e > 0)).toBe(true);
+    expect(Array.from(mod.branchPulses.salt)).not.toContain(salts[0]);
   });
 
   it('the readout is the strongest live hit', () => {
     const { mod } = make(1, false, false);
     for (let i = 0; i < 12; i++) {
-      if (i === 0) mod.latch({ pulse: 1 });
-      if (i === 3) mod.latch({ pulse: 0.4 });
+      if (i === 0) mod.latch({ pulseBranch: 1 });
+      if (i === 3) mod.latch({ pulseBranch: 0.4 });
       mod.step(STEP);
-      expect(mod.state.pulse).toBe(Math.max(...mod.pulses.env));
+      expect(mod.state.pulseBranch).toBe(Math.max(...mod.branchPulses.env));
     }
   });
 
-  it('a pulse rises in 0.03 s; a flash holds 0.04 s at its peak', () => {
+  it('a branch pulse rises in 0.03 s; a flash holds 0.04 s at its peak', () => {
     const { mod } = make(1, false, false);
-    mod.latch({ pulse: 1 });
+    mod.latch({ pulseBranch: 1 });
     mod.step(STEP);
-    expect(mod.state.pulse).toBeCloseTo(STEP / 0.03, 9);
+    expect(mod.state.pulseBranch).toBeCloseTo(STEP / 0.03, 9);
     mod.step(STEP);
-    expect(mod.state.pulse).toBeGreaterThan(0.97);
-    expect(mod.state.pulse).toBeLessThanOrEqual(1);
+    expect(mod.state.pulseBranch).toBeGreaterThan(0.97);
+    expect(mod.state.pulseBranch).toBeLessThanOrEqual(1);
 
     const f = make(1, false, false).mod;
     f.latch({ flash: 1 });

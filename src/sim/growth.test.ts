@@ -954,5 +954,5 @@ describe('growth', () => {
         );
     }
     expect(fusions).toBeGreaterThan(0);
-  }, 120000);
+  });
 });

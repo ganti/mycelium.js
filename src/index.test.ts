@@ -977,7 +977,7 @@ describe('createMycelium', () => {
       for (const k of ['x', 'y', 'seg', 't'] as const)
         expect(tr[k].slice(0, tr.count)).toEqual(ref[k].slice(0, ref.count));
       m.destroy();
-    }, 20000);
+    });
 
     it('the grown shape ignores drift', () => {
       const shape = (drift: boolean) => {
@@ -989,7 +989,7 @@ describe('createMycelium', () => {
         return [g.segA, g.segB, g.nodeX, g.nodeY, g.segWidth];
       };
       expect(shape(true)).toEqual(shape(false));
-    }, 20000);
+    });
 
     /** The live canvas, its `style.filter` writes logged; mod.step stubbed so hue stays as set. */
     const hueRig = () => {
