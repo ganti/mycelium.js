@@ -53,10 +53,13 @@ export function assertGraph(g: Growth): void {
   const k = g.query(-W, -H, 2 * W, 2 * H, out);
   for (let i = 0; i < k; i++)
     if (dying(out[i])) fail(`query returns dying segment ${out[i]}`);
-  // reachability from the root (node 0) through living segments
+  // reachability from the roots (nodes 0..roots-1) through living segments
   const seen = new Uint8Array(g.nodeX.length);
-  const stack = [0];
-  seen[0] = 1;
+  const stack: number[] = [];
+  for (let r = 0; r < g.roots; r++) {
+    seen[r] = 1;
+    stack.push(r);
+  }
   while (stack.length > 0) {
     const v = stack.pop() as number;
     for (const s of g.nodeSegs[v]) {
