@@ -52,6 +52,8 @@ export interface Mycelium {
     simMs: number;
     /** Drawing the frame. */
     drawMs: number;
+    /** Frames drawn per second, over the last second. */
+    fps: number;
     nuclei: number;
     tips: number;
     done: boolean;
@@ -130,10 +132,12 @@ export function createMycelium(
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clock = createClock(o.fps);
+  const fpsWin = { start: 0, n: 0 }; // object fields: a double in a closure slot allocates
   const stats = {
     frameMs: 0,
     simMs: 0,
     drawMs: 0,
+    fps: 0,
     nuclei: 0,
     tips: 0,
     done: false,
@@ -414,6 +418,13 @@ export function createMycelium(
     stats.simMs = t1 - t0;
     stats.drawMs = performance.now() - t1;
     stats.frameMs = stats.simMs + stats.drawMs;
+    if (fpsWin.start === 0) fpsWin.start = now;
+    fpsWin.n++;
+    if (now - fpsWin.start >= 1000) {
+      stats.fps = (1000 * fpsWin.n) / (now - fpsWin.start);
+      fpsWin.start = now;
+      fpsWin.n = 0;
+    }
   };
 
   const redrawFrame = () => {

@@ -519,6 +519,7 @@ setInterval(() => {
   if (stats.hidden) return;
   const s = m.stats;
   stats.textContent = [
+    ['Frame rate', `${Math.round(s.fps)} fps`],
     ['Frame', `${s.frameMs.toFixed(2)} ms`],
     ['Simulation', `${s.simMs.toFixed(2)} ms`],
     ['Drawing', `${s.drawMs.toFixed(2)} ms`],

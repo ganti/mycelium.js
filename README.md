@@ -1,4 +1,5 @@
 # mycelium.js
+
 [![Check](https://github.com/ganti/mycelium.js/actions/workflows/check.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/check.yml)
 
 [![DeployPlayground](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml)
@@ -127,7 +128,7 @@ Use opaque colors. A `'transparent'` background lets your page show through, whi
 - `regrow(seed?)`: starts over, with the same seed if you leave it out.
 - `pause()`, `resume()`, `destroy()`.
 - `seed`: the seed in use.
-- `stats`: frame timings and counts (`nuclei`, `tips`); `done` turns true once the network has fully grown.
+- `stats`: frame timings, the frame rate (`fps`) and counts (`nuclei`, `tips`); `done` turns true once the network has fully grown.
 
 ## Modulation
 
