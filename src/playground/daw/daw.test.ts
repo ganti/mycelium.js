@@ -557,7 +557,9 @@ describe('createDaw', () => {
     );
     expect(css).not.toMatch(/--rh\b|--rows\b/);
     // as wide big as small, so docking cannot flip
-    expect(css).not.toMatch(/pvbig[^{]*\.(ogates?|ocvs?|ogate)\b[^{]*\{[^}]*width/);
+    expect(css).not.toMatch(
+      /pvbig[^{]*\.(ogates?|ocvs?|ogate)\b[^{]*\{[^}]*width/,
+    );
     expect(css).not.toMatch(/:has\(\.obus/);
   });
 
