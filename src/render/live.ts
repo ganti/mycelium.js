@@ -3,7 +3,7 @@ import { NUCLEUS_VARIANTS, type Palette } from '../options';
 import type { Growth } from '../sim/growth';
 import { HITS, type Hits, type Modulation } from '../sim/modulation';
 import { lateralRoom, type Transport } from '../sim/transport';
-import { glow, ofHypha, WALL, WOBBLE } from './hyphae';
+import { glow, WALL, WOBBLE } from './hyphae';
 import { GLOW_LEVELS, type Sprites } from './sprites';
 
 const ASPECT = 3.8 / 5.4; // nucleus short axis / long axis
@@ -36,6 +36,107 @@ const pulseFb = new Float64Array(HITS);
 const flashFbKind = new Int32Array(HITS);
 const flashFbKey = new Float64Array(HITS);
 const fbHash = new Float64Array(HITS);
+// The end nodes of every segment that runs under a crossing, hashed into cells as wide as a
+// nucleus's clip reach: a nucleus walks its hypha for bridge clips only when one of its own
+// hypha's nodes sits in the 3 × 3 cells around it. Exact: the walk acts only on such segments.
+const CELLS = 4096; // hash buckets (a power of 2); collisions only cost a closer look
+const cellHead = new Int32Array(CELLS);
+let nodeNext = new Int32Array(512); // grows with the crossings, never per frame
+let nodeAt = new Int32Array(512); // the node
+let nodeHy = new Int32Array(512); // its hypha
+let nodeSeg = new Int32Array(512); // the segment under the crossing
+let segStamp = new Int32Array(1024); // the nucleus stamp that last clipped a segment
+const stamp = { n: 0 };
+const grid = { cell: 1 }; // object field, not a closure let: a double in a closure slot allocates
+// keyed by the hypha too: a lookup meets its own hypha's nodes, rarely another's
+const cellOf = (cx: number, cy: number, h: number) =>
+  (Math.imul(cx, 73856093) ^ Math.imul(cy, 19349663) ^ Math.imul(h, 83492791)) &
+  (CELLS - 1);
+
+function maxSize(tr: Transport): number {
+  let m = 0;
+  for (let i = 0; i < tr.count; i++) m = Math.max(m, tr.size[i]);
+  return m;
+}
+
+/** Fills the grid with the end nodes of the segments under a crossing, in cells of `cell`. */
+function underGrid(g: Growth, cell: number): void {
+  grid.cell = cell || 1;
+  cellHead.fill(-1);
+  const nc = g.crossUnder.length;
+  if (nodeNext.length < 2 * nc) {
+    nodeNext = new Int32Array(4 * nc);
+    nodeAt = new Int32Array(4 * nc);
+    nodeHy = new Int32Array(4 * nc);
+    nodeSeg = new Int32Array(4 * nc);
+  }
+  if (segStamp.length < g.segA.length) {
+    segStamp = new Int32Array(2 * g.segA.length);
+    stamp.n = 0;
+  }
+  for (let c = 0; c < nc; c++) {
+    const u = g.crossUnder[c];
+    for (let e = 0; e < 2; e++) {
+      const j = 2 * c + e;
+      const n = e ? g.segB[u] : g.segA[u];
+      const b = cellOf(
+        Math.floor(g.nodeX[n] / grid.cell),
+        Math.floor(g.nodeY[n] / grid.cell),
+        g.segHypha[u],
+      );
+      nodeAt[j] = n;
+      nodeHy[j] = g.segHypha[u];
+      nodeSeg[j] = u;
+      nodeNext[j] = cellHead[b];
+      cellHead[b] = j;
+    }
+  }
+}
+
+/**
+ * clipUnder on every other segment of hypha h that runs under a crossing and has an end node
+ * within lim (≤ the cell) of (x, y), once each: the pieces of its hypha within reach.
+ */
+function clipNear(
+  ctx: CanvasRenderingContext2D,
+  g: Growth,
+  s: number,
+  x: number,
+  y: number,
+  r: number,
+  wall: number,
+  k: number,
+  ex: number,
+  ey: number,
+  lim: number,
+): void {
+  const h = g.segHypha[s];
+  if (++stamp.n === 2 ** 30) {
+    segStamp.fill(0);
+    stamp.n = 1;
+  }
+  segStamp[s] = stamp.n; // its own segment is clipped already
+  const cx = Math.floor(x / grid.cell);
+  const cy = Math.floor(y / grid.cell);
+  for (let a = -1; a <= 1; a++)
+    for (let b = -1; b <= 1; b++)
+      for (
+        let j = cellHead[cellOf(cx + a, cy + b, h)];
+        j >= 0;
+        j = nodeNext[j]
+      ) {
+        const u = nodeSeg[j];
+        const n = nodeAt[j];
+        if (
+          nodeHy[j] !== h ||
+          segStamp[u] === stamp.n ||
+          Math.hypot(g.nodeX[n] - x, g.nodeY[n] - y) > lim
+        )
+          continue;
+        segStamp[u] = stamp.n;
+        clipUnder(ctx, g, u, x, y, r, wall, k, ex, ey);
+      }
+}
 
 /** How strongly nucleus `uid` takes the glow, swell and pulse: 0.8–1 for 80 %, the rest 0.4–0.7. */
 export function sensitivity(uid: number): number {
@@ -84,6 +185,7 @@ export function drawLive(
   const wallW = WALL * sprites.scale;
   const dw = width * pr; // the canvas in device px, where sx and sy are
   const dh = height * pr;
+  if (tr.count > 0) underGrid(g, far + REACH * sprites.radius * maxSize(tr));
 
   for (let i = 0; i < tr.count; i++) {
     const sg = tr.seg[i];
@@ -101,8 +203,7 @@ export function drawLive(
     if (sx < -rk || sy < -rk || sx > dw + rk || sy > dh + rk) continue;
     clips = 0;
     clipUnder(ctx, g, sg, x, y, r, wallW, k, ex, ey);
-    sideClip(ctx, g, sg, 1, x, y, r, wallW, k, ex, ey, far + r);
-    sideClip(ctx, g, sg, 0, x, y, r, wallW, k, ex, ey, far + r);
+    clipNear(ctx, g, sg, x, y, r, wallW, k, ex, ey, far + r);
     const key = g.hyphaKey[g.segHypha[sg]];
     let pulse = 0;
     const dying = g.hyphaDeath?.[g.segHypha[sg]] >= 0;
@@ -363,34 +464,6 @@ function incoming(g: Growth, node: number, h: number): number {
     if (g.segB[s] === node && g.segHypha[s] === h) return s;
   }
   return -1;
-}
-
-/**
- * clipUnder over the pieces of s's hypha before (end 1) or after (end 0) it, while the joint
- * between them lies within `lim` of (x, y).
- */
-function sideClip(
-  ctx: CanvasRenderingContext2D,
-  g: Growth,
-  s: number,
-  end: number,
-  x: number,
-  y: number,
-  r: number,
-  wall: number,
-  k: number,
-  ex: number,
-  ey: number,
-  lim: number,
-): void {
-  const h = g.segHypha[s];
-  for (;;) {
-    const n = end ? g.segA[s] : g.segB[s];
-    if (Math.hypot(g.nodeX[n] - x, g.nodeY[n] - y) > lim) return;
-    s = ofHypha(g, n, h, end);
-    if (s < 0) return;
-    clipUnder(ctx, g, s, x, y, r, wall, k, ex, ey);
-  }
 }
 
 // clips on the nucleus being drawn; its first clip saves the context
