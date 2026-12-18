@@ -3,7 +3,8 @@ import type { ModulateValues, MyceliumOptions } from '../index';
 import { type ColorKey, EXTRA, THEME_NAMES, themeColors } from './themes';
 
 export type Tier = 0 | 1 | 2; // simple, advanced, expert
-export type Group = 'look' | 'shape' | 'nuclei' | 'modulation' | 'view';
+export type Group = 'look' | 'shape' | 'modulation' | 'view';
+export type Section = 'Shape' | 'Speed' | 'Branches' | 'Seed & scale';
 export type Kind = 'range' | 'number' | 'color' | 'select' | 'pos';
 export type Value = number | string | [number, number];
 export interface Field {
@@ -19,6 +20,7 @@ export interface Field {
   step?: number;
   choices?: string[];
   def?: Value; // shown when unset; undefined = "auto"
+  section?: Section; // Growth's subheading
 }
 export type Values = Record<string, Value>; // set fields only; 'seed' always present
 
@@ -35,6 +37,10 @@ const color = (
   group: 'look',
   kind: 'color',
   live: true,
+});
+const withSection = (f: Field, section: Section): Field => ({
+  ...f,
+  section,
 });
 const range = (
   key: string,
@@ -65,7 +71,7 @@ const cv = (k: string, label: string, help: string, def = 0): Field =>
   range(
     `mod.${k}`,
     label,
-    `${help} Drag to hold it at a value; left alone, it moves by itself (with the music) and the hollow knob shows where it is.`,
+    `${help} Drag to hold it at a value; left alone, the hollow knob shows its live value.`,
     0,
     'modulation',
     true,
@@ -90,7 +96,7 @@ export const FIELDS: Field[] = [
   color(
     'hypha',
     1,
-    'Hypha color',
+    'Thread color',
     'The color of the hyphae, the threads the fungus grows.',
   ),
   color('tip', 1, 'Tip color', 'The color of the growing ends of the threads.'),
@@ -103,12 +109,12 @@ export const FIELDS: Field[] = [
   color(
     'glow',
     1,
-    'Glow color',
+    'Join color',
     'The color of the glow where two threads join or cross.',
   ),
   color(
     'background',
-    2,
+    0,
     'Background color',
     'The background behind the picture.',
   ),
@@ -130,6 +136,7 @@ export const FIELDS: Field[] = [
     help: 'Where the mycelium begins. x runs from 0 (left) to 1 (right), y from 0 (bottom) to 1 (top). In code and in the URL, y counts from the top.',
     tier: 0,
     group: 'shape',
+    section: 'Shape',
     kind: 'pos',
     live: false,
     def: [0.5, 0.5],
@@ -140,133 +147,174 @@ export const FIELDS: Field[] = [
     help: 'The point the growth heads for, like a fungus heading for food; the threads stop once they reach the line through it. Same axes as Start. Not used when Grows is radial.',
     tier: 0,
     group: 'shape',
+    section: 'Shape',
     kind: 'pos',
     live: false,
     def: [0.5, 0],
   },
-  range(
-    'spread',
-    'Spread',
-    'How far the threads may stray from the straight path to Toward. Low keeps a narrow stream, high fans out wide, and 1 grows in every direction (radial).',
-    1,
-    'shape',
-    false,
-    0,
-    1,
-    0.01,
-    1,
+  withSection(
+    range(
+      'spread',
+      'Spread',
+      'How far the threads may stray from the straight path to Toward. Low keeps a narrow stream, high fans out wide, and 1 grows in every direction (radial).',
+      0,
+      'shape',
+      false,
+      0,
+      1,
+      0.01,
+      1,
+    ),
+    'Shape',
   ),
-  range(
-    'tips',
-    'Starting tips',
-    'How many threads set off from the start, 1 to 12. More fill the space faster and more evenly.',
-    0,
-    'shape',
-    false,
-    1,
-    12,
-    1,
-    8,
+  withSection(
+    range(
+      'tips',
+      'Starting tips',
+      'How many threads set off from the start, 1 to 12. More fill the space faster and more evenly.',
+      0,
+      'shape',
+      false,
+      1,
+      12,
+      1,
+      8,
+    ),
+    'Shape',
   ),
-  range(
-    'scale',
-    'Scale',
-    'Makes the whole mycelium bigger or smaller (thread lengths, widths and speeds), 0.25 to 4. Unlike Zoom, it grows a new, coarser or finer network instead of magnifying this one.',
-    2,
-    'shape',
-    false,
-    0.25,
-    4,
-    0.05,
-    1,
-  ),
-  range(
-    'growth',
+  withSection(
+    range(
+      'growth',
+      'Growth speed',
+      'How fast the threads grow, from a slow creep (0) to fast (1). The nuclei inside speed up and slow down with it; the shape stays the same.',
+      0,
+      'shape',
+      true,
+      0,
+      1,
+      0.01,
+      0.1,
+    ),
     'Speed',
-    'How fast the threads grow, from a slow creep (0) to fast (1). The nuclei inside speed up and slow down with it; the shape stays the same.',
-    0,
-    'shape',
-    true,
-    0,
-    1,
-    0.01,
-    0.1,
   ),
-  range(
-    'branching',
-    'Branching',
-    'How bushy the mycelium gets: higher splits off side branches more often and at wider angles. 0 grows no side branches.',
-    0,
-    'shape',
-    true,
-    0,
-    1,
-    0.01,
-    0.3,
+  withSection(
+    range(
+      'tipSpeed',
+      'Tip speed (px/s)',
+      'The growth speed, set exactly in pixels per second. Overrides Growth speed.',
+      2,
+      'shape',
+      true,
+      5,
+      300,
+      1,
+    ),
+    'Speed',
   ),
-  range(
-    'fusion',
-    'Loops',
-    'What a growing thread does when it meets another: at 0 it always crosses over, at 1 it always joins it, closing a loop as real fungi do. Joins glow.',
-    1,
-    'shape',
-    false, // live it only changes meetings still to come, so a grown picture barely shows it
-    0,
-    1,
-    0.01,
-    0.5,
+  withSection(
+    range(
+      'branching',
+      'Branching',
+      'How bushy the mycelium gets: higher splits off side branches more often and at wider angles. 0 grows no side branches.',
+      0,
+      'shape',
+      true,
+      0,
+      1,
+      0.01,
+      0.3,
+    ),
+    'Branches',
   ),
-  range(
-    'renewal',
-    'Renewal',
-    'How fast old side branches die off and new ones grow into the gap, as in a living fungus. 0 keeps everything. The main threads from the start never die, and with Branching at 0 nothing does.',
-    1,
-    'shape',
-    true,
-    0,
-    1,
-    0.01,
-    0,
+  withSection(
+    range(
+      'branchSpacing',
+      'Branch spacing (px)',
+      'The distance between side branches along a thread, in pixels. Smaller is bushier. Overrides Branching.',
+      2,
+      'shape',
+      true,
+      10,
+      400,
+      1,
+    ),
+    'Branches',
   ),
-  range(
-    'tipSpeed',
-    'Tip speed (px/s)',
-    'The growth speed, set exactly in pixels per second. Overrides Speed.',
-    2,
-    'shape',
-    true,
-    5,
-    300,
-    1,
+  withSection(
+    range(
+      'branchAngle',
+      'Branch angle (deg)',
+      'The angle side branches leave their thread at, 30 to 90 degrees; 90 is straight out to the side. Overrides Branching.',
+      2,
+      'shape',
+      true,
+      30,
+      90,
+      1,
+    ),
+    'Branches',
   ),
-  range(
-    'branchSpacing',
-    'Branch spacing (px)',
-    'The distance between side branches along a thread, in pixels. Smaller is bushier. Overrides Branching.',
-    2,
-    'shape',
-    true,
-    10,
-    400,
-    1,
+  withSection(
+    range(
+      'fusion',
+      'Joins',
+      'What a growing thread does when it meets another: at 0 it always crosses over, at 1 it always joins it, closing a loop as real fungi do. Joins glow.',
+      1,
+      'shape',
+      false, // live it only changes meetings still to come, so a grown picture barely shows it
+      0,
+      1,
+      0.01,
+      0.5,
+    ),
+    'Branches',
   ),
-  range(
-    'branchAngle',
-    'Branch angle (deg)',
-    'The angle side branches leave their thread at, 30 to 90 degrees; 90 is straight out to the side. Overrides Branching.',
-    2,
-    'shape',
-    true,
-    30,
-    90,
-    1,
+  withSection(
+    range(
+      'renewal',
+      'Renewal',
+      'How fast old side branches die off and new ones grow into the gap, as in a living fungus. 0 keeps everything. The main threads from the start never die, and with Branching at 0 nothing does.',
+      1,
+      'shape',
+      true,
+      0,
+      1,
+      0.01,
+      0,
+    ),
+    'Branches',
+  ),
+  {
+    key: 'seed',
+    label: 'Seed',
+    help: 'The number all the random choices come from: the same seed always grows the same mycelium, another seed a different one. Regrow picks a new one.',
+    tier: 1,
+    group: 'shape',
+    section: 'Seed & scale',
+    kind: 'number',
+    live: false,
+  },
+  withSection(
+    range(
+      'scale',
+      'Scale',
+      'Makes the whole mycelium bigger or smaller (thread lengths, widths and speeds), 0.25 to 4. Unlike Zoom, it grows a new, coarser or finer network instead of magnifying this one.',
+      2,
+      'shape',
+      false,
+      0.25,
+      4,
+      0.05,
+      1,
+    ),
+    'Seed & scale',
   ),
   range(
     'density',
     'Density',
     'How many nuclei, the glowing dots carried inside the threads, there are. Low gives a sparse trickle, high a busy, crowded stream.',
     1,
-    'nuclei',
+    'modulation',
     true,
     0,
     1,
@@ -279,19 +327,10 @@ export const FIELDS: Field[] = [
     'How fast the nuclei stream through the threads, from a third of normal speed (0) to one and a half times (1).',
     0.15,
   ),
-  {
-    key: 'seed',
-    label: 'Seed',
-    help: 'The number all the random choices come from: the same seed always grows the same mycelium, another seed a different one. The dice picks a random seed.',
-    tier: 0,
-    group: 'shape',
-    kind: 'number',
-    live: false,
-  },
   cv(
     'glow',
     'Glow',
-    'Makes the nuclei shine: 0 is their normal look, 1 full glow. Each nucleus reacts a little differently. (Not the Glow color in Look, which colors the joins.)',
+    'Makes the nuclei shine: 0 is their normal look, 1 full glow. Each nucleus reacts a little differently. (Not the Join color in Look.)',
   ),
   cv(
     'hue',
@@ -312,7 +351,7 @@ export const FIELDS: Field[] = [
   range(
     'drift',
     'Drift',
-    'On: the sliders above that you have not set wander slowly by themselves (all but Hue), so the picture keeps changing. Off: they stay at rest (Glow and Swell at 0, the others in the middle).',
+    'Wander: the sliders below that you have not set drift slowly by themselves (all but Hue), so the picture keeps changing. Still: they stay at rest (Glow and Swell at 0, the others in the middle).',
     0,
     'modulation',
     true,
@@ -349,7 +388,7 @@ export const FIELDS: Field[] = [
   {
     key: 'focus',
     label: 'Focus',
-    help: 'The point the zoom centres on.',
+    help: 'The point the zoom centers on.',
     tier: 0,
     group: 'view',
     kind: 'pos',
@@ -467,6 +506,19 @@ export function decodeHash(hash: string): Values {
     v.seed = Math.floor(Math.random() * 2 ** 32);
   return v;
 }
+
+/** The lowest level whose panel shows every set value; the seed, music keys and keys without a row count as Simple. */
+export function tierFor(v: Values): Tier {
+  let t = 0;
+  for (const k of Object.keys(v))
+    if (!kept(k)) t = Math.max(t, BY_KEY.get(k)?.tier ?? 0);
+  return t as Tier;
+}
+
+export const themeLabel = (name: string): string =>
+  name === 'cyan'
+    ? 'Classic'
+    : name[0].toUpperCase() + name.slice(1).replace(/_/g, ' ');
 
 /** Keys Reset all keeps: the seed and the music settings. */
 export const kept = (k: string): boolean =>

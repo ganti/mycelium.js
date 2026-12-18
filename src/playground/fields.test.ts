@@ -3,10 +3,13 @@ import {
   clickToFocus,
   decodeHash,
   encodeHash,
+  FIELDS,
   flipY,
   needsRecreate,
   overriddenBy,
   pickerColor,
+  themeLabel,
+  tierFor,
   toModulate,
   toOptions,
   zoomAt,
@@ -275,5 +278,56 @@ describe('music keys', () => {
     expect('flow' in o).toBe(false);
     expect('hue' in o).toBe(false);
     expect(o.glow).toBe(0);
+  });
+});
+
+describe('sidebar F field table', () => {
+  const by = (k: string) => FIELDS.find((f) => f.key === k);
+  it('tierFor names the lowest level that shows every set value', () => {
+    expect(tierFor({})).toBe(0);
+    expect(tierFor({ seed: 1 })).toBe(0); // the seed is always there
+    expect(tierFor({ tipSpeed: 80 })).toBe(2);
+    expect(tierFor({ fusion: 0.2, zoom: 2 })).toBe(1);
+    expect(tierFor({ 'colors.background': '#ffffff' })).toBe(0);
+  });
+  it('relabels the clashing names', () => {
+    expect(by('fusion')?.label).toBe('Joins');
+    expect(by('growth')?.label).toBe('Growth speed');
+    expect(by('colors.glow')?.label).toBe('Join color');
+    expect(by('colors.hypha')?.label).toBe('Thread color');
+  });
+  it('orders Growth in sections', () => {
+    expect(
+      FIELDS.filter((f) => f.group === 'shape').map((f) => [f.key, f.section]),
+    ).toEqual([
+      ['from', 'Shape'],
+      ['to', 'Shape'],
+      ['spread', 'Shape'],
+      ['tips', 'Shape'],
+      ['growth', 'Speed'],
+      ['tipSpeed', 'Speed'],
+      ['branching', 'Branches'],
+      ['branchSpacing', 'Branches'],
+      ['branchAngle', 'Branches'],
+      ['fusion', 'Branches'],
+      ['renewal', 'Branches'],
+      ['seed', 'Seed & scale'],
+      ['scale', 'Seed & scale'],
+    ]);
+  });
+  it('moves Density to Modulation and sets the new tiers', () => {
+    expect(by('density')?.group).toBe('modulation');
+    expect(
+      ['seed', 'spread', 'colors.background', 'tips'].map((k) => by(k)?.tier),
+    ).toEqual([1, 0, 0, 0]);
+  });
+  it('shows cyan as Classic', () => {
+    expect(themeLabel('cyan')).toBe('Classic');
+    expect(themeLabel('exp_neon_moss')).toBe('Exp neon moss');
+  });
+  it('help texts spell center and only CV help may not promise Drift', () => {
+    for (const f of FIELDS) expect(f.help).not.toMatch(/centre/);
+    for (const f of FIELDS.filter((f) => f.key.startsWith('mod.')))
+      expect(f.help).not.toMatch(/Drift/);
   });
 });

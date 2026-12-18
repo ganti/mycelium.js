@@ -119,7 +119,7 @@ const defText = (f: Field, unit: string) =>
       : `${f.def}${unit && ` ${unit}`}`;
 const foot = (f: Field, unit: string) =>
   f.kind === 'range' && f.def === undefined && f.group !== 'modulation'
-    ? `Default auto (from ${f.key === 'tipSpeed' ? 'Speed' : 'Branching'}) · Applies live; back to auto regrows the picture`
+    ? `Default auto (from ${f.key === 'tipSpeed' ? 'Growth speed' : 'Branching'}) · Applies live; back to auto regrows the picture`
     : `Default ${defText(f, unit)} · ${f.live ? 'Applies live' : 'Changing this regrows the picture'}`;
 const pretty = (c: string) =>
   c[0].toUpperCase() + c.slice(1).replace(/_/g, ' ');

@@ -103,7 +103,7 @@ describe('panel', () => {
   it('help button names, targets and describes its input', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
     const i = row(p, 'growth').querySelector('.info') as HTMLElement;
-    expect(i.ariaLabel).toBe('About Speed');
+    expect(i.ariaLabel).toBe('About Growth speed');
     const id = i.getAttribute('popovertarget') as string;
     expect(p.el.querySelector(`#${id}`)?.getAttribute('popover')).toBe('auto');
     expect(
@@ -115,7 +115,7 @@ describe('panel', () => {
       'Changing this regrows the picture',
     );
     expect(row(p, 'tipSpeed').textContent).toContain(
-      'Default auto (from Speed) · Applies live; back to auto regrows the picture',
+      'Default auto (from Growth speed) · Applies live; back to auto regrows the picture',
     );
   });
   it('notes an overriding field', () => {
@@ -162,11 +162,10 @@ describe('panel', () => {
     const d = p.el.querySelectorAll('details')[3];
     expect(d.children[1].classList.contains('gates')).toBe(true);
   });
-  it('simple Shape shows Starting tips and ends with the seed', () => {
+  it('simple Growth shows Starting tips but not the seed', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
     expect(shown(row(p, 'tips'))).toBe(true);
-    const d = p.el.querySelectorAll('details')[1];
-    expect(d.lastElementChild?.getAttribute('data-key')).toBe('seed');
+    expect(shown(row(p, 'seed'))).toBe(false);
   });
   it('toward restores the last spread below 1', () => {
     const e = ev();
