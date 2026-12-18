@@ -313,13 +313,18 @@ describe('panel', () => {
     expect(ds.map((d) => d.open)).toEqual([true, false, false]);
     expect(new Set(ds.map((d) => d.name))).toEqual(new Set(['mp-group']));
   });
-  it('setFooter puts the music line right above Get embed code', () => {
+  it('setFooter puts the music line above Get embed code, pick atop Modulation', () => {
     const p = createPanel({ seed: 1 }, ev(), 2);
     const el = document.createElement('div');
-    p.setFooter(el);
+    const pick = document.createElement('button');
+    p.setFooter(el, pick);
     const next = el.nextElementSibling as HTMLElement;
     expect(next.tagName).toBe('BUTTON');
-    expect(next.textContent).toBe('Get embed code');
+    expect(next.textContent).toBe('Get the mycelium.js embed code');
+    const mod = p.el.querySelector(
+      'details[data-group="modulation"] > summary',
+    );
+    expect(mod?.nextElementSibling).toBe(pick);
   });
   it('the open group stays open across tiers', () => {
     const p = createPanel({ seed: 1 }, ev(), 2);
@@ -569,7 +574,7 @@ describe('panel', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 0);
     [...p.el.querySelectorAll('button')]
-      .find((b) => b.textContent === 'Get embed code')
+      .find((b) => b.textContent === 'Get the mycelium.js embed code')
       ?.click();
     expect(e.embed).toHaveBeenCalledOnce();
     p.el.remove();

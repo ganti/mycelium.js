@@ -13,8 +13,10 @@ export function sidebarModulate(
 }
 
 export interface MusicSection {
-  /** The music line over Get embed code: Pick a track, or the player. */
+  /** The music line over Get embed code: the player, shown once a track is picked. */
   el: HTMLElement;
+  /** Pick a track, kept in the Modulation group so the DAW is found there. */
+  pick: HTMLElement;
   setTrack(t: { title: string; artist?: string; cover?: string } | null): void;
   setStatus(s: 'idle' | 'loading' | 'ready' | 'error', msg?: string): void;
   bind(audio: HTMLMediaElement): void;
@@ -83,13 +85,15 @@ export function createMusicSection(on: {
     card,
     h('div', { className: 'transport' }, play, seek, time, stop),
   );
-  const el = h('div', { className: 'mline' }, pick, status, player);
+  const el = h('div', { className: 'mline', hidden: true }, status, player);
 
   return {
     el,
+    pick,
     setTrack(t) {
       pick.hidden = !!t;
       player.hidden = !t;
+      el.hidden = !t && status.hidden;
       title.textContent = t?.title ?? '';
       artist.textContent = t?.artist ?? '';
       artist.hidden = !t?.artist;
@@ -98,6 +102,7 @@ export function createMusicSection(on: {
     },
     setStatus(s, msg) {
       status.hidden = s === 'idle' || s === 'ready';
+      el.hidden = player.hidden && status.hidden;
       status.classList.toggle('err', s === 'error');
       status.textContent =
         s === 'error'

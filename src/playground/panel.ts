@@ -37,8 +37,8 @@ export interface Panel {
   setDriven(keys: readonly string[]): void;
   /** Called every animation frame with the live readout. */
   meter(state: ModulationState): void;
-  /** Puts the music line right above Get embed code. */
-  setFooter(el: HTMLElement): void;
+  /** Puts the music line right above Get embed code, and pick atop Modulation. */
+  setFooter(el: HTMLElement, pick: HTMLElement): void;
 }
 
 const GROUPS = [
@@ -971,7 +971,7 @@ export function createPanel(
       onclick: () => on.embed(),
     },
     icon('code'),
-    'Get embed code',
+    'Get the mycelium.js embed code',
   );
   const main = h(
     'div',
@@ -1187,8 +1187,12 @@ export function createPanel(
       resetAll.disabled = atDefault && !undoT;
       layout();
     },
-    setFooter(el) {
+    setFooter(el, pick) {
       embed.before(el);
+      groupEls
+        .find((g) => g.el.dataset.group === 'modulation')
+        ?.el.querySelector('summary')
+        ?.after(pick);
     },
   };
   api.refresh(v0);

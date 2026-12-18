@@ -378,7 +378,7 @@
 
       /* footer: the music line, then Get embed code */
       .mline { flex: none; margin: 0 16px; padding: 8px 0 6px; border-top: 1px solid var(--line); }
-      #mpanel .mline .pick { width: 100%; justify-content: center; color: var(--text-2); }
+      #mpanel button.pick { width: 100%; justify-content: center; color: var(--text-2); }
       .mstatus { margin: 4px 0; color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
       .mstatus.err { color: var(--warn); }
       .player { display: grid; gap: 2px; user-select: none; }
@@ -407,9 +407,10 @@
         #mpanel * { transition: none; }
       }
       /* embed button and dialog */
+      /* a gap, then an edge-to-edge line: the footer is apart from the groups */
       #mpanel .act.embed {
-        flex: none; justify-content: center; height: 32px; margin: 2px 16px 14px; border: 1px solid var(--line);
-        background: var(--field); color: var(--text-1); font-weight: 500;
+        flex: none; justify-content: center; height: 40px; margin-top: 12px; border-top: 1px solid var(--line);
+        border-radius: 0 0 13px 13px; color: var(--text-2);
       }
       #embed {
         width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0;
