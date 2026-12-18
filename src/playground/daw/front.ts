@@ -128,7 +128,7 @@ export function knob(
     k.setPointerCapture?.(e.pointerId);
     k.classList.add('drag');
     const y0 = e.clientY;
-    const v0 = get();
+    const v0 = Math.max(min, Math.min(max, get()));
     const mv = (ev: PointerEvent) => {
       const u = ((y0 - ev.clientY) / 150) * (ev.shiftKey ? 0.2 : 1);
       const v = marks

@@ -414,13 +414,13 @@ describe('createDaw', () => {
     expect(pv.classList.contains('dock')).toBe(true);
   });
 
-  it('floats while the rows leave no room, then docks again', () => {
+  it('floats while the strip leaves no room, then docks again', () => {
     const { root } = setup();
     const pv = root.querySelector('.pv') as HTMLElement;
     const outs = root.querySelector('.outputs') as HTMLElement;
     const bus = root.querySelector('.obus') as HTMLElement;
     bus.getBoundingClientRect = () => ({ left: 100 }) as DOMRect;
-    // the rows: 800 leaves 150 and 1000 leaves 350
+    // the strip: 800 leaves 150 and 1000 leaves 350
     Object.defineProperty(bus, 'scrollWidth', { value: 529 });
     const width = (right: number) => {
       outs.getBoundingClientRect = () => ({ width: right, right }) as DOMRect;
@@ -440,7 +440,7 @@ describe('createDaw', () => {
     expect(dockBtn.hidden).toBe(true);
   });
 
-  it('floating measures the small rows, wider than the big ones, so it settles instead of flipping', () => {
+  it('floating measures the small strip, wider than the big one, so it settles instead of flipping', () => {
     const { root } = setup();
     const pv = root.querySelector('.pv') as HTMLElement;
     const bus = root.querySelector('.obus') as HTMLElement;
@@ -449,7 +449,7 @@ describe('createDaw', () => {
     pv.getBoundingClientRect = () => ({ height: 270 }) as DOMRect;
     (pv.querySelector('.pvgrow') as HTMLElement).click();
     bus.getBoundingClientRect = () => ({ left: 100 }) as DOMRect;
-    // the big rows are one 300 px column, the small ones two columns, 700 px
+    // the big strip is 300 px wide, the small one 700 px
     Object.defineProperty(bus, 'scrollWidth', {
       get: () => (bus.style.getPropertyValue('--bus') === '270px' ? 700 : 300),
     });
@@ -555,9 +555,9 @@ describe('createDaw', () => {
     expect(css).toMatch(
       /#daw \.app:not\(\.back\) \.obox\.empty \{[^}]*display: none/,
     );
-    expect(css).not.toMatch(/--rh|--rows/);
+    expect(css).not.toMatch(/--rh\b|--rows\b/);
     // as wide big as small, so docking cannot flip
-    expect(css).not.toMatch(/pvbig[^{]*\.(ogates|ocv)\b[^{]*\{[^}]*width/);
+    expect(css).not.toMatch(/pvbig[^{]*\.(ogates?|ocvs?|ogate)\b[^{]*\{[^}]*width/);
     expect(css).not.toMatch(/:has\(\.obus/);
   });
 
@@ -1714,6 +1714,7 @@ describe('every knob', () => {
   it('the rule label above keeps bars for whole bars', () => {
     expect(beatsText(32)).toBe('8 bars');
     expect(beatsText(15)).toBe('15 beats');
+    expect([4, 6, 12].map(beatsText)).toEqual(['1 bar', '6 beats', '3 bars']);
   });
   it('a value past the range stands at full and shows the real number', () => {
     const k = document.createElement('div');
@@ -1974,6 +1975,14 @@ describe('knob catch', () => {
   it('a value past the range starts from the nearer end', () => {
     expect(detentDrag(64, -0.001, 1, 32, 4)).toBe(32);
     expect(detentDrag(0, 0.001, 1, 32, 4)).toBe(1);
+  });
+  it('a plain knob starting past its range drags from its end', () => {
+    const k = document.createElement('div');
+    const put = vi.fn();
+    knob(k, 'Offset', [0, 31, 1], String, () => 100, put);
+    k.dispatchEvent(new PointerEvent('pointerdown', { clientY: 100 }));
+    k.dispatchEvent(new PointerEvent('pointermove', { clientY: 115 }));
+    expect(put).toHaveBeenLastCalledWith(28);
   });
   it('a knob with marks draws one per multiple; a plain knob none', () => {
     const k = document.createElement('div');
