@@ -356,7 +356,15 @@ export function resolveOptions(
     : undefined;
   const theme: ThemeName =
     extra || i.theme === 'green' ? (i.theme as ThemeName) : 'cyan';
-  const colors = extra ? { ...extra, ...i.colors } : i.colors;
+  // a color left undefined keeps the theme's
+  const colors = extra
+    ? {
+        ...extra,
+        ...Object.fromEntries(
+          Object.entries(i.colors ?? {}).filter(([, c]) => c !== undefined),
+        ),
+      }
+    : i.colors;
   const spread = num(i.spread, 0.35, 0, 1);
   const grows: Grows =
     i.grows === 'inward'

@@ -253,6 +253,10 @@ describe('options', () => {
     expect(
       resolveOptions({ theme: 'ember', colors: { tip: '#123456' } }, 1).palette,
     ).toEqual(resolveOptions({ colors: own }, 1).palette);
+    expect(
+      resolveOptions({ theme: 'ember', colors: { hypha: undefined } }, 1)
+        .palette,
+    ).toEqual(resolveOptions({ theme: 'ember' }, 1).palette);
     expect(resolveOptions({ theme: 'nope' as never }, 1).theme).toBe('cyan');
   });
   it('builds a range of nucleus colors per theme', () => {

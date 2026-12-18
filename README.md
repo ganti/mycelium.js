@@ -28,7 +28,7 @@ import { createMycelium } from 'https://cdn.jsdelivr.net/npm/mycelium@1/dist/myc
 import { attachMusic } from 'https://cdn.jsdelivr.net/npm/mycelium@1/dist/audio.js'; // only for music
 ```
 
-Or install it from npm, for a bundler:
+Or install it from npm, for a bundler. The package is called `mycelium`:
 
 ```sh
 npm install mycelium
@@ -41,10 +41,12 @@ import { attachMusic } from 'mycelium/audio';
 
 ## Usage
 
-Give it a container with a size; it fills it.
+Give it a container with a size; it fills it. Your content goes inside the container: the mycelium stays behind it and lets clicks through.
 
 ```html
-<div id="hero" style="height: 100vh"></div>
+<div id="hero" style="height: 100vh">
+  <h1>Your headline</h1>
+</div>
 ```
 
 ### Standalone
@@ -52,7 +54,7 @@ Give it a container with a size; it fills it.
 ```js
 import { createMycelium } from 'https://cdn.jsdelivr.net/npm/mycelium@1/dist/mycelium.js';
 
-createMycelium(document.getElementById('hero'), {
+const m = createMycelium(document.getElementById('hero'), {
   seed: Math.random() * 2 ** 32, // a new mycelium on every reload; a fixed number keeps one
   growFrom: [0, 1], // start bottom-left
   growTo: [1, 0.5], // grow toward the right edge
@@ -65,6 +67,15 @@ In a plain HTML page, use a module script:
 <script type="module">
   import { createMycelium } from "https://cdn.jsdelivr.net/npm/mycelium@1/dist/mycelium.js";
   createMycelium(document.getElementById("hero"));
+</script>
+```
+
+Or with a plain script tag, which provides a global `Mycelium`:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/mycelium@1/dist/mycelium.iife.js"></script>
+<script>
+  Mycelium.createMycelium(document.getElementById("hero"));
 </script>
 ```
 
@@ -106,30 +117,30 @@ The easiest way to set them is the [playground](https://ganti.github.io/mycelium
 
 ### Shape
 
-| Option     | Type                               | Range    | Default                         | What it does                                                                                                                                                                                                                             |
-| ---------- | ---------------------------------- | -------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `seed`     | number                             | 0 to 2³² | random                          | Which mycelium grows. The same seed always grows the same one; read the one in use from `m.seed`.                                                                                                                                        |
-| `grows`    | `'toward'`, `'radial'`, `'inward'` |          | `'toward'`                      | Toward: from `growFrom` to `growTo`. Radial: out from `growFrom` in every direction. Inward: from `tips` random spots around the edges toward `growTo`, stopping in a ragged ring around it. With `'toward'`, `spread: 1` is radial too. |
-| `growFrom` | `[x, y]`                           | 0–1 each | `[0.5, 1]` (bottom middle)      | Where it starts: `[0, 0]` is the top left of the container, `[1, 1]` the bottom right. Not used inward.                                                                                                                                  |
-| `growTo`   | `[x, y]`                           | 0–1 each | `[0.5, 0]`, inward `[0.5, 0.5]` | The point the threads grow toward. They stop, a little ragged, along a line through it; put it on an edge to let them grow off the edge. Not used radial.                                                                                |
-| `targets`  | `'one'`, `'random'`                |          | `'one'`                         | Inward only: every thread heads for `growTo`, or each for its own random point.                                                                                                                                                          |
-| `spread`   | number                             | 0–1      | `0.35`                          | How far the threads stray from the straight path: 0 a narrow stream, 1 every direction.                                                                                                                                                  |
-| `tips`     | number                             | 1–16     | `5`                             | How many threads set off at the start. More fill the space faster.                                                                                                                                                                       |
-| `scale`    | number                             | 0.25–4   | `1`                             | The size of everything: thread width, dots, the distances between branches, and speed. Unlike `zoom`, it grows a new network.                                                                                                            |
+| Option     | Type                               | Range    | Default                         | What it does                                                                                                                                                                                                                                             |
+| ---------- | ---------------------------------- | -------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `seed`     | number                             | 0 to 2³² | random                          | Which mycelium grows. The same seed always grows the same one; read the one in use from `m.seed`.                                                                                                                                                        |
+| `grows`    | `'toward'`, `'radial'`, `'inward'` |          | `'toward'`                      | Toward: from `growFrom` to `growTo`. Radial: out from `growFrom` in every direction. Inward: from `tips` random spots around the edges toward `growTo`, stopping in a ragged ring around it. With `'toward'`, `spread: 1` also grows in every direction. |
+| `growFrom` | `[x, y]`                           | 0–1 each | `[0.5, 1]` (bottom middle)      | Where it starts: `[0, 0]` is the top left of the container, `[1, 1]` the bottom right. Ignored when `grows` is `'inward'`.                                                                                                                               |
+| `growTo`   | `[x, y]`                           | 0–1 each | `[0.5, 0]`, inward `[0.5, 0.5]` | The point the threads grow toward. They stop, a little ragged, along a line through it; put it on an edge to let them grow off the edge. Ignored when `grows` is `'radial'`.                                                                             |
+| `targets`  | `'one'`, `'random'`                |          | `'one'`                         | Inward only: every thread heads for `growTo`, or each for its own random point.                                                                                                                                                                          |
+| `spread`   | number                             | 0–1      | `0.35`                          | How far the threads stray from the straight path: 0 a narrow stream, 1 every direction.                                                                                                                                                                  |
+| `tips`     | number                             | 1–16     | `5`                             | How many threads set off at the start. More fill the space faster.                                                                                                                                                                                       |
+| `scale`    | number                             | 0.25–4   | `1`                             | The size of everything: thread width, dots, the distances between branches, and speed. Unlike `zoom`, it grows a new network.                                                                                                                            |
 
 ### Growth
 
-| Option            | Type    | Range    | Default           | What it does                                                                                                                                                 |
-| ----------------- | ------- | -------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `instantBranches` | boolean |          | `false`           | `true` shows the threads fully grown at once, instead of growing out before your eyes. It costs a short pause on load, about 0.1 s on a large screen.        |
-| `instantNuclei`   | boolean |          | `false`           | With `instantBranches`: `true` puts the dots in place at once too. `false` lets them stream out from the start, filling the threads within about 10 seconds. |
-| `growth`          | number  | 0–1      | `0.5`             | How fast the threads grow, from a slow creep (0) to fast (1).                                                                                                |
-| `tipSpeed`        | number  | 4 and up | from `growth`: 90 | The growth speed in pixels per second (at `scale` 1). Overrides `growth`.                                                                                    |
-| `branching`       | number  | 0–1      | `0.35`            | How bushy it gets, from no side branches (0) to many (1).                                                                                                    |
-| `branchSpacing`   | number  | 4 and up | from `branching`  | Pixels between side branches (at `scale` 1); smaller is bushier. Overrides `branching`.                                                                      |
-| `branchAngle`     | number  | 30–90    | from `branching`  | The angle side branches grow out at, in degrees; 90 is straight out to the side. Overrides `branching`.                                                      |
-| `joins`           | number  | 0–1      | `0.5`             | What a thread does when it meets another: cross over it (0) or join it and close a loop (1). Joins glow. Changes only meetings to come.                      |
-| `renewal`         | number  | 0–1      | `0`               | How fast old side branches fade away and grow back, as in a living fungus. 0 keeps everything.                                                               |
+| Option            | Type    | Range    | Default                     | What it does                                                                                                                                                 |
+| ----------------- | ------- | -------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `instantBranches` | boolean |          | `false`                     | `true` shows the threads fully grown at once, instead of growing out before your eyes. It costs a short pause on load, about 0.1 s on a large screen.        |
+| `instantNuclei`   | boolean |          | `false`                     | With `instantBranches`: `true` puts the dots in place at once too. `false` lets them stream out from the start, filling the threads within about 10 seconds. |
+| `growth`          | number  | 0–1      | `0.5`                       | How fast the threads grow, from a slow creep (0) to fast (1).                                                                                                |
+| `tipSpeed`        | number  | 4 and up | set by `growth` (90 at 0.5) | The growth speed in pixels per second (at `scale` 1). Overrides `growth`.                                                                                    |
+| `branching`       | number  | 0–1      | `0.35`                      | How bushy it gets, from no side branches (0) to many (1).                                                                                                    |
+| `branchSpacing`   | number  | 4 and up | from `branching`            | Pixels between side branches (at `scale` 1); smaller is bushier. Overrides `branching`.                                                                      |
+| `branchAngle`     | number  | 30–90    | from `branching`            | The angle side branches grow out at, in degrees; 90 is straight out to the side. Overrides `branching`.                                                      |
+| `joins`           | number  | 0–1      | `0.5`                       | What a thread does when it meets another: cross over it (0) or join it and close a loop (1). Joins glow. Changes only meetings to come.                      |
+| `renewal`         | number  | 0–1      | `0`                         | How fast old side branches fade away and grow back, as in a living fungus. 0 keeps everything.                                                               |
 
 ### Dots and motion
 
@@ -174,7 +185,7 @@ createMycelium(document.getElementById('hero'), {
 });
 ```
 
-`background` is a list of 1 to 4 colors. One color is a plain background; `['transparent']` lets your page show through, which suits dark pages (the glows add light, so they fade out on light ones). Two to four colors, darkest first, make a background that drifts slowly behind the network (see `backgroundPattern`). The other colors should be opaque. `border` is black unless you set it; on a light page, pick something close to your background.
+`background` is a list of 1 to 4 colors. One color is a plain background; `['transparent']` lets your page show through, which suits dark pages (the glows add light, so they fade out on light ones). Two to four colors, darkest first, make a background that drifts slowly behind the network (see `backgroundPattern`). All colors except `background` should be opaque. `border` is black unless you set it; on a light page, pick something close to your background.
 
 ## API
 
@@ -195,8 +206,8 @@ createMycelium(document.getElementById('hero'), {
 
 It takes two kinds of keys:
 
-- **Levels** (synth people: CVs) take a number from 0 to 1 and stay there, like a knob.
-- **Triggers** (gates) fire once, like a drum hit; the number sets how hard.
+- **Levels** take a number from 0 to 1 and stay there, like a knob. (In synthesizer terms: a CV.)
+- **Triggers** fire once, like a drum hit; the number sets how hard. (A gate.)
 
 | Key           | Kind    | What 0 to 1 does                                                                       | Default              | Drifts             |
 | ------------- | ------- | -------------------------------------------------------------------------------------- | -------------------- | ------------------ |
@@ -212,12 +223,15 @@ It takes two kinds of keys:
 | `flash`       | trigger | A random fifth to third of the points where threads join, branch or cross light up     |                      |                    |
 
 ```js
-m.modulate({ flow: 0.7, glow: bass, burst: kick ? 1 : 0 });
-m.modulate({ flow: null }); // flow goes back to drifting
+m.modulate({ glow: 0.8 }); // a level: the dots shine brighter until you change it
+m.modulate({ pulse: 1 }); // a trigger: one pulse, for example on every kick drum
+m.modulate({ glow: null }); // glow goes back to drifting
 ```
 
-- A number holds a level there until you change it. With `drift` on, the levels you have not set wander slowly on their own. `null` hands one back: to drifting, or to its default when `drift` is off (and always for `hue`). `modulate(null)` hands back all of them. Changes ease in.
-- Each call with a trigger above 0 fires it once, at that strength; `true` is 1. Hits closer together than a frame merge into one, and flashes come at most three a second. A `burst` trigger at 1 equals `burst(0.5)`, so `burst()` can go twice as strong.
+With music, `attachMusic` makes these calls for you: by default the beat fires bursts, each note a pulse, and the loudness, bass and brightness of the song drive the glow, size and hue of the dots.
+
+- A number holds a level there until you change it. With `drift` on, the levels you have not set wander slowly on their own. `null` releases a level: it drifts again if `drift` is on, otherwise it returns to its default (`hue` always returns to its default). `modulate(null)` releases all of them. Changes ease in.
+- Each call with a trigger above 0 fires it once, at that strength; `true` is 1. Hits closer together than a frame merge into one, and flashes come at most three a second. `modulate({ burst: 1 })` is as strong as `burst(0.5)`, so `burst(1)` is twice as strong.
 - Calling it every frame is fine: it allocates nothing.
 
 ## Development
@@ -238,7 +252,7 @@ npm run check:size     # gzip budget (needs a build)
 npm run check:package  # publint + are-the-types-wrong (needs a build)
 ```
 
-`npm run dev` runs the playground locally: Simple, Advanced and Expert tabs with help on every setting, color themes, zoom on the picture, and the music DAW (press D). Every setting lives in the URL, so a copied link shows the same mycelium. It is not part of the npm package.
+`npm run dev` runs the playground locally: Simple, Advanced and Expert tabs with help on every setting, color themes, zoom on the picture, and the music editor that maps parts of a song to the mycelium (press D). Every setting lives in the URL, so a copied link shows the same mycelium. It is not part of the npm package.
 
 ## License
 

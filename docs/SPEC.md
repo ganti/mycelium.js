@@ -30,7 +30,7 @@ The videos show red-stained hyphae (wall and cytoplasm) with green or cyan nucle
 - `cyan` (default) and `green` share the red hyphae; 13 more themes (`ember`, `copper`, `plum`, …) are fixed `colors` over cyan's build, each with its own ground. Nuclei come in 12 keyed variants: a shade along the theme's p10→p50→p90 ramp, a slight tint, alpha 0.8–1. A burst lights nuclei in the peak color.
 - Tube shades: wall `#a50f30`, lumen `#3a0610`. Walls come in 8 brightness levels (48–100 % of the wall color over the border color, black by default), lumens in 8 shades (0.75–1.25 of the lumen brightness). The soft wall band is the wall color at 25 % and the halo at 8 %, both mixed into the border color ahead of time, so all tube colors are opaque and overlaps do not band.
 - Tips `#ff2a55`. Fusion glows use four reds between `#c31642` and orange or magenta.
-- `colors` overrides any of hypha, tip, nucleus, glow and background; the shades above are derived from the given color. A `['transparent']` background mixes against black.
+- `colors` overrides any of hypha, border, tip, nucleus, join and background; the shades above are derived from the given color. A `['transparent']` background mixes against black.
 
 ## 3. Growth
 
