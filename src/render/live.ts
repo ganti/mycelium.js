@@ -82,6 +82,8 @@ export function drawLive(
   // the longest footprint along an under tube: (w/2)/sin, sin at least 0.15
   const far = mw / 0.3;
   const wallW = WALL * sprites.scale;
+  const dw = width * pr; // the canvas in device px, where sx and sy are
+  const dh = height * pr;
 
   for (let i = 0; i < tr.count; i++) {
     const sg = tr.seg[i];
@@ -92,6 +94,11 @@ export function drawLive(
     const x = tr.x[i] + tr.ox[i];
     const y = tr.y[i] + tr.oy[i];
     const r = REACH * sprites.radius * tr.size[i];
+    // off screen by more than its reach: not drawn (it still moves, so zooming out shows it at once)
+    const sx = x * k + ex;
+    const sy = y * k + ey;
+    const rk = r * k;
+    if (sx < -rk || sy < -rk || sx > dw + rk || sy > dh + rk) continue;
     clips = 0;
     clipUnder(ctx, g, sg, x, y, r, wallW, k, ex, ey);
     sideClip(ctx, g, sg, 1, x, y, r, wallW, k, ex, ey, far + r);
