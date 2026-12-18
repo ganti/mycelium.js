@@ -12,7 +12,7 @@ A living mycelium for your canvas. Red threads (hyphae) grow from a single point
 
 **Start in the [playground](https://ganti.github.io/mycelium.js/).** Try the settings, colors and modulations, play it to your own song, and copy the embed code when it looks right. No need to work out the options by hand.
 
-- **No dependencies.** Drop it into any `div`, as an ES module or with a script tag.
+- **No dependencies.** Drop it into any `div` with one module import.
 - **Playable.** `burst()` and `modulate()` take beats, audio levels or anything else you feed them.
 - **Music-ready.** `audio.js` analyses a track and plays the mycelium along with it.
 - **Polite.** Pauses off screen, stays still with `prefers-reduced-motion`.
@@ -67,15 +67,6 @@ In a plain HTML page, use a module script:
 <script type="module">
   import { createMycelium } from "https://cdn.jsdelivr.net/npm/mycelium@1/dist/mycelium.js";
   createMycelium(document.getElementById("hero"));
-</script>
-```
-
-Or with a plain script tag, which provides a global `Mycelium`:
-
-```html
-<script src="https://cdn.jsdelivr.net/npm/mycelium@1/dist/mycelium.iife.js"></script>
-<script>
-  Mycelium.createMycelium(document.getElementById("hero"));
 </script>
 ```
 

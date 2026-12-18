@@ -10,10 +10,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": [
-    "src",
-    "vite.config.ts",
-    "vite.iife.config.ts",
-    "vite.pages.config.ts"
-  ]
+  "include": ["src", "vite.config.ts", "vite.pages.config.ts"]
 }
