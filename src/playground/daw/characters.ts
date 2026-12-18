@@ -114,9 +114,9 @@ export const CHARACTERS: Characters = {
       min: 0.1,
       avoid: ['swell', 'glow'],
     },
-    // last: it takes a source the others left; slow, so it follows song sections, never beats
+    // last, and it may share a source: slow, so it follows song sections, never beats
     density: {
-      sources: ['loud', 'low', 'mid', 'bright'],
+      sources: ['loud', 'low', 'mid'],
       out: [
         [0.3, 0.7],
         [0.2, 1],

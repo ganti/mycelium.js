@@ -791,3 +791,27 @@ it('density follows a slow loudness wave and stays out of the busy budget', () =
   });
   expect(track.busy).toBe(0);
 });
+
+it('density shares a source another CV took, keeping its window', () => {
+  const frames = 12000;
+  // slow 60 s sections with a fast 0.5 s wobble on top: swell takes it first
+  const loud = wave(
+    (t) =>
+      0.35 -
+      0.3 * Math.cos((2 * Math.PI * t) / 60) +
+      0.15 * Math.sin(4 * Math.PI * t),
+    frames,
+  );
+  const { config } = autofit(
+    an({ loud }, frames),
+    table({
+      swell: { ...(CHARACTERS.cv.swell as CvChar), sources: ['loud'] },
+      density: CHARACTERS.cv.density as CvChar,
+    }),
+  );
+  const outs = config.triggers
+    .filter((t) => t.source === 'loud')
+    .map((t) => t.output);
+  expect(outs).toEqual(['swell', 'density']);
+  expect(Object.keys(config.windows)).toEqual(['loud']);
+});
