@@ -561,6 +561,16 @@ describe('createDaw', () => {
     expect(css).not.toMatch(/:has\(\.obus/);
   });
 
+  it('the hue tube fills up or down from its middle', () => {
+    const css = readFileSync('src/playground/daw/outputs.css', 'utf8');
+    expect(css).toMatch(
+      /\.obox\[data-out="hue"\] \.meter::before \{[^}]*bottom: calc\(min\(var\(--v\), 0\.5\) \* 100%\)[^}]*height: calc\(max\(var\(--v\) - 0\.5, 0\.5 - var\(--v\)\) \* 100%\)/,
+    );
+    expect(css).toMatch(
+      /\.obox\[data-out="hue"\] \.meter::after \{[^}]*display: none/,
+    );
+  });
+
   it('the top bar has no BPM, Fit, Close all, Open file or view switch', () => {
     const { root } = setup();
     for (const s of ['.bpm', '.fit', '.collapse', '.openf', '.tomyc', '.dseg'])

@@ -363,6 +363,44 @@
   opacity: 0.7;
   box-shadow: 0 0 6px var(--g2);
 }
+/* hue rests at 0.5 and swings both ways, so its tube fills from the middle line */
+#daw .app:not(.back) .obox[data-out="hue"] .meter {
+  background:
+    linear-gradient(
+      0deg,
+      transparent calc(50% - 0.5px),
+      rgb(255 255 255 / 0.3) calc(50% - 0.5px) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    ),
+    linear-gradient(90deg, #08090a, #121416 50%, #08090a);
+}
+#daw .app:not(.back) .obox[data-out="hue"] .meter::before {
+  bottom: calc(min(var(--v), 0.5) * 100%);
+  height: calc(max(var(--v) - 0.5, 0.5 - var(--v)) * 100%);
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.35),
+      transparent 30%,
+      rgb(255 255 255 / 0.1) 55%,
+      transparent 75%,
+      rgb(0 0 0 / 0.35)
+    ),
+    linear-gradient(
+      0deg,
+      var(--g3),
+      var(--g1) 25%,
+      var(--g0) 50%,
+      var(--g1) 75%,
+      var(--g3)
+    )
+    left bottom calc(var(--len, 200px) * min(var(--v), 0.5) * -1) / 100%
+    var(--len, 200px) no-repeat;
+  box-shadow: none;
+}
+#daw .app:not(.back) .obox[data-out="hue"] .meter::after {
+  display: none;
+}
 #daw .obox .val {
   text-align: center;
   font: 700 12px var(--mono);
