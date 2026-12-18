@@ -3622,11 +3622,11 @@
 #daw .pv {
   overflow: hidden;
   background: #000;
-  cursor: grab;
   user-select: none;
   touch-action: none;
 }
 #daw .pv.float {
+  cursor: grab;
   position: fixed;
   right: 24px;
   bottom: 24px;

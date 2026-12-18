@@ -239,31 +239,18 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   };
   pv.addEventListener('pointerdown', (e) => {
     const r = pv.getBoundingClientRect();
-    const docked = pv.classList.contains('dock');
-    // the corner is the resize grip
+    // docked, it only leaves by the float button; the corner is the resize grip
     if (
       e.button !== 0 ||
+      pv.classList.contains('dock') ||
       (e.target as Element).closest('button') ||
-      (!docked && e.clientX > r.right - 18 && e.clientY > r.bottom - 18)
+      (e.clientX > r.right - 18 && e.clientY > r.bottom - 18)
     )
       return;
     e.preventDefault();
-    const x0 = e.clientX;
-    const y0 = e.clientY;
-    let dx = x0 - r.left;
-    let dy = y0 - r.top;
-    // on the window, since undocking moves the preview in the DOM and drops a pointer capture
-    const mv = (ev: PointerEvent) => {
-      if (pv.classList.contains('dock')) {
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
-        userFloat = true;
-        dock(false);
-        const f = pv.getBoundingClientRect();
-        dx = r.width ? (dx / r.width) * f.width : 0;
-        dy = r.height ? (dy / r.height) * f.height : 0;
-      }
-      place(ev.clientX - dx, ev.clientY - dy);
-    };
+    const dx = e.clientX - r.left;
+    const dy = e.clientY - r.top;
+    const mv = (ev: PointerEvent) => place(ev.clientX - dx, ev.clientY - dy);
     const up = () => {
       removeEventListener('pointermove', mv);
       removeEventListener('pointerup', up);

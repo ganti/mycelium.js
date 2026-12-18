@@ -380,7 +380,7 @@ describe('createDaw', () => {
     ]);
   });
 
-  it('dragging the docked preview out floats it; a click does not', () => {
+  it('dragging the docked preview does not float it', () => {
     const { root } = setup();
     const pv = root.querySelector('.pv') as HTMLElement;
     const stage = pv.querySelector('.stage') as HTMLElement;
@@ -398,11 +398,8 @@ describe('createDaw', () => {
       );
       window.dispatchEvent(new PointerEvent('pointerup'));
     };
-    drag(3);
-    expect(pv.classList.contains('dock')).toBe(true);
     drag(20);
-    expect(pv.classList.contains('float')).toBe(true);
-    expect(pv.querySelector<HTMLElement>('.pvback')?.hidden).toBe(false);
+    expect(pv.classList.contains('dock')).toBe(true);
   });
 
   it('floats while the rows leave no room, then docks again', () => {
@@ -528,16 +525,6 @@ describe('createDaw', () => {
     expect(rows()).toBe(false);
     grow.click();
     (pv.querySelector('.pvfloat') as HTMLElement).click();
-    expect(rows()).toBe(false);
-    (pv.querySelector('.pvdock') as HTMLElement).click();
-    expect(rows()).toBe(true);
-    const stage = pv.querySelector('.stage') as HTMLElement;
-    stage.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, button: 0 }),
-    );
-    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 40 }));
-    window.dispatchEvent(new PointerEvent('pointerup'));
-    expect(pv.classList.contains('float')).toBe(true);
     expect(rows()).toBe(false);
     (pv.querySelector('.pvdock') as HTMLElement).click();
     expect(rows()).toBe(true);
