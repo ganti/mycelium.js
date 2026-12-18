@@ -15,7 +15,7 @@ import { createGrid, type Grid } from './crowd';
 import { FADE_S, type Growth, isApical } from './growth';
 import type { Modulation } from './modulation';
 
-export const MAX_NUCLEI = 10000;
+export const MAX_NUCLEI = 8500;
 export const MAX_BURSTS = 16;
 
 export interface TransportParams {
