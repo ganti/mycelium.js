@@ -6,6 +6,7 @@ import { createPanel } from './panel';
 const ev = () => ({
   change: vi.fn(),
   resetAll: vi.fn(),
+  undo: vi.fn(),
   newSeed: vi.fn(),
   regrow: vi.fn(),
   burst: vi.fn(),
@@ -27,6 +28,31 @@ const radio = (p: { el: HTMLElement }, sel: string) =>
   p.el.querySelector(sel) as HTMLInputElement;
 
 describe('panel', () => {
+  it('boots on the level that shows every set value', () => {
+    expect(createPanel({ seed: 1, tipSpeed: 80 }, ev()).tier).toBe(2);
+    expect(createPanel({ seed: 1 }, ev()).tier).toBe(0);
+  });
+  it('Reset all offers Undo for 6 s', () => {
+    vi.useFakeTimers();
+    const e = ev();
+    const p = createPanel({ seed: 1, growth: 0.2 }, e);
+    const r = p.el.querySelectorAll('.actions button')[1] as HTMLButtonElement;
+    r.click();
+    expect(e.resetAll).toHaveBeenCalledOnce();
+    p.armUndo();
+    p.refresh({ seed: 1 });
+    expect(r.textContent).toBe('Undo');
+    expect(r.disabled).toBe(false);
+    r.click();
+    expect(e.undo).toHaveBeenCalledOnce();
+    expect(e.resetAll).toHaveBeenCalledOnce();
+    p.armUndo();
+    vi.advanceTimersByTime(6000);
+    expect(r.textContent).toBe('Reset all');
+    expect(r.disabled).toBe(true);
+    vi.useRealTimers();
+  });
+
   it('simple tier hides advanced rows and empty groups', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
     expect(shown(row(p, 'theme'))).toBe(true);

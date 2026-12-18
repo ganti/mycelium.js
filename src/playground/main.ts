@@ -21,6 +21,7 @@ import {
   needsRecreate,
   toOptions,
   type Value,
+  type Values,
   zoomAt,
 } from './fields';
 import { fallbackCover, readID3 } from './id3';
@@ -49,6 +50,7 @@ const sendModulate = () => m.modulate(sidebarModulate(v, music));
 const linkConfig = () =>
   fromHash((k) => (typeof v[k] === 'string' ? (v[k] as string) : null));
 let hashTimer: ReturnType<typeof setTimeout> | undefined;
+let undoV: Values | null = null;
 let regrowTimer: ReturnType<typeof setTimeout> | undefined;
 // Cleared first so a repeated message is announced again.
 let sayTimer: ReturnType<typeof setTimeout> | undefined;
@@ -112,62 +114,69 @@ function change(key: string, value: Value | undefined, final: boolean) {
   writeHash();
 }
 
-const panel = createPanel(
-  v,
-  {
-    change,
-    resetAll() {
-      v = Object.fromEntries(Object.entries(v).filter(([k]) => kept(k)));
-      start();
-      panel.refresh(v);
-      say('Settings reset');
-    },
-    newSeed() {
-      v.seed = Math.floor(Math.random() * 2 ** 32);
-      // phones have no settings, so the dice varies the theme and shape too: radial from the centre or corner to opposite corner
-      if (phone) {
-        v.tips = 5 + Math.floor(Math.random() * 5);
-        v.theme = THEME_NAMES[Math.floor(Math.random() * THEME_NAMES.length)];
-        for (const k of Object.keys(v))
-          if (k.startsWith('colors.')) delete v[k];
-        delete v.from;
-        delete v.to;
-        delete v.spread;
-        if (Math.random() < 0.5) {
-          const x = Math.round(Math.random());
-          const y = Math.round(Math.random());
-          v.from = [x, y];
-          v.to = [1 - x, 1 - y];
-          v.spread = 0.35; // the panel's toward preset
-        }
-      }
-      start();
-      panel.refresh(v);
-      say('Regrown with a new seed');
-    },
-    regrow() {
-      v.tips = 5 + Math.floor(Math.random() * 5); // as the phone dice
-      this.newSeed();
-    },
-    burst() {
-      m.burst();
-    },
-    gate(k) {
-      m.modulate({ [k]: 1 });
-    },
-    openDaw,
-    embed() {
-      clearTimeout(hashTimer);
-      flushHash();
-      openEmbed({
-        hasMusic: handle !== null,
-        code: (on) =>
-          embedCode(v, on ? (music ?? linkConfig()) : null, location.href),
-      });
-    },
+const panel = createPanel(v, {
+  change,
+  resetAll() {
+    undoV = v;
+    v = Object.fromEntries(Object.entries(v).filter(([k]) => kept(k)));
+    start();
+    panel.refresh(v);
+    panel.armUndo();
+    say('Settings reset');
   },
-  0,
-);
+  undo() {
+    if (!undoV) return;
+    v = undoV;
+    undoV = null;
+    start();
+    panel.refresh(v);
+    say('Settings restored');
+  },
+  newSeed() {
+    v.seed = Math.floor(Math.random() * 2 ** 32);
+    // phones have no settings, so the dice varies the theme and shape too: radial from the centre or corner to opposite corner
+    if (phone) {
+      v.tips = 5 + Math.floor(Math.random() * 5);
+      v.theme = THEME_NAMES[Math.floor(Math.random() * THEME_NAMES.length)];
+      for (const k of Object.keys(v)) if (k.startsWith('colors.')) delete v[k];
+      delete v.from;
+      delete v.to;
+      delete v.spread;
+      if (Math.random() < 0.5) {
+        const x = Math.round(Math.random());
+        const y = Math.round(Math.random());
+        v.from = [x, y];
+        v.to = [1 - x, 1 - y];
+        v.spread = 0.35; // the panel's toward preset
+      }
+    }
+    start();
+    panel.refresh(v);
+    say('Regrown with a new seed');
+  },
+  regrow() {
+    v.seed = Math.floor(Math.random() * 2 ** 32);
+    start();
+    panel.refresh(v);
+    say('Regrown with a new seed');
+  },
+  burst() {
+    m.burst();
+  },
+  gate(k) {
+    m.modulate({ [k]: 1 });
+  },
+  openDaw,
+  embed() {
+    clearTimeout(hashTimer);
+    flushHash();
+    openEmbed({
+      hasMusic: handle !== null,
+      code: (on) =>
+        embedCode(v, on ? (music ?? linkConfig()) : null, location.href),
+    });
+  },
+});
 document.body.append(panel.el);
 
 const audio = document.createElement('audio');

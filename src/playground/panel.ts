@@ -7,6 +7,7 @@ import {
   overriddenBy,
   pickerColor,
   type Tier,
+  tierFor,
   type Value,
   type Values,
 } from './fields';
@@ -14,6 +15,7 @@ import {
 export interface PanelEvents {
   change(key: string, value: Value | undefined, final: boolean): void; // undefined = unset
   resetAll(): void;
+  undo(): void;
   newSeed(): void;
   regrow(): void;
   burst(): void;
@@ -26,6 +28,8 @@ export interface Panel {
   readonly tier: Tier;
   refresh(v: Values): void;
   setTier(t: Tier): void;
+  /** Reset all reads Undo for 6 s; a click then calls on.undo(). */
+  armUndo(): void;
   /** Called every animation frame with the live readout. */
   meter(state: ModulationState): void;
   /** Adds a group after the others, outside their one-open rule. */
@@ -138,7 +142,11 @@ interface Row {
   sync(v: Values): void;
 }
 
-export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
+export function createPanel(
+  v0: Values,
+  on: PanelEvents,
+  tier0: Tier = tierFor(v0),
+): Panel {
   let tier = tier0;
   let radial = false;
   let dragSpread = false; // keep the Spread slider while it is dragged to 1
@@ -730,11 +738,28 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
   body.addEventListener('scroll', () => openPop?.hidePopover(), {
     passive: true,
   });
+  let undoT: ReturnType<typeof setTimeout> | undefined;
+  let atDefault = true;
+  const resetTxt = h('span', { textContent: 'Reset all' });
+  const disarm = () => {
+    clearTimeout(undoT);
+    undoT = undefined;
+    resetTxt.textContent = 'Reset all';
+    resetAll.disabled = atDefault;
+  };
   const resetAll = h(
     'button',
-    { type: 'button', className: 'act', onclick: () => on.resetAll() },
+    {
+      type: 'button',
+      className: 'act',
+      onclick: () => {
+        if (!undoT) return on.resetAll();
+        disarm();
+        on.undo();
+      },
+    },
     icon('reset'),
-    'Reset all',
+    resetTxt,
   );
   resetAll.title =
     'Back to the default settings (keeps the seed and the music)';
@@ -866,6 +891,12 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     get tier() {
       return tier;
     },
+    armUndo() {
+      clearTimeout(undoT);
+      undoT = setTimeout(disarm, 6000);
+      resetTxt.textContent = 'Undo';
+      resetAll.disabled = false;
+    },
     setTier(t) {
       // the open group stays open and where it was on screen; one the new tier hides falls back to Look
       const open = groupEls.find((g) => g.el.open)?.el;
@@ -907,7 +938,8 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
       for (const r of rows) r.sync(v);
       growsRadios[0].checked = !radial;
       growsRadios[1].checked = radial;
-      resetAll.disabled = Object.keys(v).every(kept);
+      atDefault = Object.keys(v).every(kept);
+      resetAll.disabled = atDefault && !undoT;
       layout();
     },
     addGroup(el) {
