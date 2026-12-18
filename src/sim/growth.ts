@@ -1,4 +1,4 @@
-import { noise1 } from '../noise';
+import { hash01, noise1 } from '../noise';
 import type { Grows, Targets, Vec2 } from '../options';
 import { createRandom } from '../random';
 import { SpatialHash, segmentIntersection } from './spatial';
@@ -19,6 +19,8 @@ export interface GrowthParams {
   scale: number;
   /** 0–1: ageing pace and how far the living length drops below its size at completion. */
   renewal: number;
+  /** Share of crossings that do not fuse and go under (internal, default 0.5). */
+  under?: number;
 }
 
 export interface Tip {
@@ -55,6 +57,8 @@ export interface Growth {
   widened: number[];
   /** Width commits so far: segment widths changed when this grew. */
   widthCommits: number;
+  /** The widest segment width so far (never lowered), bounding how far a bridge looks. */
+  maxWidth: number;
   /** Wall brightness in [0.6, 1]; 1 for initial tips. */
   hyphaBright: number[];
   /** Stable creation counters, never remapped by compaction: render noise and glows key on them. */
@@ -75,6 +79,10 @@ export interface Growth {
   crossUnder: number[];
   crossX: number[];
   crossY: number[];
+  /** Per crossing: 1 when the growing hypha went under (it holds the overlay either way). */
+  crossDown: number[];
+  /** Per crossing: the piece made with it (a split never moves it), to order it among segments. */
+  crossSeg: number[];
   /** Per segment: first crossing under it (-1 none); `crossNext` chains the rest. */
   segCross: number[];
   crossNext: number[];
@@ -272,9 +280,11 @@ export function createGrowth(
   const out: number[] = [];
   const hitSeg: number[] = [];
   const hitAt: number[] = [];
-  /** Crossings whose overlay waits for the over hypha, and its length to wait for. */
+  /** Crossings whose overlay waits for the growing hypha, and its length to wait for. */
   const pending: number[] = [];
   const crossEnd: number[] = [];
+  /** Per crossing: the hit hypha's length to wait for when the growing one went under. */
+  const hostEnd: number[] = [];
   // per-hypha budding state
   const lastBud: number[] = [];
   const budGap: number[] = [];
@@ -338,6 +348,7 @@ export function createGrowth(
     hyphaBorn: [],
     widened: [],
     widthCommits: 0,
+    maxWidth: 0,
     hyphaBright: [],
     hyphaKey: [],
     fusionKey: [],
@@ -351,6 +362,8 @@ export function createGrowth(
     crossUnder: [],
     crossX: [],
     crossY: [],
+    crossDown: [],
+    crossSeg: [],
     segCross: [],
     crossNext: [],
     segOverlay: [],
@@ -523,6 +536,7 @@ export function createGrowth(
     g.segB.push(b);
     g.segWidth0.push(width);
     g.segWidth.push(thick(hypha, width));
+    g.maxWidth = Math.max(g.maxWidth, g.segWidth[g.segWidth.length - 1]);
     g.segLen.push(Math.hypot(bx - ax, by - ay));
     g.segHypha.push(hypha);
     g.segPos.push(pos);
@@ -714,25 +728,54 @@ export function createGrowth(
     for (let k = 0; k < hits; k++) {
       const c = g.crossOver.length;
       const u = hitSeg[k];
-      g.crossOver.push(over);
+      const x = ax + (bx - ax) * hitAt[k];
+      const y = ay + (by - ay) * hitAt[k];
+      // a coin keyed, not drawn from `random`, so going under changes no seed's shape; the
+      // position varies it per seed (keys count up the same in every seed)
+      let down =
+        hash01(crossKeys, Math.floor(x) * 4099 + Math.floor(y)) <
+        (p.under ?? 0.5);
+      // two pieces of one hypha hit in a step (at their shared node) share the first one's coin
+      for (let j = 0; j < k; j++)
+        if (g.segHypha[hitSeg[j]] === g.segHypha[u]) {
+          down = g.crossDown[c - k + j] === 1;
+          break;
+        }
+      const low = down ? over : u;
+      g.crossOver.push(down ? u : over);
       g.crossKey.push(crossKeys++);
-      g.crossUnder.push(u);
-      g.crossX.push(ax + (bx - ax) * hitAt[k]);
-      g.crossY.push(ay + (by - ay) * hitAt[k]);
-      g.crossNext.push(g.segCross[u]);
-      g.segCross[u] = c;
+      g.crossUnder.push(low);
+      g.crossX.push(x);
+      g.crossY.push(y);
+      g.crossNext.push(g.segCross[low]);
+      g.segCross[low] = c;
       g.overlayNext.push(-1);
+      g.crossDown.push(down ? 1 : 0);
+      g.crossSeg.push(over);
       // |sin| of the crossing angle; the overlay spans ~width/|sin| along the over hypha
       const sin = Math.abs(
         ((bx - ax) * (g.nodeY[g.segB[u]] - g.nodeY[g.segA[u]]) -
           (by - ay) * (g.nodeX[g.segB[u]] - g.nodeX[g.segA[u]])) /
           (segStep * (g.segLen[u] || 1)),
       );
+      // under: the tip's own lumen leaves the hit tube only w·|cos|/|sin| further on
       crossEnd.push(
         g.hyphaLength[h] -
           segStep * (1 - hitAt[k]) +
           g.segWidth[u] / Math.max(sin, 0.15) +
-          g.segWidth[over],
+          g.segWidth[over] +
+          (down
+            ? (g.segWidth[over] * Math.sqrt(1 - Math.min(sin, 1) ** 2)) /
+              Math.max(sin, 0.15)
+            : 0),
+      );
+      // under: the hit hypha's pieces within the bridge's reach must exist before it is drawn;
+      // the reach (w/2 + 2 wall)/sin + wall at the widest w (×1.15 variation, +30 % thickening)
+      hostEnd.push(
+        g.segPos[u] -
+          Math.hypot(x - g.nodeX[g.segB[u]], y - g.nodeY[g.segB[u]]) +
+          (0.75 * g.segWidth[over] + 3 * p.scale) / Math.max(sin, 0.15) +
+          2 * p.scale,
       );
       pending.push(c);
     }
@@ -832,6 +875,7 @@ export function createGrowth(
       const w = thick(h, g.segWidth0[s]);
       if (w !== g.segWidth[s]) fresh[h] = 2;
       g.segWidth[s] = w;
+      g.maxWidth = Math.max(g.maxWidth, w);
     }
     for (const h of committed) {
       if (fresh[h] === 2 && !g.widened.includes(h)) g.widened.push(h);
@@ -1241,15 +1285,37 @@ export function createGrowth(
   function settle(h: number, s: number) {
     let k = 0;
     for (const c of pending) {
+      const top = g.segHypha[g.crossOver[c]];
+      const down = g.crossDown[c] === 1;
+      const grower = down ? g.segHypha[g.crossUnder[c]] : top;
       if (
-        g.segHypha[g.crossOver[c]] === h &&
-        (!g.hyphaAlive[h] || crossEnd[c] <= g.segPos[s])
+        (grower === h || (down && top === h)) &&
+        past(grower, crossEnd[c]) &&
+        (!down || past(top, hostEnd[c]))
       ) {
-        g.overlayNext[c] = g.segOverlay[s];
-        g.segOverlay[s] = c;
+        // a stop on resize (tests only; the library redraws instead) hands an older segment on:
+        // going under, the holder must be newer than both tubes' pieces
+        const by =
+          down && s < g.segA.length - 1
+            ? Math.max(s, newest(grower), newest(top))
+            : s;
+        g.overlayNext[c] = g.segOverlay[by];
+        g.segOverlay[by] = c;
       } else pending[k++] = c;
     }
     pending.length = k;
+  }
+
+  /** True once hypha h has grown to `end` or stopped. */
+  function past(h: number, end: number): boolean {
+    return !g.hyphaAlive[h] || g.hyphaLength[h] >= end;
+  }
+
+  /** Hypha h's newest segment. */
+  function newest(h: number): number {
+    let q = g.segA.length - 1;
+    while (q >= 0 && g.segHypha[q] !== h) q--;
+    return q;
   }
 
   function drop(list: number[], v: number) {
@@ -1428,6 +1494,7 @@ export function createGrowth(
     re(g.hyphaParentSeg, segMap);
     re(g.crossOver, segMap);
     re(g.crossUnder, segMap);
+    re(g.crossSeg, segMap);
     re(g.fusionSeg, segMap);
     re(g.fusionNode, nodeMap);
     re(fusionHost, hyphaMap);
@@ -1491,6 +1558,9 @@ export function createGrowth(
       g.crossNext,
       g.overlayNext,
       crossEnd,
+      hostEnd,
+      g.crossDown,
+      g.crossSeg,
     );
     filter(
       fusionMap,

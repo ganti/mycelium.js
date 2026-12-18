@@ -11,7 +11,14 @@ import {
 } from '../sim/modulation';
 import { base, run } from '../sim/test-utils';
 import { createTransport, lateralRoom } from '../sim/transport';
-import { deathClip, drawHyphae, drawSegs, repaint, widthClip } from './hyphae';
+import {
+  deathClip,
+  drawHyphae,
+  drawSegs,
+  putBackOf,
+  repaint,
+  widthClip,
+} from './hyphae';
 import { drawLive, sensitivity, type View } from './live';
 import { createSprites } from './sprites';
 
@@ -21,7 +28,8 @@ const palette = o.palette;
 /**
  * Brute force over all ids: the living segments below `limit` that `repaint` redraws for
  * `clip`: a cell (3 w + 14 px) of its box among the cells within 3 w + 14 of a clip shape's
- * box, or a crossing of its overlay chain among those within 4 w + 18 (w the widest segment).
+ * box, or a crossing of its overlay chain, or one its bridge puts back, among those within
+ * 4 w + 18 (w the widest segment).
  */
 /** widthClip into a fresh array: its length is then exactly the count. */
 function wclip(g: Growth, h: number): number[] {
@@ -70,7 +78,8 @@ function repainted(g: Growth, clip: number[], limit: number): number[] {
       for (let y = Math.min(...ys); y <= Math.max(...ys); y++)
         if (own.has(`${x},${y}`)) hit = true;
     for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c])
-      if (at(ovl, g.crossX[c], g.crossY[c])) hit = true;
+      for (const d of [c, ...putBackOf(g, c, s, 1)])
+        if (at(ovl, g.crossX[d], g.crossY[d])) hit = true;
     if (hit) ids.push(s);
   }
   return ids;
@@ -2385,6 +2394,51 @@ describe('junctions', () => {
     }
   });
 
+  it('a later bridge of a hypha leaves the tube it went under on top', () => {
+    // older tubes A (x = 20) and B (x = 30), w = 10; hypha 2 along y = 100 in 8 px pieces (w = 8)
+    // goes under A, then over B: B's bridge reaches back over A's crossing
+    const nodes = [
+      [20, 60],
+      [20, 140],
+      [30, 60],
+      [30, 140],
+    ];
+    for (let x = 0; x <= 64; x += 8) nodes.push([x, 100]);
+    const top = [];
+    for (let i = 4; i < 12; i++) top.push([i, i + 1, 2, 8]);
+    const g = Object.assign(
+      graph(nodes, [[0, 1, 0, 10], [2, 3, 1, 10], ...top], [-1, -1, -1]),
+      { segCross: [] as number[], crossNext: [-1, -1], crossSeg: [4, 5] },
+    );
+    g.segCross = g.segA.map(() => -1);
+    // crossing 0: A over piece 4 (16–24), held by piece 6; crossing 1: piece 5 (24–32) over B, by 7
+    for (const [o, u, x, holder] of [
+      [0, 4, 20, 6],
+      [5, 1, 30, 7],
+    ]) {
+      const c = g.crossOver.length;
+      g.crossOver.push(o);
+      g.crossUnder.push(u);
+      g.crossX.push(x);
+      g.crossY.push(100);
+      g.crossKey.push(c);
+      g.overlayNext.push(-1);
+      g.segOverlay[holder] = c;
+      g.segCross[u] = c;
+    }
+    const r = recorder();
+    drawHyphae(r.ctx, recorder().ctx, g as G, 0, g.segA.length, palette, 1);
+    // the top stroke's direction: vertical is A or B, horizontal is hypha 2
+    const vertical = (x: number) => {
+      const k = r.strokes
+        .filter((k) => k.op === 'source-over' && covers(k, x, 100))
+        .at(-1);
+      return k?.pts[0][0] === k?.pts.at(-1)?.[0];
+    };
+    expect(vertical(23)).toBe(true);
+    expect(vertical(30)).toBe(false);
+  });
+
   type Stroke = ReturnType<typeof recorder>['strokes'][number];
   type Fill = ReturnType<typeof recorder>['fills'][number];
   type Ev = { k?: Stroke; f?: Fill; clear?: number[]; within?: number[] };
@@ -2504,85 +2558,128 @@ describe('junctions', () => {
     return tops;
   };
 
-  it('incremental equals full redraw at crossings, also past a fusion split', () => {
-    let moved = 0;
-    let samples = 0;
-    let along = 0;
-    for (const seed of [1, 2, 3, 17]) {
-      const p = { ...base, width: 1200, height: 800, fusion: 1, spread: 0.7 };
-      const g = createGrowth(p, createRandom(seed));
-      const inc = ordered();
-      const band = recorder().ctx;
-      let drawn = 0;
-      for (let i = 0; i < 60 * 300 && !g.done; i++) {
-        g.step(1 / 60);
-        // a width commit's repaint: clear its clip, redraw the segments round it in order
-        for (const h of g.widened) {
-          const clip = wclip(g, h);
-          inc.clear(clip);
-          inc.clipped = clip;
-          for (const s of repainted(g, clip, drawn))
-            drawHyphae(inc.ctx, band, g as G, s, s + 1, palette, 1);
-          inc.clipped = undefined;
+  it.each([0, 1])(
+    'incremental equals full redraw at crossings, also past a fusion split (under %s)',
+    (under) => {
+      let moved = 0;
+      let samples = 0;
+      let along = 0;
+      for (const seed of [1, 2, 3, 17]) {
+        const p = {
+          ...base,
+          width: 1200,
+          height: 800,
+          fusion: 1,
+          spread: 0.7,
+          under,
+        };
+        const g = createGrowth(p, createRandom(seed));
+        const inc = ordered();
+        const band = recorder().ctx;
+        let drawn = 0;
+        for (let i = 0; i < 60 * 300 && !g.done; i++) {
+          g.step(1 / 60);
+          // a width commit's repaint: clear its clip, redraw the segments round it in order
+          for (const h of g.widened) {
+            const clip = wclip(g, h);
+            inc.clear(clip);
+            inc.clipped = clip;
+            for (const s of repainted(g, clip, drawn))
+              drawHyphae(inc.ctx, band, g as G, s, s + 1, palette, 1);
+            inc.clipped = undefined;
+          }
+          g.widened.length = 0;
+          drawHyphae(inc.ctx, band, g as G, drawn, g.segA.length, palette, 1);
+          drawn = g.segA.length;
         }
-        g.widened.length = 0;
-        drawHyphae(inc.ctx, band, g as G, drawn, g.segA.length, palette, 1);
-        drawn = g.segA.length;
-      }
-      const full = ordered();
-      drawHyphae(full.ctx, band, g as G, 0, drawn, palette, 1);
-      const pts: number[][] = [];
-      const dirs: number[] = [];
-      /** Sample indices at crossings whose under tube a later fusion split past them. */
-      const splitAt: number[] = [];
-      for (let c = 0; c < g.crossOver.length; c++) {
-        const o = g.crossOver[c];
-        const hu = g.segHypha[g.crossUnder[c]];
-        for (let q = o + 1; q < g.segA.length; q++) {
-          if (g.segHypha[q] !== hu) continue;
-          const ax = g.nodeX[g.segA[q]];
-          const ay = g.nodeY[g.segA[q]];
-          const ex = g.nodeX[g.segB[q]] - ax;
-          const ey = g.nodeY[g.segB[q]] - ay;
-          const t =
-            ((g.crossX[c] - ax) * ex + (g.crossY[c] - ay) * ey) /
-            (ex * ex + ey * ey);
-          const off =
-            Math.abs((g.crossX[c] - ax) * ey - (g.crossY[c] - ay) * ex) /
-            Math.hypot(ex, ey);
-          if (t >= 0 && t <= 1 && off < 1e-6) {
+        const full = ordered();
+        drawHyphae(full.ctx, band, g as G, 0, drawn, palette, 1);
+        const pts: number[][] = [];
+        const dirs: number[] = [];
+        /** Sample indices at crossings whose under tube a later fusion split past them. */
+        const splitAt: number[] = [];
+        for (let c = 0; c < g.crossOver.length; c++) {
+          const o = g.crossOver[c];
+          const hu = g.segHypha[g.crossUnder[c]];
+          for (let q = o + 1; q < g.segA.length; q++) {
+            // an under crossing's under piece is newer than the over one anyway
+            if (g.segHypha[q] !== hu || g.crossDown[c]) continue;
+            const ax = g.nodeX[g.segA[q]];
+            const ay = g.nodeY[g.segA[q]];
+            const ex = g.nodeX[g.segB[q]] - ax;
+            const ey = g.nodeY[g.segB[q]] - ay;
+            const t =
+              ((g.crossX[c] - ax) * ex + (g.crossY[c] - ay) * ey) /
+              (ex * ex + ey * ey);
+            const off =
+              Math.abs((g.crossX[c] - ax) * ey - (g.crossY[c] - ay) * ex) /
+              Math.hypot(ex, ey);
+            if (t >= 0 && t <= 1 && off < 1e-6) {
+              moved++;
+              splitAt.push(pts.length);
+            }
+          }
+          // an under crossing whose over tube a later fusion split: the over tail is the newer piece
+          if (g.crossDown[c] && o > g.crossUnder[c]) {
             moved++;
             splitAt.push(pts.length);
           }
+          const dx = g.nodeX[g.segB[o]] - g.nodeX[g.segA[o]];
+          const dy = g.nodeY[g.segB[o]] - g.nodeY[g.segA[o]];
+          const l = Math.hypot(dx, dy);
+          // the crossing, and the over hypha's two walls there
+          for (const off of [0, 0.45, -0.45]) {
+            pts.push([
+              g.crossX[c] - (dy / l) * off * g.segWidth[o],
+              g.crossY[c] + (dx / l) * off * g.segWidth[o],
+            ]);
+            dirs.push(Math.atan2(dy, dx));
+          }
         }
-        const dx = g.nodeX[g.segB[o]] - g.nodeX[g.segA[o]];
-        const dy = g.nodeY[g.segB[o]] - g.nodeY[g.segA[o]];
-        const l = Math.hypot(dx, dy);
-        // the crossing, and the over hypha's two walls there
-        for (const off of [0, 0.45, -0.45]) {
-          pts.push([
-            g.crossX[c] - (dy / l) * off * g.segWidth[o],
-            g.crossY[c] + (dx / l) * off * g.segWidth[o],
-          ]);
-          dirs.push(Math.atan2(dy, dx));
-        }
+        const a = showing(inc, pts);
+        expect(a).toEqual(showing(full, pts));
+        /** Whether a tube of a hypha other than crossing c's two covers (x, y). */
+        const third = (c: number, x: number, y: number) =>
+          g.segA.some((_, q) => {
+            const hq = g.segHypha[q];
+            if (
+              g.segDeath[q] >= 0 ||
+              hq === g.segHypha[g.crossOver[c]] ||
+              hq === g.segHypha[g.crossUnder[c]]
+            )
+              return false;
+            const ax = g.nodeX[g.segA[q]];
+            const ay = g.nodeY[g.segA[q]];
+            const ex = g.nodeX[g.segB[q]] - ax;
+            const ey = g.nodeY[g.segB[q]] - ay;
+            const t = Math.max(
+              0,
+              Math.min(
+                1,
+                ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey),
+              ),
+            );
+            return (
+              Math.hypot(x - ax - ex * t, y - ay - ey * t) <
+              (g.segWidth[q] / 2) * 1.06 + 1.2
+            );
+          });
+        a.forEach((t, i) => {
+          if (third(Math.floor(i / 3), pts[i][0], pts[i][1])) return;
+          samples++;
+          if (t && Math.abs(Math.sin(Number(t.dir) - dirs[i])) < 1e-4) along++;
+        });
+        // the split's newer tail never covers the bridge
+        for (const i of splitAt)
+          expect(Math.abs(Math.sin(Number(a[i]?.dir) - dirs[i]))).toBeLessThan(
+            1e-4,
+          );
       }
-      const a = showing(inc, pts);
-      expect(a).toEqual(showing(full, pts));
-      a.forEach((t, i) => {
-        samples++;
-        if (t && Math.abs(Math.sin(Number(t.dir) - dirs[i])) < 1e-4) along++;
-      });
-      // the split's newer tail never covers the bridge
-      for (const i of splitAt)
-        expect(Math.abs(Math.sin(Number(a[i]?.dir) - dirs[i]))).toBeLessThan(
-          1e-4,
-        );
-    }
-    expect(moved).toBeGreaterThan(0);
-    // what shows at a crossing is the over hypha (a few lie under a third tube or past a kink)
-    expect(along / samples).toBeGreaterThan(0.9);
-  });
+      expect(moved).toBeGreaterThan(0);
+      // what shows at a crossing, clear of third tubes, is the over hypha (a few lie past a kink)
+      expect(along / samples).toBeGreaterThan(0.95);
+    },
+  );
 
   it('a fusion wall runs to the host centre, behind the host lumen (R2)', () => {
     for (const deg of [40, 70, 90]) {
@@ -3104,7 +3201,7 @@ describe('thickening', () => {
     expect(shrinks.slice(0, 3)).toEqual([]);
   });
 
-  it("repaint's reach bounds hold: own drawing within 3 w + 14 of the box, bridges within 4 w + 18 of the crossing", () => {
+  it("repaint's reach bounds hold: own drawing within 3 w + 14 of the box, bridges within 4 w + 18 of the crossing or one it puts back", () => {
     for (const seed of [1, 2]) {
       const g = run({ ...base, width: 1200, height: 800, fusion: 1 }, seed);
       const mw = Math.max(...g.segWidth);
@@ -3115,7 +3212,8 @@ describe('thickening', () => {
         const ys = [g.nodeY[g.segA[s]], g.nodeY[g.segB[s]]];
         // the bridges: every main stroke after the segment's own wall and lumen
         const cs: number[] = [];
-        for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c]) cs.push(c);
+        for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c])
+          cs.push(c, ...putBackOf(g, c, s, 1));
         let strokes = 0;
         for (const op of ops(g, s)) {
           const over = op.key.startsWith('m.stroke') && ++strokes > 2;

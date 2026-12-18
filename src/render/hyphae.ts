@@ -29,6 +29,7 @@ export function drawHyphae(
   palette: Palette,
   scale = 1,
 ): void {
+  indexUnder(g);
   for (let s = from; s < to; s++)
     // `?.`: hand-built test graphs carry no death fields
     if (!(g.segDeath?.[s] >= 0)) drawSeg(ctx, band, g, s, palette, scale);
@@ -44,6 +45,7 @@ export function drawSegs(
   palette: Palette,
   scale: number,
 ): void {
+  indexUnder(g);
   for (let i = 0; i < n; i++) drawSeg(ctx, band, g, segs[i], palette, scale);
 }
 
@@ -243,10 +245,14 @@ export function repaint(
 ): void {
   if (!clipLen) return;
   box(clip, clipLen);
-  let mw = 0;
-  for (let s = 0; s < g.segWidth.length; s++) mw = Math.max(mw, g.segWidth[s]);
+  let mw = g.maxWidth ?? 0;
+  // hand-built test graphs carry no maxWidth
+  if (!mw)
+    for (let s = 0; s < g.segWidth.length; s++)
+      mw = Math.max(mw, g.segWidth[s]);
   // own drawing (round caps, halo) stays within 0.53 w + 3 px of a segment's box, well inside
-  // 3 w + 14; a bridge within its reach (w/2 + 2 wall)/0.15 + wall plus 0.53 w < 4 w + 18
+  // 3 w + 14; a bridge within its reach (w/2 + 2 wall)/0.15 + wall plus 0.53 w < 4 w + 18 of
+  // its crossing, and so is each bridge it puts back of that one's
   const ml = 3 * mw + 14 * scale;
   const mo = 4 * mw + 18 * scale;
   // grid cells (size ml) over the box ± 2 ml: marks reach mo < 2 ml past it
@@ -287,10 +293,23 @@ export function repaint(
         if (cell(Math.min(x, xb), Math.min(y, yb), ml) & 1) picked[s] = 1;
   }
   const lim = Math.min(limit, nS);
+  indexUnder(g);
+  const wall = WALL * scale;
   for (let s = 0; s < lim; s++)
     if (!(g.segDeath[s] >= 0))
-      for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c])
+      for (
+        let c = g.segOverlay[s];
+        c >= 0 && !picked[s];
+        c = g.overlayNext[c]
+      ) {
         if (cell(g.crossX[c], g.crossY[c], ml) & 2) picked[s] = 1;
+        else
+          for (let i = putBack(g, c, s, wall) - 1; i >= 0; i--)
+            if (cell(g.crossX[again[i]], g.crossY[again[i]], ml) & 2) {
+              picked[s] = 1;
+              break;
+            }
+      }
   // ascending, as a full redraw draws them; clears the flags
   let k = 0;
   for (let s = 0; s < lim; s++)
@@ -429,6 +448,13 @@ function owner(g: Growth, q: number, holder: number): number {
 let runs = new Float64Array(7 * 32);
 let nRuns = 0;
 let crossAt = 0;
+// the crossings whose bridges a bridge draws again after it (the tubes over its tube)
+const REDO = 16;
+const again = new Int32Array(REDO);
+// per hypha, its crossings where it lies under, ascending (`underNext` chains them); rebuilt
+// per draw call, grown by doubling
+let underHead = new Int32Array(64);
+let underNext = new Int32Array(256);
 
 /**
  * Walks crossing c's bridge for `holder`: the over hypha's pieces within `reach` of the crossing,
@@ -514,7 +540,111 @@ function walkBridge(g: Growth, c: number, holder: number, reach: number): void {
   }
 }
 
-// shortcut: an older third tube crossing the over hypha within ±reach gets painted over; upgrade if seen
+/** Builds `underHead`/`underNext` for g's crossings. Allocates only when the scratch grows. */
+function indexUnder(g: Growth): void {
+  // hand-built test graphs carry no crossSeg
+  if (!g.crossSeg) return;
+  const nh = g.hyphaKey.length;
+  const nc = g.crossOver.length;
+  if (nh > underHead.length) underHead = new Int32Array(2 * nh);
+  if (nc > underNext.length) underNext = new Int32Array(2 * nc);
+  underHead.fill(-1, 0, nh);
+  for (let c = nc - 1; c >= 0; c--) {
+    const h = g.segHypha[g.crossUnder[c]];
+    underNext[c] = underHead[h];
+    underHead[h] = c;
+  }
+}
+
+/**
+ * Appends to `again` (n long) the crossings made before `holder` where crossing x's over hypha
+ * lies under a tube whose band, measured along that hypha, can reach x's bridge, without `root`
+ * or repeats; returns the new length. The band is generous: one redraw too many changes nothing.
+ */
+function cover(
+  g: Growth,
+  root: number,
+  x: number,
+  holder: number,
+  wall: number,
+  n: number,
+): number {
+  const reach = bridgeReach(g, x, wall);
+  const at = along(g, x, g.crossOver[x]);
+  for (
+    let d = underHead[g.segHypha[g.crossOver[x]]];
+    d >= 0;
+    d = underNext[d]
+  ) {
+    const o = g.crossOver[d];
+    const u = g.crossUnder[d];
+    if (
+      d === root ||
+      g.crossSeg[d] > holder ||
+      // `?.`: hand-built test graphs carry no death fields
+      g.segDeath?.[o] >= 0 ||
+      g.segDeath?.[u] >= 0
+    )
+      continue;
+    // the over tube's band along the under one: its outer half + wall across, shifted by the
+    // under tube's outer half · |cot| at its edges (widest wobble)
+    const sin = crossSin(g, d);
+    const half =
+      ((g.segWidth[o] / 2) * (1 + WOBBLE) +
+        wall +
+        (g.segWidth[u] / 2) * (1 + WOBBLE) * Math.sqrt(1 - sin * sin)) /
+      sin;
+    if (Math.abs(along(g, d, u) - at) >= reach + half) continue;
+    let seen = false;
+    for (let j = 0; j < n && !seen; j++) seen = again[j] === d;
+    // shortcut: past REDO crossings a bridge leaves the rest under it; raise REDO if seen
+    if (!seen && n < REDO) again[n++] = d;
+  }
+  return n;
+}
+
+/** Position along its hypha of crossing c, which lies on that hypha's segment s. */
+function along(g: Growth, c: number, s: number): number {
+  const b = g.segB[s];
+  return (
+    g.segPos[s] - Math.hypot(g.crossX[c] - g.nodeX[b], g.crossY[c] - g.nodeY[b])
+  );
+}
+
+/**
+ * Fills `again` with what crossing c's bridge, held by `holder`, puts back on top: the tubes
+ * over its tube within its reach, and in turn the tubes over those, in the order they were made.
+ * Returns the count. Needs `indexUnder` for the current graph.
+ */
+function putBack(g: Growth, c: number, holder: number, wall: number): number {
+  // hand-built test graphs carry no crossSeg
+  if (!g.crossSeg) return 0;
+  let n = cover(g, c, c, holder, wall, 0);
+  for (let i = 0; i < n; i++) n = cover(g, c, again[i], holder, wall, n);
+  for (let i = 1; i < n; i++)
+    for (
+      let j = i;
+      j > 0 && g.crossKey[again[j - 1]] > g.crossKey[again[j]];
+      j--
+    ) {
+      const t = again[j];
+      again[j] = again[j - 1];
+      again[j - 1] = t;
+    }
+  return n;
+}
+
+/** `putBack` as a new array, for tests. */
+export function putBackOf(
+  g: Growth,
+  c: number,
+  holder: number,
+  scale: number,
+): number[] {
+  indexUnder(g);
+  return Array.from(again.subarray(0, putBack(g, c, holder, WALL * scale)));
+}
+
 /**
  * Crossing c's bridge, drawn with segment `holder`: the over hypha's lumen over its whole span,
  * and each wall side as a half-stroke only where its visible wall lies over the under tube (its
@@ -528,6 +658,7 @@ function bridge(
   holder: number,
   palette: Palette,
   scale: number,
+  top = true,
 ): void {
   const wall = WALL * scale;
   const reach = bridgeReach(g, c, wall);
@@ -564,6 +695,11 @@ function bridge(
     strokeRuns(ctx, g, palette, wall, side, s0, s1);
   }
   strokeRuns(ctx, g, palette, wall, 0, 0, Infinity);
+  if (!top) return;
+  // the tubes over this one go back on top, as their own bridges drew them
+  const n = putBack(g, c, holder, wall);
+  for (let i = 0; i < n; i++)
+    bridge(ctx, g, again[i], holder, palette, scale, false);
 }
 
 /**
