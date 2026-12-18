@@ -5,7 +5,7 @@
 [![DeployPlayground](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml)
 [![Publish](https://github.com/ganti/mycelium.js/actions/workflows/publish.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/publish.yml)
 
-A living mycelium for your canvas. Red hyphae grow from a single point, branch and fuse, while glowing nuclei stream through them in pulses. One seed, one mycelium: the same number always grows the same network.
+A living mycelium for your canvas. Red threads (hyphae) grow from a single point, branch and join, while glowing dots (nuclei) stream through them in pulses. One seed, one mycelium: the same number always grows the same network.
 
 <!-- Hero image, linked to the playground once it is online:
 [![mycelium.js](docs/hero.png)](https://ganti.github.io/mycelium.js/)
@@ -50,8 +50,8 @@ In a plain HTML page, use a module script:
 
 ```html
 <script type="module">
-  import { createMycelium } from 'https://ganti.github.io/mycelium.js/mycelium.js';
-  createMycelium(document.getElementById('hero'));
+  import { createMycelium } from "https://ganti.github.io/mycelium.js/mycelium.js";
+  createMycelium(document.getElementById("hero"));
 </script>
 ```
 
@@ -69,37 +69,75 @@ The API is not stable yet, and the site always serves the latest version. To kee
 </div>
 ```
 
-The embed code uses `attachMusic(m, audio, config, { autoplay })` from `audio.js` on the playground's site, which analyses the track and follows `audio.currentTime`. With `autoplay` (the default) the music starts at once, or on the visitor's first click or key press if the browser blocks that. With `autoplay: false` your site calls `audio.play()` and `pause()`. If the source is still `YOUR-SONG.mp3`, a message on the mycelium says no song is set. It returns a handle: `ready` rejects if the track fails to load (the mycelium keeps running), and `detach()` stops the music. Setting `audio.src` re-analyses.
+The embed code calls `attachMusic` from `audio.js` on the playground's site. It analyses the track and follows `audio.currentTime`, so seeking and pausing just work.
+
+`attachMusic(m, audio, config?, options?)`:
+
+| Argument  | Required | What it is                                                                                                                                                                                                                        |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `m`       | yes      | The mycelium, as `createMycelium` returns it.                                                                                                                                                                                     |
+| `audio`   | yes      | An `<audio>` (or `<video>`) element. Setting its `src` later analyses the new track.                                                                                                                                              |
+| `config`  | no       | Which parts of the music drive what. Copy it from the embed code rather than writing it by hand. Left out, bursts follow the beat, pulses the notes, and the glow, size and hue of the dots follow loudness, bass and brightness. |
+| `options` | no       | `{ autoplay }`: `true` (the default) starts the music at once, or on the visitor's first click or key press if the browser blocks that. `false` leaves `audio.play()` and `pause()` to your site.                                 |
+
+It returns a handle; keep it (`const music = attachMusic(…)`) to use it. `music.ready` is a promise that fails if the track cannot load or no song is set (the mycelium keeps running without music), and `music.detach()` stops following the music. While the source is still `YOUR-SONG.mp3`, a message on the mycelium says no song is set.
 
 ## Options
 
-All options are optional. Live options can change while it runs, with `set()`; the others take effect on `regrow()`.
+`createMycelium(container, options?)`
 
-| Option                                     | Default                         | Live           | What it does                                                                                                                                                                                                                                           |
-| ------------------------------------------ | ------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `seed`                                     | random                          | via `regrow()` | Which mycelium grows. The same seed always grows the same one.                                                                                                                                                                                         |
-| `from`                                     | `[0.5, 1]`                      | no             | Where it starts, as `[x, y]` across the container: `[0, 0]` is the top left, `[1, 1]` the bottom right. Not used when `grows` is `'inward'`.                                                                                                           |
-| `to`                                       | `[0.5, 0]`, inward `[0.5, 0.5]` | no             | Where it grows to. It stops once it gets that far. Inward, it is the point the tips grow toward. Not used when growth is radial.                                                                                                                       |
-| `spread`                                   | `0.35`                          | no             | How wide it fans out, from narrow (0) to every direction (1).                                                                                                                                                                                          |
-| `grows`                                    | by `spread`                     | no             | `'toward'`, `'radial'` or `'inward'`. Inward: the tips start at random spots on the edge and grow toward `to`; near it they join a neighbour (or, with `fusion` 0, stop short of it). `from` is not used. `spread: 1` is radial, also with `'toward'`. |
-| `targets`                                  | `'one'`                         | no             | Inward only: `'one'` aims every tip at `to`, `'random'` gives each starting tip its own random target.                                                                                                                                                 |
-| `tips`                                     | `3`                             | no             | How many hyphae start growing, 1 to 12.                                                                                                                                                                                                                |
-| `growth`                                   | `0.5`                           | yes            | How fast it grows, from slow (0) to fast (1).                                                                                                                                                                                                          |
-| `branching`                                | `0.35`                          | yes            | How much it branches, from no side branches (0) to many (1).                                                                                                                                                                                           |
-| `tipSpeed`, `branchSpacing`, `branchAngle` | from `growth` / `branching`     | yes            | Fine control instead of `growth` and `branching`: pixels per second, pixels between branches, branch angle (30° to 90°).                                                                                                                               |
-| `fusion`                                   | `0.5`                           | yes            | How often hyphae that meet join instead of crossing, from never (0) to always (1).                                                                                                                                                                     |
-| `density`                                  | `0.5`                           | yes            | How many nuclei stream through, from hardly any (0) to crowded (1).                                                                                                                                                                                    |
-| `renewal`                                  | `0`                             | yes            | How fast old side branches fade away and grow back, from never (0) to fast (1).                                                                                                                                                                        |
-| `fps`                                      | `30`                            | yes            | Frames drawn per second, 10 to 60. Fewer save battery; the motion keeps its speed.                                                                                                                                                                     |
-| `drift`                                    | `true`                          | yes            | Lets the look wander slowly on its own (see [Modulation](#modulation)). `false` keeps it steady.                                                                                                                                                       |
-| `autoBursts`                               | `false`                         | yes            | Fires a burst now and then on its own, about every 7 seconds.                                                                                                                                                                                          |
-| `theme`                                    | `'cyan'`                        | yes            | Nucleus color, `'cyan'` or `'green'`.                                                                                                                                                                                                                  |
-| `colors`                                   | from `theme`                    | yes            | Your own colors, see [Your own theme](#your-own-theme).                                                                                                                                                                                                |
-| `ground`                                   | `'glow'`                        | yes            | How 2–4 background colors move: `'glow'`, a wide drifting light; `'lamp'`, a light pool over grime; `'trails'`, dark root paths.                                                                                                                       |
-| `groundMotion`                             | `5`                             | yes            | How fast the ground drifts, 0 (still) to 20.                                                                                                                                                                                                           |
-| `scale`                                    | `1`                             | no             | Size of everything (hyphae, nuclei, spacing, speed), from a quarter (0.25) to four times (4).                                                                                                                                                          |
-| `zoom`                                     | `1`                             | yes            | Zooms into the network, 1 to 8 times, and keeps it sharp.                                                                                                                                                                                              |
-| `focus`                                    | `[0.5, 0.5]`                    | yes            | The point to zoom into, as `[x, y]` like `from`.                                                                                                                                                                                                       |
+- `container` is **required**: the element to fill, such as a `div`. Give it a size; the mycelium covers it and sits behind its content.
+- `options` is optional, and so is every option in it. Anything left out takes the default below.
+
+**Live** options can change while it runs, with `set()`. The others are fixed once it starts: to change them, call `destroy()` and `createMycelium()` again. The playground's embed code always writes out every option, with the playground's own defaults, so it looks the same everywhere.
+
+### Shape
+
+| Option    | Type                               | Range        | Default                         | Live | What it does                                                                                                                                                                                                             |
+| --------- | ---------------------------------- | ------------ | ------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `seed`    | number                             | 0 to 2³² − 1 | random                          | no   | Which mycelium grows. The same seed always grows the same one; read the one in use from `m.seed`.                                                                                                                        |
+| `grows`   | `'toward'`, `'radial'`, `'inward'` |              | `'toward'`                      | no   | Toward: from `from` to `to`. Radial: out from `from` in every direction. Inward: from `tips` random spots around the edges toward `to`, stopping in a ragged ring around it. With `'toward'`, `spread: 1` is radial too. |
+| `from`    | `[x, y]`                           | 0–1 each     | `[0.5, 1]` (bottom middle)      | no   | Where it starts, across the container: `[0, 0]` is the top left, `[1, 1]` the bottom right. Not used inward.                                                                                                             |
+| `to`      | `[x, y]`                           | 0–1 each     | `[0.5, 0]`, inward `[0.5, 0.5]` | no   | The point the threads grow toward. They stop, a little ragged, along a line through it; put it on an edge to let them grow off the edge. Not used radial.                                                                |
+| `targets` | `'one'`, `'random'`                |              | `'one'`                         | no   | Inward only: every thread heads for `to`, or each for its own random point.                                                                                                                                              |
+| `spread`  | number                             | 0–1          | `0.35`                          | no   | How far the threads stray from the straight path: 0 a narrow stream, 1 every direction.                                                                                                                                  |
+| `tips`    | number                             | 1–12         | `3`                             | no   | How many threads set off at the start. More fill the space faster.                                                                                                                                                       |
+| `scale`   | number                             | 0.25–4       | `1`                             | no   | The size of everything: thread width, dots, the distances between branches, and speed. Unlike `zoom`, it grows a new network.                                                                                            |
+
+### Growth
+
+| Option          | Type    | Range    | Default           | Live | What it does                                                                                                                                      |
+| --------------- | ------- | -------- | ----------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instant`       | boolean |          | `false`           | no   | `true` shows the threads fully grown at once, and the dots flow in from the start. It costs a short pause on load, about 0.1 s on a large screen. |
+| `growth`        | number  | 0–1      | `0.5`             | yes  | How fast the threads grow, from a slow creep (0) to fast (1).                                                                                     |
+| `tipSpeed`      | number  | 4 and up | from `growth`: 90 | yes  | The growth speed in pixels per second (at `scale` 1). Overrides `growth`.                                                                         |
+| `branching`     | number  | 0–1      | `0.35`            | yes  | How bushy it gets, from no side branches (0) to many (1).                                                                                         |
+| `branchSpacing` | number  | 4 and up | from `branching`  | yes  | Pixels between side branches (at `scale` 1); smaller is bushier. Overrides `branching`.                                                           |
+| `branchAngle`   | number  | 30–90    | from `branching`  | yes  | The angle side branches grow out at, in degrees; 90 is straight out to the side. Overrides `branching`.                                           |
+| `fusion`        | number  | 0–1      | `0.5`             | yes  | What a thread does when it meets another: cross over it (0) or join it and close a loop (1). Joins glow. Changes only meetings to come.           |
+| `renewal`       | number  | 0–1      | `0`               | yes  | How fast old side branches fade away and grow back, as in a living fungus. 0 keeps everything.                                                    |
+
+### Dots and motion
+
+| Option       | Type    | Range | Default | Live | What it does                                                                                                                             |
+| ------------ | ------- | ----- | ------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `density`    | number  | 0–1   | `0.5`   | yes  | How many dots (nuclei) stream through the threads, from none (0) to a crowd (1).                                                         |
+| `drift`      | boolean |       | `true`  | yes  | The dots' speed, shine, size, grouping and number wander slowly on their own (see [Modulation](#modulation)). `false` keeps them steady. |
+| `autoBursts` | boolean |       | `false` | yes  | A burst fires on its own every few seconds, and holds off for 10 s after one you fire.                                                   |
+| `fps`        | number  | 10–60 | `30`    | yes  | Frames drawn per second. Fewer save battery; the motion keeps its speed and only looks less smooth.                                      |
+
+### Look
+
+| Option         | Type                           | Range    | Default      | Live | What it does                                                                                                                                                      |
+| -------------- | ------------------------------ | -------- | ------------ | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `theme`        | `'cyan'`, `'green'`            |          | `'cyan'`     | yes  | The color of the dots and the background. The threads stay red unless you set `colors`.                                                                           |
+| `colors`       | object                         |          | from `theme` | yes  | Your own colors, see [Your own theme](#your-own-theme).                                                                                                           |
+| `ground`       | `'glow'`, `'lamp'`, `'trails'` |          | `'glow'`     | yes  | The pattern a background of 2–4 colors makes: `'glow'` a wide, softly drifting light; `'lamp'` a pool of light over dark grime; `'trails'` faint dark root paths. |
+| `groundMotion` | number                         | 0–20     | `5`          | yes  | How fast that background drifts: 0 holds it still, 5 is slow, 20 races.                                                                                           |
+| `zoom`         | number                         | 1–8      | `1`          | yes  | Magnifies the picture and keeps it sharp.                                                                                                                         |
+| `focus`        | `[x, y]`                       | 0–1 each | `[0.5, 0.5]` | yes  | The point the zoom centres on, counted like `from`. Near the edges the view stops at the edge.                                                                    |
+
+Values outside a range are clamped to it, and values of the wrong type fall back to the default. A `seed` is wrapped into its range; a `scale` of 0 or less means 1.
 
 ## Your own theme
 
@@ -108,25 +146,25 @@ Pass `colors` with any CSS colors. Leave one out and it keeps the theme's color.
 ```js
 createMycelium(document.getElementById('hero'), {
   colors: {
-    hypha: '#c2410c', // the tubes
-    border: '#000000', // the dark edge their walls fade into
-    tip: '#ff7a1a', // the growing tips
-    nucleus: '#ffe0b0', // the nuclei streaming through
-    glow: '#ffb04a', // where hyphae fuse
+    hypha: '#c2410c', // the threads
+    border: '#000000', // the dark outline of each thread and its faint halo
+    tip: '#ff7a1a', // the growing ends
+    nucleus: '#ffe0b0', // the dots streaming through, and bursts
+    glow: '#ffb04a', // the glow where threads join
     background: ['#0a0605', '#2a1410', '#3f1f14'], // behind it all
   },
 });
 ```
 
-`background` is a list of 1 to 4 colors. One color is a plain background; `['transparent']` lets your page show through, which suits dark pages: the glow adds light and fades out on light ones. Two to four colors, deepest first, make a ground that drifts slowly behind the network (see `ground`). The other colors should be opaque.
+`background` is a list of 1 to 4 colors. One color is a plain background; `['transparent']` lets your page show through, which suits dark pages (the glows add light, so they fade out on light ones). Two to four colors, darkest first, make a background that drifts slowly behind the network (see `ground`). The other colors should be opaque. `border` is black unless you set it; on a light page, pick something close to your background.
 
 ## API
 
 `createMycelium(container, options?)` returns:
 
-- `burst(strength?)`: a wave from the start point that sends the nuclei rushing outward in a bright packet. Strength from 0 to 1, default 0.5.
-- `modulate(values)`: drives the look, see [Modulation](#modulation).
-- `modulation`: the current values of everything `modulate()` drives.
+- `burst(strength?)`: a bright wave of dots rushing out from where the threads started. Strength from 0 to 1, default 0.5.
+- `modulate(values)`: changes the look while it runs, see [Modulation](#modulation).
+- `modulation`: the current values of everything `modulate()` changes.
 - `set(options)`: changes live options without regrowing. New `colors` replace the earlier ones.
 - `regrow(seed?)`: starts over, with the same seed if you leave it out.
 - `pause()`, `resume()`, `destroy()`.
@@ -135,28 +173,31 @@ createMycelium(document.getElementById('hero'), {
 
 ## Modulation
 
-`modulate(values)` changes the look while it runs, for example from audio levels. It takes any of these keys. CVs hold their value until you change it; gates fire once.
+`modulate(values)` changes the look while it runs, for example from beats or audio levels. It takes two kinds of keys:
 
-| Key           | Kind | From 0 to 1                                                                           | At rest              |
-| ------------- | ---- | ------------------------------------------------------------------------------------- | -------------------- |
-| `flow`        | CV   | Nucleus speed, from a third of normal to double                                       | 0.5, normal speed    |
-| `glow`        | CV   | Nucleus glow, from normal to full                                                     | 0                    |
-| `hue`         | CV   | Shifts the nuclei, tips and glows from −40° to +40°                                   | 0.5, no shift        |
-| `swell`       | CV   | Nucleus size, from normal to half again as big                                        | 0                    |
-| `cluster`     | CV   | Nuclei from evenly spread to bunched together                                         | 0.5                  |
-| `density`     | CV   | Number of nuclei, from hardly any to crowded; drift only lowers it, by up to 0.2      | the `density` option |
-| `burst`       | gate | Fires a burst; the value sets its strength                                            |                      |
-| `pulse`       | gate | Cluster jumps to 0.6, swell to 0.2, and both ease back over 1.5 s, like a breath      |                      |
-| `pulseBranch` | gate | The nuclei in a random fifth to third of the branches glow and swell briefly          |                      |
-| `flash`       | gate | A random fifth to third of the junctions (fusions, branch points, crossings) light up |                      |
+- **Levels** (synth people: CVs) take a number from 0 to 1 and stay there, like a knob.
+- **Triggers** (gates) fire once, like a drum hit; the number sets how hard.
+
+| Key           | Kind    | What 0 to 1 does                                                                       | Default              | Drifts             |
+| ------------- | ------- | -------------------------------------------------------------------------------------- | -------------------- | ------------------ |
+| `flow`        | level   | How fast the dots stream, from a third of normal to double                             | 0.5, normal          | yes                |
+| `glow`        | level   | How much the dots shine, from normal to full glow                                      | 0                    | yes                |
+| `hue`         | level   | Turns the colors of the dots, tips and join glows around the color wheel, −40° to +40° | 0.5, no change       | no                 |
+| `swell`       | level   | How big the dots are, from normal to half again as big                                 | 0                    | yes                |
+| `cluster`     | level   | Dots evenly spaced (0) or bunched into groups (1)                                      | 0.5                  | yes                |
+| `density`     | level   | How many dots, like the `density` option                                               | the `density` option | yes, only below it |
+| `burst`       | trigger | A bright wave of dots rushing out from where the threads started                       |                      |                    |
+| `pulse`       | trigger | The dots bunch up and grow for a moment, then relax over 1.5 s, like a breath          |                      |                    |
+| `pulseBranch` | trigger | The dots in a random fifth to third of the branches light up and grow briefly          |                      |                    |
+| `flash`       | trigger | A random fifth to third of the points where threads join, branch or cross light up     |                      |                    |
 
 ```js
 m.modulate({ flow: 0.7, glow: bass, burst: kick ? 1 : 0 });
 m.modulate({ flow: null }); // flow goes back to drifting
 ```
 
-- A number from 0 to 1 holds a CV there; `null` hands it back to the drift. `modulate(null)` hands back all of them. Changes ease in.
-- Each call with a gate above 0 fires it once, at that strength.
+- A number holds a level there until you change it. With `drift` on, the levels you have not set wander slowly on their own. `null` hands one back: to drifting, or to its default when `drift` is off (and always for `hue`). `modulate(null)` hands back all of them. Changes ease in.
+- Each call with a trigger above 0 fires it once, at that strength; `true` is 1. Hits closer together than a frame merge into one, and flashes come at most three a second. A `burst` trigger at 1 equals `burst(0.5)`, so `burst()` can go twice as strong.
 - Calling it every frame is fine: it allocates nothing.
 
 ## Development
