@@ -769,12 +769,16 @@ export function createGrowth(
               Math.max(sin, 0.15)
             : 0),
       );
-      // under: the hit hypha's pieces within the bridge's reach must exist before it is drawn;
-      // the reach (w/2 + 2 wall)/sin + wall at the widest w (×1.15 variation, +30 % thickening)
+      // the hit hypha's pieces within the bridge's reach must exist before it is drawn; the
+      // reach along either hypha at the widest widths (×1.15 variation, +30 % thickening)
       hostEnd.push(
         g.segPos[u] -
           Math.hypot(x - g.nodeX[g.segB[u]], y - g.nodeY[g.segB[u]]) +
-          (0.75 * g.segWidth[over] + 3 * p.scale) / Math.max(sin, 0.15) +
+          (0.75 *
+            (g.segWidth[over] + g.segWidth[u]) *
+            (1 + Math.sqrt(1 - Math.min(sin, 1) ** 2)) +
+            3 * p.scale) /
+            Math.max(sin, 0.3) +
           2 * p.scale,
       );
       pending.push(c);
@@ -1286,19 +1290,19 @@ export function createGrowth(
     let k = 0;
     for (const c of pending) {
       const top = g.segHypha[g.crossOver[c]];
+      const under = g.segHypha[g.crossUnder[c]];
       const down = g.crossDown[c] === 1;
-      const grower = down ? g.segHypha[g.crossUnder[c]] : top;
+      const grower = down ? under : top;
+      const hit = down ? top : under;
       if (
-        (grower === h || (down && top === h)) &&
+        (grower === h || hit === h) &&
         past(grower, crossEnd[c]) &&
-        (!down || past(top, hostEnd[c]))
+        past(hit, hostEnd[c])
       ) {
         // a stop on resize (tests only; the library redraws instead) hands an older segment on:
-        // going under, the holder must be newer than both tubes' pieces
+        // the holder must be newer than both tubes' pieces
         const by =
-          down && s < g.segA.length - 1
-            ? Math.max(s, newest(grower), newest(top))
-            : s;
+          s < g.segA.length - 1 ? Math.max(s, newest(grower), newest(hit)) : s;
         g.overlayNext[c] = g.segOverlay[by];
         g.segOverlay[by] = c;
       } else pending[k++] = c;
