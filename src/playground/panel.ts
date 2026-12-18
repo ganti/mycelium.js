@@ -610,7 +610,7 @@ export function createPanel(
           'div',
           { className: `sw${filled ? '' : none ? ' none' : ' empty'}` },
           s,
-          filled || none ? '' : icon('plus'),
+          filled ? '' : icon('plus'),
           h('span', {
             className: 'cap',
             // one color, or none: the full word; with more, bg 1–4 fit under the swatch

@@ -226,6 +226,8 @@ describe('panel F structure', () => {
       'sw empty',
     ]);
     expect(slots()[0].querySelector('.cap')?.textContent).toBe('background');
+    // transparent is no color: its bucket has the + like the empty ones
+    expect(slots().every((x) => x.querySelector('svg'))).toBe(true);
     // an empty bucket adds its pick at the end
     const add = slots()[2].querySelector('input') as HTMLInputElement;
     add.value = '#334455';

@@ -360,8 +360,8 @@
       #mpanel .bgstrip .sw.empty input { border-style: dashed; }
       #mpanel .bgstrip .sw.empty input::-webkit-color-swatch { opacity: 0; }
       #mpanel .bgstrip .sw.empty input::-moz-color-swatch { opacity: 0; }
-      #mpanel .bgstrip .sw.empty > svg { position: absolute; top: 5px; left: 50%; translate: -50% 0; color: var(--text-3); pointer-events: none; }
-      #mpanel .bgstrip .sw.empty:hover > svg { color: var(--text-1); }
+      #mpanel .bgstrip .sw:is(.empty, .none) > svg { position: absolute; top: 5px; left: 50%; translate: -50% 0; color: var(--text-3); pointer-events: none; }
+      #mpanel .bgstrip .sw:is(.empty, .none):hover > svg { color: var(--text-1); }
       /* no background colors: the first bucket shows the checkerboard */
       #mpanel .bgstrip .sw.none input { background: repeating-conic-gradient(#3a3a3a 0 25%, #222 0 50%) 0 0 / 10px 10px; }
       #mpanel .bgstrip .sw.none input::-webkit-color-swatch { opacity: 0; }
