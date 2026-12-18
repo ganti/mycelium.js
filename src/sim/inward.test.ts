@@ -116,6 +116,16 @@ describe('inward growth', () => {
     expect(g.tips.length).toBe(n);
   });
 
+  it('ageing starts for every seed', () => {
+    for (const params of [inward, { ...inward, targets: 'random' as const }])
+      for (let seed = 1; seed <= 8; seed++) {
+        const g = createGrowth({ ...params, renewal: 1 }, createRandom(seed));
+        for (let i = 0; i < 60 * 400 && g.dying.length === 0; i++)
+          g.step(1 / 60);
+        expect(g.dying.length, `seed ${seed}`).toBeGreaterThan(0);
+      }
+  }, 60000);
+
   it('compaction keeps the roots', () => {
     const g = createGrowth({ ...inward, renewal: 1 }, createRandom(1));
     for (let i = 0; i < 60 * 3000 && g.compactions < 2; i++) g.step(1 / 60);
@@ -200,46 +210,49 @@ describe('random targets', () => {
     );
   });
 
-  it('renewal', () => {
-    // seed 1 never ages: its trunks leave too little room for regrowth
-    const seed = 2;
-    const g = createGrowth({ ...scatter, renewal: 1 }, createRandom(seed));
-    const at = places(seed);
-    // per hypha key: the root index of its order-0 ancestor, recorded at birth while the parent lives
-    const tipOf = new Map<number, number>();
-    let after = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < 60 * 3000 && g.compactions < 2; i++) {
-      g.step(STEP);
-      if (g.compactions === 1 && after === Number.POSITIVE_INFINITY)
-        after = Math.max(...g.hyphaKey) + 1;
-      for (let h = 0; h < g.hyphaKey.length; h++) {
-        const k = g.hyphaKey[h];
-        if (tipOf.has(k)) continue;
-        const ps = g.hyphaParentSeg[h];
-        tipOf.set(
-          k,
-          ps < 0 ? k : (tipOf.get(g.hyphaKey[g.segHypha[ps]]) as number),
-        );
+  // seed 3 regrows a short hypha aimed at empty space, away from its target
+  it.each([1, 2])(
+    'renewal (seed %i)',
+    (seed) => {
+      const g = createGrowth({ ...scatter, renewal: 1 }, createRandom(seed));
+      const at = places(seed);
+      // per hypha key: the root index of its order-0 ancestor, recorded at birth while the parent lives
+      const tipOf = new Map<number, number>();
+      let after = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < 60 * 3000 && g.compactions < 2; i++) {
+        g.step(STEP);
+        if (g.compactions === 1 && after === Number.POSITIVE_INFINITY)
+          after = Math.max(...g.hyphaKey) + 1;
+        for (let h = 0; h < g.hyphaKey.length; h++) {
+          const k = g.hyphaKey[h];
+          if (tipOf.has(k)) continue;
+          const ps = g.hyphaParentSeg[h];
+          tipOf.set(
+            k,
+            ps < 0 ? k : (tipOf.get(g.hyphaKey[g.segHypha[ps]]) as number),
+          );
+        }
       }
-    }
-    expect(g.compactions).toBe(2);
-    assertGraph(g);
-    expect(g.roots).toBe(6);
-    let checked = 0;
-    for (let h = 0; h < g.hyphaKey.length; h++) {
-      if (g.hyphaKey[h] < after || g.hyphaAlive[h] || g.hyphaDeath[h] >= 0)
-        continue;
-      const { tx, ty } = at[tipOf.get(g.hyphaKey[h]) as number];
-      const [a, b] = ends(g, h);
-      const start = Math.hypot(g.nodeX[a] - tx, g.nodeY[a] - ty);
-      const end = Math.hypot(g.nodeX[b] - tx, g.nodeY[b] - ty);
-      expect(
-        end < start || end < INWARD_FLOOR + INWARD_STOP * start + SEG_STEP,
-      ).toBe(true);
-      checked++;
-    }
-    expect(checked).toBeGreaterThan(0);
-  }, 120000);
+      expect(g.compactions).toBe(2);
+      assertGraph(g);
+      expect(g.roots).toBe(6);
+      let checked = 0;
+      for (let h = 0; h < g.hyphaKey.length; h++) {
+        if (g.hyphaKey[h] < after || g.hyphaAlive[h] || g.hyphaDeath[h] >= 0)
+          continue;
+        const { tx, ty } = at[tipOf.get(g.hyphaKey[h]) as number];
+        const [a, b] = ends(g, h);
+        const start = Math.hypot(g.nodeX[a] - tx, g.nodeY[a] - ty);
+        const end = Math.hypot(g.nodeX[b] - tx, g.nodeY[b] - ty);
+        expect(
+          end < start || end < INWARD_FLOOR + INWARD_STOP * start + SEG_STEP,
+        ).toBe(true);
+        checked++;
+      }
+      expect(checked).toBeGreaterThan(0);
+    },
+    60000,
+  );
 });
 
 const STEP = 1 / 60;

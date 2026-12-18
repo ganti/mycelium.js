@@ -480,6 +480,12 @@ export function createGrowth(
     budget = (0.0065 * p.width * p.height) / p.scale;
     // before completion the budget gates budding; after it, the living length at completion
     target = fill > 0 ? (1 - 0.35 * p.renewal) * fill * budget : budget;
+    // inward trunks span most of the frame: keep a fifth of the side length so ageing can start
+    if (inward && fill > 0)
+      target = Math.max(
+        target,
+        trunkLen + 2 * AGE_MARGIN * (fill * budget - trunkLen),
+      );
   }
 
   function scheduleDeath() {
@@ -635,7 +641,7 @@ export function createGrowth(
     if (
       g.time >= nextDeath &&
       p.branchSpacing < 1e9 &&
-      target > trunkLen + AGE_MARGIN * fill * budget
+      target > trunkLen + AGE_MARGIN * (fill * budget - (inward ? trunkLen : 0))
     )
       age();
     if (gate && ++regrowTick >= REGROW_EVERY) {
