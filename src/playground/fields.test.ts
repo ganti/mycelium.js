@@ -20,6 +20,15 @@ import { EXTRA } from './themes';
 const exp = Object.keys(EXTRA)[0];
 
 describe('toOptions', () => {
+  it('passes inward and random targets; inward heads for the centre', () => {
+    const v = { seed: 1, grows: 'inward', targets: 'random' };
+    expect(decodeHash(encodeHash(v))).toEqual(v);
+    expect(toOptions(v)).toMatchObject({ grows: 'inward', targets: 'random' });
+    expect(toOptions({ seed: 1, grows: 'inward' }).to).toEqual([0.5, 0.5]);
+    expect(toOptions({ seed: 1, grows: 'inward', to: [1, 0] }).to).toEqual([
+      1, 0,
+    ]);
+  });
   it('passes the playground defaults for unset fields, nothing for auto fields', () => {
     expect(toOptions({ seed: 7 })).toEqual({
       seed: 7,
@@ -41,6 +50,8 @@ describe('toOptions', () => {
       zoom: 1,
       focus: [0.5, 0.5],
     });
+    expect(toOptions({ seed: 1 })).not.toHaveProperty('grows');
+    expect(toOptions({ seed: 1 })).not.toHaveProperty('targets');
     expect(toOptions({ seed: 7, drift: 1, autoBursts: 1 })).toMatchObject({
       drift: true,
       autoBursts: true,
@@ -304,6 +315,8 @@ describe('sidebar F field table', () => {
       ['from', 'Shape'],
       ['to', 'Shape'],
       ['spread', 'Shape'],
+      ['grows', 'Shape'],
+      ['targets', 'Shape'],
       ['tips', 'Shape'],
       ['growth', 'Speed'],
       ['tipSpeed', 'Speed'],

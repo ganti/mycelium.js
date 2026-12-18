@@ -22,6 +22,11 @@ const cfg = (cv: string) =>
   });
 
 describe('embedCode', () => {
+  it('carries inward growth', () => {
+    expect(embedCode({ seed: 1, grows: 'inward' }, null, h)).toContain(
+      '"grows": "inward"',
+    );
+  });
   it('carries every option', () => {
     const v = decodeHash('seed=7&growth=0.8&theme=ember');
     const s = embedCode(v, null, h);

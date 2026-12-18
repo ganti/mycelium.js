@@ -144,6 +144,8 @@ const panel = createPanel(v, {
       delete v.from;
       delete v.to;
       delete v.spread;
+      delete v.grows;
+      delete v.targets;
       if (Math.random() < 0.5) {
         const x = Math.round(Math.random());
         const y = Math.round(Math.random());

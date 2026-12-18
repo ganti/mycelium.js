@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { NEUTRAL_STATE } from '../sim/modulation';
-import { pickerColor } from './fields';
+import { pickerColor, type Values } from './fields';
 import { createPanel } from './panel';
 
 const ev = () => ({
@@ -27,6 +27,11 @@ const btn = (p: { el: HTMLElement }, label: string) =>
   ) as HTMLButtonElement;
 const radio = (p: { el: HTMLElement }, sel: string) =>
   p.el.querySelector(sel) as HTMLInputElement;
+const cell = (p: { el: HTMLElement }, x: number, y: number) =>
+  p.el.querySelectorAll<HTMLButtonElement>('.grid button')[y * 3 + x];
+const pick = (p: { el: HTMLElement }, sel: string) =>
+  radio(p, sel).dispatchEvent(new Event('change'));
+const TOWARD: Values = { seed: 1, from: [0, 1], to: [1, 0], spread: 0.35 };
 
 describe('panel F structure', () => {
   const titles = (p: { el: HTMLElement }) =>
@@ -55,15 +60,25 @@ describe('panel F structure', () => {
     p.setTier(0);
     expect(heads(p)).toEqual(['Shape', 'Speed', 'Branches', 'Seed']);
   });
-  it('radial shows Start alone; toward shows both grids and Spread', () => {
-    const p = createPanel({ seed: 1 }, ev(), 0);
-    expect(row(p, 'from').classList.contains('alone')).toBe(true);
+  it('one grid: Start and Toward share it, no captions', () => {
+    const p = createPanel(
+      { seed: 1, from: [0, 1], to: [1, 0], spread: 0.35 },
+      ev(),
+      0,
+    );
+    const g = p.el.querySelectorAll('details')[1];
+    expect(g.querySelectorAll('.grid')).toHaveLength(1);
+    expect(p.el.querySelector('.place')).toBeNull();
+    expect(shown(row(p, 'from'))).toBe(false);
     expect(shown(row(p, 'to'))).toBe(false);
-    expect(shown(row(p, 'spread'))).toBe(false);
-    p.refresh({ seed: 1, from: [0, 1], to: [1, 0], spread: 0.35 });
-    expect(row(p, 'from').classList.contains('alone')).toBe(false);
-    expect(shown(row(p, 'to'))).toBe(true);
     expect(shown(row(p, 'spread'))).toBe(true);
+    const grid = g.querySelector('.grid') as HTMLElement;
+    expect(grid.role).toBe('group');
+    expect(grid.ariaLabel).toBe('Start and Toward');
+    const names = [...grid.querySelectorAll('button')].map((b) => b.ariaLabel);
+    expect(names[6]).toBe('bottom left, Start');
+    expect(names[2]).toBe('top right, Toward');
+    expect(names[4]).toBe('center');
   });
   it('Grows is the first row of Growth, without a label', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
@@ -134,19 +149,29 @@ describe('panel F structure', () => {
     const r = row(p, 'background');
     expect(shown(r)).toBe(true);
     expect(shown(row(p, 'colors'))).toBe(false);
-    expect((r.querySelector('button.lbl') as HTMLElement).textContent).toBe('Background');
+    expect((r.querySelector('button.lbl') as HTMLElement).textContent).toBe(
+      'Background',
+    );
     expect(r.querySelector('.cap')).toBeNull();
     const reset = r.querySelector(':scope > .reset') as HTMLButtonElement;
     expect(reset.hidden).toBe(true);
     const c = r.querySelector('input[type=color]') as HTMLInputElement;
     c.value = '#102010';
     c.dispatchEvent(new Event('input'));
-    expect(e.change).toHaveBeenLastCalledWith('colors.background', '#102010', true);
+    expect(e.change).toHaveBeenLastCalledWith(
+      'colors.background',
+      '#102010',
+      true,
+    );
     p.refresh({ seed: 1, 'colors.background': '#102010' });
     expect(reset.hidden).toBe(false);
     expect(r.classList.contains('set')).toBe(true);
     reset.click();
-    expect(e.change).toHaveBeenLastCalledWith('colors.background', undefined, true);
+    expect(e.change).toHaveBeenLastCalledWith(
+      'colors.background',
+      undefined,
+      true,
+    );
   });
 });
 
@@ -229,7 +254,9 @@ describe('one-line slider rows', () => {
     const e = ev();
     const p = createPanel({ seed: 1, growth: 0.3, 'mod.glow': 0.2 }, e, 2);
     for (const k of ['growth', 'mod.glow']) {
-      const s = row(p, k).querySelector('input[type=range]') as HTMLInputElement;
+      const s = row(p, k).querySelector(
+        'input[type=range]',
+      ) as HTMLInputElement;
       s.dispatchEvent(new MouseEvent('dblclick'));
       expect(e.change).toHaveBeenLastCalledWith(k, undefined, true);
     }
@@ -423,9 +450,7 @@ describe('panel', () => {
     const e = ev();
     const p = createPanel({ seed: 1, 'colors.glow': '#ff8800' }, e, 0);
     expect(shown(row(p, 'theme').querySelector('.edited'))).toBe(true);
-    radio(p, 'input[name="pos-from"][value="0,0"]').dispatchEvent(
-      new Event('change'),
-    );
+    cell(p, 0, 0).click();
     expect(e.change).toHaveBeenLastCalledWith('from', [0, 0], true);
   });
   it('only the theme row shows edited; themes read as words', () => {
@@ -588,5 +613,142 @@ describe('panel', () => {
     p.meter({ ...NEUTRAL_STATE, flow: 0.8, glow: 0.9 });
     expect(r('mod.flow').value).toBe('0.8');
     expect(r('mod.glow').value).toBe('0.2');
+  });
+});
+
+describe('Start/Toward grid', () => {
+  const v = (x: Values = {}): Values => ({ ...TOWARD, ...x });
+  const arrows = (p: { el: HTMLElement }) =>
+    [...p.el.querySelectorAll('.grid svg g path')] as SVGPathElement[];
+  it('keyboard: one tab stop, arrows move focus, Enter clicks', () => {
+    const e = ev();
+    const p = createPanel(v(), e, 0);
+    document.body.append(p.el);
+    const bs = [...p.el.querySelectorAll<HTMLButtonElement>('.grid button')];
+    expect(bs.filter((b) => b.tabIndex === 0)).toHaveLength(1);
+    bs[0].focus();
+    bs[0].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    );
+    expect(document.activeElement).toBe(bs[1]);
+    expect(bs.filter((b) => b.tabIndex === 0)).toEqual([bs[1]]);
+    expect(e.change).not.toHaveBeenCalled();
+    bs[1].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    expect(e.change).toHaveBeenCalledWith('from', [0.5, 0], true);
+    p.el.remove();
+  });
+  it('click order in toward: Start, then Toward, then Start again', () => {
+    const e = ev();
+    const p = createPanel(v(), e, 0);
+    cell(p, 0, 1).click();
+    expect(e.change).toHaveBeenLastCalledWith('from', [0, 0.5], true);
+    p.refresh(v({ from: [0, 0.5] }));
+    cell(p, 1, 0).click();
+    expect(e.change).toHaveBeenLastCalledWith('to', [0.5, 0], true);
+    p.refresh(v({ from: [0, 0.5], to: [0.5, 0] }));
+    cell(p, 2, 2).click();
+    expect(e.change).toHaveBeenLastCalledWith('from', [1, 1], true);
+    p.refresh(v({ from: [1, 1], to: [0.5, 0] }));
+    e.change.mockClear();
+    cell(p, 2, 2).click(); // Start's own cell as Toward
+    expect(e.change).not.toHaveBeenCalled();
+    cell(p, 0, 0).click();
+    expect(e.change).toHaveBeenLastCalledWith('from', [0, 0], true);
+  });
+  it('radial and inward clicks', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 0);
+    cell(p, 0, 0).click();
+    cell(p, 2, 2).click();
+    expect(e.change.mock.calls.map((c) => c[0])).toEqual(['from', 'from']);
+    e.change.mockClear();
+    p.refresh(v({ grows: 'inward' }));
+    cell(p, 0, 0).click();
+    cell(p, 2, 2).click();
+    expect(e.change.mock.calls.map((c) => c[0])).toEqual(['to', 'to']);
+    e.change.mockClear();
+    p.refresh(v({ grows: 'inward', targets: 'random' }));
+    cell(p, 0, 0).click();
+    expect(e.newSeed).toHaveBeenCalledOnce();
+    expect(e.change).not.toHaveBeenCalled();
+  });
+  it('arrow: one in toward, eight rays in radial inside the grid, none on one point', () => {
+    const p = createPanel(v(), ev(), 0);
+    expect(arrows(p)).toHaveLength(1);
+    expect(arrows(p)[0].getAttribute('marker-end')).toMatch(/^url\(#/);
+    p.refresh({ seed: 1 });
+    expect(arrows(p)).toHaveLength(8);
+    const box = (p.el.querySelector('.grid svg') as SVGSVGElement)
+      .getAttribute('viewBox')
+      ?.split(' ')
+      .map(Number) as number[];
+    for (const a of arrows(p))
+      for (const [x, y] of (
+        a.getAttribute('d')?.match(/-?[\d.]+ -?[\d.]+/g) ?? []
+      ).map((m) => m.split(' ').map(Number))) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x).toBeLessThanOrEqual(box[2]);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThanOrEqual(box[3]);
+      }
+    p.refresh(v({ to: [0, 1] }));
+    expect(arrows(p)).toHaveLength(0);
+    p.refresh(v({ grows: 'inward', to: [0.5, 0.5] }));
+    expect(arrows(p)).toHaveLength(6);
+    p.refresh(v({ grows: 'inward', targets: 'random', tips: 3 }));
+    expect(arrows(p)).toHaveLength(3);
+    expect(p.el.querySelectorAll('.grid svg g circle')).toHaveLength(3);
+  });
+  it('Grows presets: inward heads for the centre; toward and radial leave it', () => {
+    const e = ev();
+    const p = createPanel(v({ spread: 0.6 }), e, 0);
+    pick(p, 'input[name=grows][value=inward]');
+    expect(e.change.mock.calls).toEqual([
+      ['grows', 'inward', true],
+      ['to', [0.5, 0.5], true],
+      ['spread', 0.6, true],
+    ]);
+    for (const m of ['toward', 'radial']) {
+      p.refresh(v({ grows: 'inward', targets: 'random', to: [0.5, 0.5] }));
+      e.change.mockClear();
+      pick(p, `input[name=grows][value=${m}]`);
+      expect(e.change).toHaveBeenCalledWith('grows', undefined, true);
+      expect(e.change).toHaveBeenCalledWith('targets', undefined, true);
+    }
+  });
+  it('the target switch shows only in inward', () => {
+    const e = ev();
+    const p = createPanel(v(), e, 0);
+    expect(shown(radio(p, 'input[name=targets]'))).toBe(false);
+    p.refresh(v({ grows: 'inward' }));
+    expect(shown(radio(p, 'input[name=targets]'))).toBe(true);
+    expect(radio(p, 'input[name=grows][value=inward]').checked).toBe(true);
+    expect(radio(p, 'input[name=targets][value=one]').checked).toBe(true);
+    expect(
+      radio(p, 'input[name=targets][value=random]').parentElement?.textContent,
+    ).toBe('Random targets');
+    pick(p, 'input[name=targets][value=random]');
+    expect(e.change).toHaveBeenLastCalledWith('targets', 'random', true);
+    pick(p, 'input[name=targets][value=one]');
+    expect(e.change).toHaveBeenLastCalledWith('targets', undefined, true);
+  });
+  it('inward with spread 1 keeps Spread (inward is never radial)', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    p.refresh({ seed: 1, grows: 'inward', spread: 1 });
+    expect(shown(row(p, 'spread'))).toBe(true);
+    expect(radio(p, 'input[name=grows][value=radial]').checked).toBe(false);
+  });
+  it('Expert has the x/y sliders, no grid; inward hides Start', () => {
+    const p = createPanel(v(), ev(), 2);
+    expect(shown(row(p, 'place'))).toBe(false);
+    for (const k of ['from', 'to']) {
+      expect(shown(row(p, k))).toBe(true);
+      expect(row(p, k).querySelectorAll('input[type=range]')).toHaveLength(2);
+    }
+    p.refresh(v({ grows: 'inward' }));
+    expect(shown(row(p, 'from'))).toBe(false);
+    expect(shown(row(p, 'to'))).toBe(true);
   });
 });

@@ -133,7 +133,7 @@ export const FIELDS: Field[] = [
   {
     key: 'from',
     label: 'Start',
-    help: 'Where the mycelium begins. x runs from 0 (left) to 1 (right), y from 0 (bottom) to 1 (top). In code and in the URL, y counts from the top.',
+    help: 'Where the mycelium begins. x runs from 0 (left) to 1 (right), y from 0 (bottom) to 1 (top). In code and in the URL, y counts from the top. Not used when Grows is inward.',
     tier: 0,
     group: 'shape',
     section: 'Shape',
@@ -144,7 +144,7 @@ export const FIELDS: Field[] = [
   {
     key: 'to',
     label: 'Toward',
-    help: 'The point the growth heads for, like a fungus heading for food; the threads stop once they reach the line through it. Same axes as Start. Not used when Grows is radial.',
+    help: 'The point the growth heads for, like a fungus heading for food. Toward and Inward: the threads stop once they get near it. Same axes as Start. Not used when Grows is radial.',
     tier: 0,
     group: 'shape',
     section: 'Shape',
@@ -156,7 +156,7 @@ export const FIELDS: Field[] = [
     range(
       'spread',
       'Spread',
-      'How far the threads may stray from the straight path to Toward. Low keeps a narrow stream, high fans out wide, and 1 grows in every direction (radial).',
+      'How far the threads may stray from the straight path to Toward. Low keeps a narrow stream, high fans out wide, and 1 grows in every direction (radial; with Inward, the threads wander freely).',
       0,
       'shape',
       false,
@@ -167,11 +167,34 @@ export const FIELDS: Field[] = [
     ),
     'Shape',
   ),
+  // inward and random are the only stored values: toward and radial follow from spread
+  {
+    key: 'grows',
+    label: 'Grows',
+    help: 'How the mycelium grows: toward a point, out in every direction (radial), or in from the edges (inward).',
+    tier: 0,
+    group: 'shape',
+    section: 'Shape',
+    kind: 'select',
+    live: false,
+    choices: ['inward'],
+  },
+  {
+    key: 'targets',
+    label: 'Targets',
+    help: 'Inward only: one shared target, or a random target per thread.',
+    tier: 0,
+    group: 'shape',
+    section: 'Shape',
+    kind: 'select',
+    live: false,
+    choices: ['random'],
+  },
   withSection(
     range(
       'tips',
       'Starting tips',
-      'How many threads set off from the start, 1 to 12. More fill the space faster and more evenly.',
+      'How many threads set off, from the start or, with Inward, from the edge, 1 to 12. More fill the space faster and more evenly.',
       0,
       'shape',
       false,
@@ -417,6 +440,8 @@ export function toOptions(v: Values): MyceliumOptions {
   }
   o.drift = o.drift === 1;
   o.autoBursts = o.autoBursts === 1;
+  // the playground's Toward default is the top edge; inward heads for the centre
+  if (o.grows === 'inward' && !('to' in v)) o.to = [0.5, 0.5];
   o.seed = v.seed;
   const set: Record<string, string> = {};
   for (const k of COLOR_KEYS) {
