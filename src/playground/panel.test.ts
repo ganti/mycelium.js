@@ -27,6 +27,96 @@ const btn = (p: { el: HTMLElement }, label: string) =>
 const radio = (p: { el: HTMLElement }, sel: string) =>
   p.el.querySelector(sel) as HTMLInputElement;
 
+describe('panel F structure', () => {
+  const titles = (p: { el: HTMLElement }) =>
+    [...p.el.querySelectorAll('summary')].map((x) => x.textContent);
+  const heads = (p: { el: HTMLElement }) =>
+    [...p.el.querySelectorAll('h4.sh')]
+      .filter((x) => shown(x as HTMLElement))
+      .map((x) => x.textContent);
+  it('has Look, Growth and Modulation, one open at a time', () => {
+    const p = createPanel({ seed: 1 }, ev(), 2);
+    expect(titles(p)).toEqual(['Look', 'Growth', 'Modulation']);
+    const [look, growth] = p.el.querySelectorAll('details');
+    growth.open = true;
+    growth.dispatchEvent(new Event('toggle'));
+    expect(look.open).toBe(false);
+  });
+  it('splits Growth into sections per level', () => {
+    const p = createPanel(
+      { seed: 1, from: [0, 1], to: [1, 0], spread: 0.35 },
+      ev(),
+      2,
+    );
+    expect(heads(p)).toEqual(['Shape', 'Speed', 'Branches', 'Seed & scale']);
+    p.setTier(1);
+    expect(heads(p)).toEqual(['Shape', 'Speed', 'Branches', 'Seed']);
+    p.setTier(0);
+    expect(heads(p)).toEqual(['Shape', 'Speed', 'Branches']);
+  });
+  it('radial shows Start alone; toward shows both grids and Spread', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    expect(row(p, 'from').classList.contains('alone')).toBe(true);
+    expect(shown(row(p, 'to'))).toBe(false);
+    expect(shown(row(p, 'spread'))).toBe(false);
+    p.refresh({ seed: 1, from: [0, 1], to: [1, 0], spread: 0.35 });
+    expect(row(p, 'from').classList.contains('alone')).toBe(false);
+    expect(shown(row(p, 'to'))).toBe(true);
+    expect(shown(row(p, 'spread'))).toBe(true);
+  });
+  it('Grows is the first row of Growth, without a label', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    const g = p.el.querySelectorAll('details')[1];
+    const first = g.querySelector(':scope > :not(summary)') as HTMLElement;
+    expect(first.dataset.key).toBe('grows');
+    expect(first.querySelector('.lbl')).toBeNull();
+    expect(first.querySelector('[role=radiogroup]')?.ariaLabel).toBe('Grows');
+  });
+  it('Modulation opens with three plain trigger buttons', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    const m = p.el.querySelectorAll('details')[2];
+    const first = m.querySelector(':scope > :not(summary)') as HTMLElement;
+    expect(first.classList.contains('gatebar')).toBe(true);
+    const b = [...first.querySelectorAll('button')];
+    expect(b.map((x) => x.textContent)).toEqual(['Burst', 'Pulse', 'Flash']);
+    expect(b.map((x) => x.title)).toEqual([
+      'Burst (B)',
+      'Pulse (P)',
+      'Flash (F)',
+    ]);
+    expect(p.el.querySelector('kbd')).toBeNull();
+    expect(row(p, 'autoBursts')).toBeNull();
+  });
+  it('Drift is a still / wander switch', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 0);
+    const pick = (c: string) =>
+      radio(p, `input[name=seg-drift][value=${c}]`).dispatchEvent(
+        new Event('change'),
+      );
+    pick('wander');
+    expect(e.change).toHaveBeenLastCalledWith('drift', 1, true);
+    pick('still');
+    expect(e.change).toHaveBeenLastCalledWith('drift', undefined, true);
+  });
+  it('dots the tab that shows hidden set values', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    p.refresh({ seed: 1, tipSpeed: 80 });
+    const dot = () =>
+      [...p.el.querySelectorAll('[role=tab]')].map(
+        (t) => !(t.querySelector('.dot') as HTMLElement).hidden,
+      );
+    expect(dot()).toEqual([false, false, true]);
+    p.setTier(2);
+    expect(dot()).toEqual([false, false, false]);
+  });
+  it('Background is its own row on Simple', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    expect(shown(row(p, 'background'))).toBe(true);
+    expect(shown(row(p, 'colors'))).toBe(false);
+  });
+});
+
 describe('panel', () => {
   it('boots on the level that shows every set value', () => {
     expect(createPanel({ seed: 1, tipSpeed: 80 }, ev()).tier).toBe(2);
@@ -53,21 +143,16 @@ describe('panel', () => {
     vi.useRealTimers();
   });
 
-  it('simple tier hides advanced rows and empty groups', () => {
+  it('simple tier hides advanced rows', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
     expect(shown(row(p, 'theme'))).toBe(true);
     expect(shown(row(p, 'tipSpeed'))).toBe(false);
     expect(shown(row(p, 'density'))).toBe(false);
-    expect(
-      [...p.el.querySelectorAll('details')].find((d) =>
-        d.textContent?.startsWith('Nuclei'),
-      )?.hidden,
-    ).toBe(true);
   });
   it('opens only the Look group; all groups share one accordion name', () => {
     const p = createPanel({ seed: 1 }, ev(), 2);
     const ds = [...p.el.querySelectorAll('details')];
-    expect(ds.map((d) => d.open)).toEqual([true, false, false, false]);
+    expect(ds.map((d) => d.open)).toEqual([true, false, false]);
     expect(new Set(ds.map((d) => d.name))).toEqual(new Set(['mp-group']));
   });
   it('addGroup puts a group after Modulation', () => {
@@ -76,7 +161,7 @@ describe('panel', () => {
     p.addGroup(g);
     expect(g.previousElementSibling?.textContent).toMatch(/^Modulation/);
   });
-  it('the open group stays open across tiers; a hidden one falls back to Look', () => {
+  it('the open group stays open across tiers', () => {
     const p = createPanel({ seed: 1 }, ev(), 2);
     const ds = [...p.el.querySelectorAll('details')];
     const only = (i: number) => {
@@ -84,11 +169,7 @@ describe('panel', () => {
     };
     only(1);
     p.setTier(0);
-    expect(ds.map((d) => d.open)).toEqual([false, true, false, false]);
-    p.setTier(2);
-    only(2); // Nuclei: hidden on Simple
-    p.setTier(0);
-    expect(ds[0].open).toBe(true);
+    expect(ds.map((d) => d.open)).toEqual([false, true, false]);
   });
   it('expert shows tipSpeed as auto', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
@@ -181,13 +262,6 @@ describe('panel', () => {
       ['spread', undefined, true],
     ]);
   });
-  it('drift and auto bursts have no row; Trigger tops Modulation', () => {
-    const p = createPanel({ seed: 1 }, ev(), 2);
-    expect(row(p, 'drift')).toBeNull();
-    expect(row(p, 'autoBursts')).toBeNull();
-    const d = p.el.querySelectorAll('details')[3];
-    expect(d.children[1].classList.contains('gates')).toBe(true);
-  });
   it('simple Growth shows Starting tips but not the seed', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
     expect(shown(row(p, 'tips'))).toBe(true);
@@ -237,10 +311,9 @@ describe('panel', () => {
     expect(shown(row(p, 'spread'))).toBe(false);
     expect(radio(p, 'input[name=grows][value=radial]').checked).toBe(true);
   });
-  it('Grows row has help, no regrow marks; color applies on input', () => {
+  it('no regrow marks; color applies on input', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 1);
-    expect(row(p, 'grows').querySelector('.info')).not.toBeNull();
     expect(p.el.querySelector('.regrow, .legend')).toBeNull();
     const c = row(p, 'colors.hypha').querySelector('input') as HTMLInputElement;
     c.dispatchEvent(new Event('input'));

@@ -38,8 +38,7 @@ export interface Panel {
 
 const GROUPS = [
   ['look', 'Look'],
-  ['shape', 'Shape / Growth'],
-  ['nuclei', 'Nuclei'],
+  ['shape', 'Growth'],
   ['modulation', 'Modulation'],
 ] as const;
 const TIERS = ['Simple', 'Advanced', 'Expert'];
@@ -277,7 +276,17 @@ export function createPanel(
     let described: HTMLElement[];
     let sync: (v: Values) => void;
 
-    if (f.kind === 'range') {
+    if (f.key === 'drift') {
+      const [g, radios] = seg('seg-drift', name, ['still', 'wander'], (c) =>
+        emit(f.key, c === 'wander' ? 1 : undefined, true),
+      );
+      ctl = [g];
+      described = [g];
+      sync = (v) => {
+        radios[0].checked = cur(v) !== 1;
+        radios[1].checked = cur(v) === 1;
+      };
+    } else if (f.kind === 'range') {
       const s = slider(f, name, () => Number(s.value));
       if (f.group === 'modulation') {
         meters.push({ cv: f.key.slice(4) as keyof ModulationState, s, el });
@@ -525,18 +534,28 @@ export function createPanel(
     };
   }
 
-  // zoom and focus: the zoom row and the picture; drift and auto bursts: link and embed only
+  // zoom and focus: the zoom row and the picture; auto bursts: link and embed only
   for (const f of FIELDS)
-    if (f.group !== 'view' && f.key !== 'drift' && f.key !== 'autoBursts')
+    if (f.group !== 'view' && f.key !== 'autoBursts')
       rows.push(f.kind === 'color' ? makeSwatch(f) : makeRow(f));
   const byKey = (k: string) =>
     rows.find((r) => r.f.key === k)?.el as HTMLElement;
-  const swatches = rows.filter((r) => r.f.kind === 'color').map((r) => r.el);
+  const swatches = rows
+    .filter((r) => r.f.kind === 'color' && r.f.key !== 'colors.background')
+    .map((r) => r.el);
+  const bgSwatch = byKey('colors.background');
+  const bgRow = h(
+    'div',
+    { className: 'row bgrow' },
+    h('span', { className: 'lbl', textContent: 'Background' }),
+    bgSwatch,
+  );
+  bgRow.dataset.key = 'background';
 
   const [cInfo, cPop] = help(
     'help-colors',
     'Colors',
-    'Change single colors of the theme: hypha (the threads), tip (their growing ends), nucleus (the dots streaming inside; bursts use it too) and glow (where threads join or cross); background on Expert. The rest follow the theme; picking a theme resets them.',
+    'Change single colors of the theme: thread, tip (their growing ends), nucleus (the dots streaming inside; bursts use it too) and glow (where threads join or cross). The rest follow the theme; picking a theme resets them.',
     'Default from theme · Applies live',
   );
   const colorsRow = h(
@@ -573,13 +592,8 @@ export function createPanel(
     },
   );
   gSeg.setAttribute('aria-describedby', 'help-grows');
-  const growsEl = h(
-    'div',
-    { className: 'row select' },
-    lblc('Grows', gInfo),
-    gSeg,
-    gPop,
-  );
+  const growsEl = h('div', { className: 'row select grows' }, gSeg, gPop);
+  gInfo.remove();
   growsEl.dataset.key = 'grows';
 
   // Gates: the Burst button shows the lockout ring (--lock on the root, 1 = just fired).
@@ -601,14 +615,11 @@ export function createPanel(
     press: (b: HTMLElement) => void,
   ) => {
     const lamp = h('span', { className: 'lamp' });
-    const kbd = h('kbd', { textContent: key });
-    kbd.ariaHidden = 'true';
     const b = h(
       'button',
       { type: 'button', className: 'gate', title: `${name} (${key})` },
       lamp,
       name,
-      kbd,
     );
     b.setAttribute('aria-keyshortcuts', key);
     b.onclick = () => press(b);
@@ -623,19 +634,7 @@ export function createPanel(
   burstBtn.addEventListener('animationend', unshake);
   (gates[0].firstChild as HTMLElement).classList.add('lockring');
   const lamps = gates.map((b) => b.firstChild as HTMLElement);
-  const [tInfo, tPop] = help(
-    'help-trigger',
-    'Trigger',
-    'One-off effects. Burst sends a bright wave of nuclei out from the start. Pulse bunches the nuclei together for a moment; Flash lights a few random joins. Keys: B, P and F (not while typing in a field).',
-    'Each press is one hit · The lamps show the live level',
-  );
-  const triggerRow = h(
-    'div',
-    { className: 'row gates' },
-    lblc('Trigger', tInfo),
-    h('div', { className: 'gatebar' }, ...gates),
-    tPop,
-  );
+  const gatebar = h('div', { className: 'gatebar' }, ...gates);
   document.addEventListener('keydown', (e) => {
     const t = document.activeElement;
     if (
@@ -713,15 +712,27 @@ export function createPanel(
     zPop,
   );
   zoomRow.dataset.key = 'zoom';
-  const tabs = TIERS.map((name, i) =>
-    h('button', {
-      type: 'button',
-      role: 'tab',
-      id: `mp-tab-${i}`,
-      textContent: name,
-      onclick: () => api.setTier(i as Tier),
+  const dots = TIERS.map(() =>
+    h('span', {
+      className: 'dot',
+      hidden: true,
+      title: 'Has changed settings',
     }),
   );
+  const tabs = TIERS.map((name, i) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        role: 'tab',
+        id: `mp-tab-${i}`,
+        onclick: () => api.setTier(i as Tier),
+      },
+      name,
+      dots[i],
+    ),
+  );
+  let need: Tier = 0;
   const tablist = h(
     'div',
     { role: 'tablist', className: 'tabs', ariaLabel: 'Settings level' },
@@ -839,28 +850,48 @@ export function createPanel(
   setOpen(!(typeof innerWidth === 'number' && innerWidth < 600));
 
   const groupEls: { el: HTMLDetailsElement; rows: HTMLElement[] }[] = [];
+  const heads: { el: HTMLElement; rows: HTMLElement[] }[] = [];
   for (const [g, title] of GROUPS) {
-    // one shared name: opening a group closes the others
+    // one shared name and the toggle handler: opening a group closes the others
     const d = h(
       'details',
       { open: g === 'look', name: 'mp-group' },
       h('summary', {}, h('span', { textContent: title }), icon('chevron')),
     );
+    d.dataset.group = g;
+    d.addEventListener('toggle', () => {
+      if (d.open) for (const o of groupEls) if (o.el !== d) o.el.open = false;
+    });
     const mine: HTMLElement[] = [];
     if (g === 'modulation') {
-      d.append(triggerRow);
-      mine.push(triggerRow);
+      d.append(gatebar);
+      mine.push(gatebar);
     }
+    if (g === 'shape') d.append(growsEl);
     for (const f of FIELDS) {
-      if (f.group !== g || f.kind === 'color' || f.key === 'to') continue;
+      if (
+        f.group !== g ||
+        f.kind === 'color' ||
+        f.key === 'to' ||
+        f.key === 'autoBursts'
+      )
+        continue;
       const e = byKey(f.key);
-      if (f.key === 'from')
-        d.append(growsEl, h('div', { className: 'pair' }, e, byKey('to')));
-      else d.append(e);
+      if (f.section && f.section !== heads.at(-1)?.el.dataset.section) {
+        const sh = h('h4', { className: 'sh', textContent: f.section });
+        sh.dataset.section = f.section;
+        d.append(sh);
+        heads.push({ el: sh, rows: [] });
+      }
+      if (f.section) heads[heads.length - 1].rows.push(e);
+      if (f.key === 'from') {
+        d.append(h('div', { className: 'pair' }, e, byKey('to')));
+        heads[heads.length - 1].rows.push(byKey('to'));
+      } else d.append(e);
       mine.push(e);
       if (f.key === 'theme') {
-        d.append(colorsRow);
-        mine.push(colorsRow);
+        d.append(bgRow, colorsRow);
+        mine.push(bgRow, colorsRow);
       }
     }
     if (g === 'look') {
@@ -878,6 +909,15 @@ export function createPanel(
         r.f.tier > tier ||
         (radial && (r.f.key === 'to' || (r.f.key === 'spread' && !dragSpread)));
     colorsRow.hidden = swatches.every((e) => e.hidden);
+    bgRow.hidden = bgSwatch.hidden;
+    byKey('from').classList.toggle('alone', radial);
+    for (const s of heads) {
+      s.el.hidden = s.rows.every((e) => e.hidden);
+      if (s.el.dataset.section === 'Seed & scale')
+        s.el.textContent = tier < 2 ? 'Seed' : 'Seed & scale';
+    }
+    for (const [i, d] of dots.entries())
+      d.hidden = !(i === need && need > tier);
     for (const g of groupEls) g.el.hidden = g.rows.every((e) => e.hidden);
     for (const [i, t] of tabs.entries()) {
       t.setAttribute('aria-selected', String(i === tier));
@@ -936,6 +976,7 @@ export function createPanel(
       zin.setAttribute('aria-disabled', String(zoom >= 8));
       zreset.hidden = !('zoom' in v);
       for (const r of rows) r.sync(v);
+      need = tierFor(v);
       growsRadios[0].checked = !radial;
       growsRadios[1].checked = radial;
       atDefault = Object.keys(v).every(kept);
