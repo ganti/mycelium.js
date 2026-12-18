@@ -2,8 +2,8 @@
 
 [![Check](https://github.com/ganti/mycelium.js/actions/workflows/check.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/check.yml)
 
-[![DeployPlayground](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml)
-[![Publish](https://github.com/ganti/mycelium.js/actions/workflows/publish.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/publish.yml)
+[![Publish Playground](https://github.com/ganti/mycelium.js/actions/workflows/PublishPlayground.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/PublishPlayground.yml)
+[![Publish NPM](https://github.com/ganti/mycelium.js/actions/workflows/PublishNPM.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/PublishNPM.yml)
 
 A living mycelium for your canvas. Red threads (hyphae) grow from a single point, branch and join, while glowing dots (nuclei) stream through them in pulses. One seed, one mycelium: the same number always grows the same network.
 
@@ -66,7 +66,7 @@ In a plain HTML page, use a module script:
 </script>
 ```
 
-The site always serves the latest version. To keep one, install a fixed version from npm or copy `mycelium.js` (and `audio.js`) to your own server. A seed grows the same mycelium within one version; a new minor version may grow it differently. Breaking API changes come only with a new major version.
+The API is not stable yet, and the site always serves the latest version. To keep one, pin a version from npm or copy `mycelium.js` (and `audio.js`) to your own server.
 
 ### With music
 
