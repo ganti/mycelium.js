@@ -871,7 +871,7 @@
 /* the empty unit */
 #daw .front .blank {
   position: relative;
-  height: 206px;
+  height: 320px;
   background:
     repeating-linear-gradient(
       90deg,

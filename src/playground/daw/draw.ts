@@ -56,7 +56,7 @@ export const fmtHz = (f: number) =>
 const mark = (f: number) => {
   const g = ((-135 + 270 * f - 90) * Math.PI) / 180;
   const p = (r: number) => `${20 + r * Math.cos(g)} ${20 + r * Math.sin(g)}`;
-  return `<path class="mk" d="M ${p(12.5)} L ${p(15.5)}" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"/>`;
+  return `<path class="mk" d="M ${p(13.5)} L ${p(16.2)}" stroke="rgba(255,255,255,0.9)" stroke-width="1.5"/>`;
 };
 
 export function korg(
