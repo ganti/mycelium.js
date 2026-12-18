@@ -4,7 +4,7 @@
 [![Publish Playground](https://github.com/ganti/mycelium.js/actions/workflows/PublishPlayground.yml/badge.svg?branch=main)](https://github.com/ganti/mycelium.js/actions/workflows/PublishPlayground.yml)
 [![Publish NPM](https://github.com/ganti/mycelium.js/actions/workflows/PublishNPM.yml/badge.svg?branch=main)](https://github.com/ganti/mycelium.js/actions/workflows/PublishNPM.yml)
 
-A living mycelium for your canvas. Red threads (hyphae) grow from a single point, branch and join, while glowing dots (nuclei) stream through them in pulses. One seed, one mycelium: the same number always grows the same network.
+A living mycelium for your canvas. Red threads (hyphae) grow from a single point, branch and join, while glowing dots (nuclei) stream through them in pulses. One seed, one mycelium: the same number always grows the same way.
 
 <!-- Hero image, linked to the playground once it is online:
 [![mycelium.js](docs/hero.png)](https://ganti.github.io/mycelium.js/)
