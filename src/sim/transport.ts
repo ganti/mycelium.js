@@ -27,6 +27,8 @@ export interface TransportParams {
   beadShare?: number;
   /** 1 when growth is radial: inbound nuclei pass through the start node (a number: setParams). */
   radial?: number;
+  /** False: the first step leaves a grown network empty, and the nuclei stream in from the start (default true). */
+  prime?: boolean;
 }
 
 export interface Transport {
@@ -917,9 +919,9 @@ export function createTransport(
     // in the live loop the first step has no non-apical segment, so the stream starts empty
     if (!primed) {
       primed = true;
-      primeBeads = true; // beadStep() fills the slots after the runners' share
+      primeBeads = p.prime !== false; // beadStep() fills the slots after the runners' share
       const share = Math.min(1, p.beadShare ?? BEAD_SHARE);
-      const quota = target - Math.round(share * target);
+      const quota = primeBeads ? target - Math.round(share * target) : 0;
       priming: while (nReg < quota) {
         for (let k = 0; k < TRIES; k++) {
           const s = pickSeg(g.tips.length > 0); // on a growing network, near the tips

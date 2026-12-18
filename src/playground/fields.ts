@@ -98,7 +98,7 @@ export const FIELDS: Field[] = [
     'border',
     1,
     'Border color',
-    'The dark edge the thread walls fade into, and their faint halo. Black by default.',
+    'The dark outline around each thread and its faint halo. Black by default; on a light page, pick something close to the background.',
   ),
   color('tip', 1, 'Tip color', 'The color of the growing ends of the threads.'),
   color(
@@ -136,7 +136,7 @@ export const FIELDS: Field[] = [
   range(
     'fps',
     'Frame rate cap (fps)',
-    'How often per second the picture is drawn, 10 to 60. Lower saves battery; the growth speed stays the same.',
+    'How often per second the picture is drawn, 10 to 60. Lower saves battery; everything keeps its speed and only looks less smooth.',
     2,
     'look',
     true,
@@ -253,8 +253,8 @@ export const FIELDS: Field[] = [
     range(
       'instant',
       'On load',
-      'Grow: the mycelium grows out before your eyes. Grown: it is all there the moment the page opens, and the nuclei already stream through it.',
-      0,
+      'Grow: the mycelium grows out before your eyes. Grown: the threads are all there the moment the page opens, and the nuclei flow in from the start.',
+      2,
       'shape',
       false,
       0,
@@ -311,7 +311,7 @@ export const FIELDS: Field[] = [
     range(
       'fusion',
       'Joins',
-      'What a thread does when it meets another: cross over (0) or join it and close a loop (1), as real fungi do. Joins glow.',
+      'What a thread does when it meets another: cross over it (0) or join it and close a loop (1). Joins glow.',
       1,
       'shape',
       false, // live it only changes meetings still to come, so a grown picture barely shows it
@@ -365,7 +365,7 @@ export const FIELDS: Field[] = [
   range(
     'drift',
     'Drift',
-    'Wander: the sliders below that you have not touched drift slowly by themselves, so the picture keeps changing. Still: they stay at rest.',
+    'Wander: the sliders below that you have not touched (all but Hue) drift slowly by themselves, so the picture keeps changing. Still: they stay where they are.',
     0,
     'modulation',
     true,
@@ -383,7 +383,7 @@ export const FIELDS: Field[] = [
   cv(
     'hue',
     'Hue',
-    'Shifts the colors of everything that moves around the color wheel; 0.5 leaves them as they are.',
+    'Turns the colors of the nuclei, tips and join glows around the color wheel; 0.5 leaves them as they are.',
     0.5,
   ),
   cv('swell', 'Swell', 'Makes the nuclei bigger and rounder.'),
@@ -395,7 +395,7 @@ export const FIELDS: Field[] = [
   range(
     'density',
     'Density',
-    'How many nuclei stream through the threads, from a sparse trickle to a busy crowd. With Drift on, the count breathes slowly below this; music can drive it too.',
+    'How many nuclei stream through the threads, from a sparse trickle to a busy crowd. With Drift on, the number dips a little now and then, never above this; music can drive it too.',
     1,
     'modulation',
     true,

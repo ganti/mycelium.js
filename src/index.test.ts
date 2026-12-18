@@ -369,10 +369,15 @@ describe('createMycelium', () => {
     expect(frames.size).toBe(0);
   });
 
-  it('instant starts fully grown and keeps running', () => {
+  it('instant starts fully grown, the nuclei flow in', () => {
+    reducedMotion = true; // a still: the same network, filled at once
+    const still = createMycelium(el, { seed: 1, renewal: 0.5 });
+    const full = still.stats.nuclei;
+    still.destroy();
+    reducedMotion = false;
     const m = createMycelium(el, { seed: 1, instant: true, renewal: 0.5 });
     expect(m.stats.done).toBe(true);
-    expect(m.stats.nuclei).toBeGreaterThan(0);
+    expect(m.stats.nuclei).toBeLessThan(full / 10);
     expect(frames.size).toBe(1);
     m.destroy();
   });

@@ -539,7 +539,12 @@ export function createMycelium(
     mod.reset(seed);
     tr = createTransport(
       g,
-      { ...o, radial: o.grows === 'radial' ? 1 : 0 },
+      // instant: the network is there at once, the nuclei stream in; reduced motion's still shows them
+      {
+        ...o,
+        radial: o.grows === 'radial' ? 1 : 0,
+        prime: reduced || !o.instant,
+      },
       createRandom(seed ^ 0x9e3779b9),
       mod,
     );
