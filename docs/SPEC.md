@@ -28,7 +28,7 @@ The videos show red-stained hyphae (wall and cytoplasm) with green or cyan nucle
 
 - Background: a list of 1–4 colors. One is a plain background; 2–4 (deepest first) are a ground drawn at about 128 px on its long side and scaled up, redrawn about 15 times a second while it moves (`groundMotion` × simulation time), with an overlay grain. `'glow'`: a soft, wide light wandering over a faint mottle; `'lamp'`: a lamp pool over grime. Each theme has its own ground (cyan: umber, green: moss). Hyphae are opaque; nuclei, tips and glows add light (`lighter` compositing).
 - Two themes share the red hyphae: `cyan` (default) and `green`. Nuclei come in 12 keyed variants: a shade along the theme's p10→p50→p90 ramp, a slight tint, alpha 0.8–1. A burst lights nuclei in the peak color.
-- Tube shades: wall `#a50f30`, lumen `#3a0610`. Walls come in 8 brightness levels (48–100 % of the wall color over the deepest background color), lumens in 8 shades (0.75–1.25 of the lumen brightness). The soft wall band is the wall color at 25 % and the halo at 8 %, both mixed into the background ahead of time, so all tube colors are opaque and overlaps do not band.
+- Tube shades: wall `#a50f30`, lumen `#3a0610`. Walls come in 8 brightness levels (48–100 % of the wall color over the border color, black by default), lumens in 8 shades (0.75–1.25 of the lumen brightness). The soft wall band is the wall color at 25 % and the halo at 8 %, both mixed into the border color ahead of time, so all tube colors are opaque and overlaps do not band.
 - Tips `#ff2a55`. Fusion glows use four reds between `#c31642` and orange or magenta.
 - `colors` overrides any of hypha, tip, nucleus, glow and background; the shades above are derived from the given color. A `['transparent']` background mixes against black.
 
@@ -46,7 +46,7 @@ The videos show red-stained hyphae (wall and cytoplasm) with green or cyan nucle
 
 ## 4. Drawing the hyphae
 
-- **Tube:** a mottled opaque lumen (keyed shades along the tube) between two walls 1.2 px thick, of uneven keyed brightness (0.6–1; full for the initial hyphae). Each wall is one round-capped stroke per segment drawn behind the lumens, so any lumen hides any wall and junctions open into one tube with no cross-lines. The drawn width wobbles ±6 % along each tube.
+- **Tube:** a mottled opaque lumen (keyed shades along the tube) between two walls 0.8 px thick, of uneven keyed brightness (0.6–1; full for the initial hyphae). Each wall is one round-capped stroke per segment drawn behind the lumens, so any lumen hides any wall and junctions open into one tube with no cross-lines. The drawn width wobbles ±6 % along each tube.
 - **Under the tube:** on its own canvas, a soft wall band and a faint halo.
 - **Crossings** are bridges: the upper tube's walls are drawn only where they lie over the lower tube's visible band, and its lumen spans the whole bridge. Nuclei of the lower tube are clipped under the upper one.
 - **Tips:** a bright dome and a solid apex 1.5 w long, fading back into the tube over 4 w; nucleus-free.

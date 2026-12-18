@@ -184,14 +184,14 @@ describe('panel F structure', () => {
       slots()
         .filter((x) => x.className === 'sw')
         .map((x) => (x.querySelector('input') as HTMLInputElement).value);
-    // Classic's ground: four colors, deep to light, captioned like the colors
+    // Classic's ground: four colors, captioned by their place from deep to light
     expect(slots()).toHaveLength(4);
     expect(filled()).toEqual(BASE.cyan.background);
     expect(slots().map((x) => x.querySelector('.cap')?.textContent)).toEqual([
-      'bg 1',
-      'bg 2',
-      'bg 3',
-      'bg 4',
+      'deep',
+      'dark',
+      'mid',
+      'light',
     ]);
     expect(strip.querySelector('.reset, button.cap')).toBeNull(); // no reset icons
     const c = slots()[0].querySelector('input') as HTMLInputElement;

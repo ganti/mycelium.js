@@ -2,7 +2,7 @@ import { hash01, noise1 } from '../noise';
 import type { Palette } from '../options';
 import type { Growth } from '../sim/growth';
 
-export const WALL = 1.2; // wall thickness in px × scale, constant like a real cell wall
+export const WALL = 0.8; // wall thickness in px × scale, constant like a real cell wall
 export const WOBBLE = 0.06; // drawn tube width wobble, ± fraction
 /**
  * Dying cohorts fading at once, each on its own pair of canvases (index.ts): FADE_S (7 s)

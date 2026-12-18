@@ -17,6 +17,7 @@ import {
   drawSegs,
   putBackOf,
   repaint,
+  WALL,
   widthClip,
 } from './hyphae';
 import { drawLive, sensitivity, type View } from './live';
@@ -282,7 +283,7 @@ describe('render', () => {
               const sin = tf[1] / Math.hypot(tf[0], tf[1]);
               const cos = tf[0] / Math.hypot(tf[0], tf[1]);
               const edge = Math.abs(tf[5] - 100) + Math.hypot(L * sin, S * cos);
-              expect(edge).toBeLessThanOrEqual(w / 2 - 1.2 * scale + 1e-6);
+              expect(edge).toBeLessThanOrEqual(w / 2 - WALL * scale + 1e-6);
             }
         }
     expect(offsetSeen).toBeGreaterThan(0);
@@ -346,7 +347,7 @@ describe('render', () => {
             const sin = tf[1] / Math.hypot(tf[0], tf[1]);
             const cos = tf[0] / Math.hypot(tf[0], tf[1]);
             const edge = Math.abs(tf[5] - 100) + Math.hypot(L * sin, S * cos);
-            expect(edge).toBeLessThanOrEqual(w / 2 - 1.2 * scale + 1e-6);
+            expect(edge).toBeLessThanOrEqual(w / 2 - WALL * scale + 1e-6);
           }
         }
   });
@@ -508,7 +509,7 @@ describe('render', () => {
       expect(lumens).toHaveLength(1);
       const w = lumens[0].width as number;
       // the outer width wobbles by at most 6 %; the lumen is that minus both walls
-      expect(Math.abs(w - (g.segWidth[s] - 2 * 1.2))).toBeLessThanOrEqual(
+      expect(Math.abs(w - (g.segWidth[s] - 2 * WALL))).toBeLessThanOrEqual(
         0.06 * g.segWidth[s] + 1e-9,
       );
       shades.add(lumens[0].style);
@@ -1746,7 +1747,7 @@ describe('render', () => {
         g.nodeX[tip.node] - g.nodeX[g.segA[last]],
       );
       expect(a0 + Math.PI / 2).toBeCloseTo(dir, 9);
-      expect(r).toBeLessThanOrEqual((0.94 * g.segWidth[last]) / 2 - 1.2);
+      expect(r).toBeLessThanOrEqual((0.94 * g.segWidth[last]) / 2 - WALL);
       expect(r).toBeGreaterThan(0);
     });
   });
@@ -1788,7 +1789,7 @@ describe('render', () => {
                   x - ax - u * (bx - ax),
                   y - ay - u * (by - ay),
                 );
-                const lumen = (0.94 * g.segWidth[s]) / 2 - 1.2 * scale;
+                const lumen = (0.94 * g.segWidth[s]) / 2 - WALL * scale;
                 room = Math.max(room, lumen - dist);
               }
               expect(room).toBeGreaterThanOrEqual(width / 2 - 1e-9);
@@ -1804,7 +1805,6 @@ describe('render', () => {
 
 describe('junctions', () => {
   type G = ReturnType<typeof run>;
-  const WALL = 1.2;
   /** Hand-built graph: nodes [x, y], segments [a, b, hypha, width]; `keys` the noise keys. */
   const graph = (
     nodes: number[][],
@@ -2225,7 +2225,7 @@ describe('junctions', () => {
   it("bridge walls leave a bud's mouth open, whatever the bud's width or life", () => {
     // over hypha 0 along y = 100 in 4 px pieces (w = 8); under hypha 1 on x = 18 (w = 10);
     // hypha 2 (w = 6) buds down from (28, 100), past the under tube; its mouth reaches into the
-    // span 18 ± 8.6
+    // span around 18
     const nodes: number[][] = [];
     for (let x = 0; x <= 48; x += 4) nodes.push([x, 100]);
     nodes.push([18, 80], [18, 120], [28, 112]);
@@ -2260,11 +2260,11 @@ describe('junctions', () => {
     const open = 28 - (lumenOf(g, 1).hw + WALL);
     for (const w of walls)
       for (const p of w.pts) expect(p[0]).toBeLessThan(open);
-    // the lumen still runs on over the span
+    // the lumen still runs on over the span (its end moves with the wall's width)
     const lumens = r.strokes.filter(
       (k) => isLumen(k.style) && k.op === 'source-over' && k.cap === 'butt',
     );
-    expect(lumens.some((k) => covers(k, 26, 100))).toBe(true);
+    expect(lumens.some((k) => covers(k, 25, 100))).toBe(true);
     // the bridge reads only the crossing's own tubes: a wider or dead bud changes nothing
     const before = bridge();
     g.segWidth[1] = 9;
@@ -2661,7 +2661,7 @@ describe('junctions', () => {
             );
             return (
               Math.hypot(x - ax - ex * t, y - ay - ey * t) <
-              (g.segWidth[q] / 2) * 1.06 + 1.2
+              (g.segWidth[q] / 2) * 1.06 + WALL
             );
           });
         a.forEach((t, i) => {

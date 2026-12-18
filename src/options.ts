@@ -39,6 +39,8 @@ export interface MyceliumOptions {
     tip?: string;
     nucleus?: string;
     glow?: string;
+    /** The dark edge the tube walls fade into, and their faint halo (default black). */
+    border?: string;
     /** 1–4 colors: one is a plain background ('transparent' for none), 2–4 a moving ground, deepest first. */
     background?: string[];
   };
@@ -200,9 +202,9 @@ const srgb = (a: string, pct: number, b: string) =>
   `color-mix(in srgb, ${a} ${+pct.toFixed(2)}%, ${b})`;
 
 /** Rim at effective alphas over the background, lumen at brightness 0.75–1.25: all opaque. */
-function tubeShades(body: string, rim: string, background: string) {
-  // the deepest color: the tubes sit on it at the ground's dark edges
-  const bg = background === 'transparent' ? '#000' : background;
+function tubeShades(body: string, rim: string, border: string) {
+  // the walls and halo fade into the border, not the background, so a moving ground never changes the tubes
+  const bg = border;
   const wallLevels: string[] = [];
   const lumenShades: string[] = [];
   for (let k = 0; k < 8; k++) {
@@ -245,7 +247,7 @@ function buildPalette(
   const glow = c.glow || undefined;
   return {
     hyphaRim,
-    ...tubeShades(hyphaBody, hyphaRim, background[0]),
+    ...tubeShades(hyphaBody, hyphaRim, c.border || '#000'),
     // default: warmer (toward orange) and cooler (toward magenta) reds
     glow: glow
       ? [

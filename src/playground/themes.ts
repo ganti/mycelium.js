@@ -1,6 +1,10 @@
-export type ColorKey = 'hypha' | 'tip' | 'nucleus' | 'glow' | 'background';
+export type ColorKey =
+  'hypha' | 'border' | 'tip' | 'nucleus' | 'glow' | 'background';
 /** Four colors and the background: 1–4 colors, deepest first (2–4 are a moving ground). */
-export type Palette5 = Record<Exclude<ColorKey, 'background'>, string> & {
+export type Palette5 = Record<
+  Exclude<ColorKey, 'background' | 'border'>,
+  string
+> & {
   background: string[];
 };
 

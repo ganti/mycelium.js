@@ -94,6 +94,12 @@ export const FIELDS: Field[] = [
     def: 'cyan',
   },
   color('hypha', 1, 'Thread color', 'The color of the threads (the hyphae).'),
+  color(
+    'border',
+    1,
+    'Border color',
+    'The dark edge the thread walls fade into, and their faint halo. Black by default.',
+  ),
   color('tip', 1, 'Tip color', 'The color of the growing ends of the threads.'),
   color(
     'nucleus',
@@ -423,6 +429,7 @@ export const FIELDS: Field[] = [
 const BY_KEY = new Map(FIELDS.map((f) => [f.key, f]));
 const COLOR_KEYS: ColorKey[] = [
   'hypha',
+  'border',
   'tip',
   'nucleus',
   'glow',
@@ -595,15 +602,15 @@ export function pickerColor(key: `colors.${ColorKey}`, v: Values): string {
   const t =
     themeColors(typeof v.theme === 'string' ? v.theme : 'cyan') ??
     themeColors('cyan');
-  const theme = t?.[key.slice(7) as ColorKey];
-  // a ground shows its middle color
+  const theme = t?.[key.slice(7) as Exclude<ColorKey, 'border'>];
+  // a ground shows its middle color; the border is black unless set
   const out =
     typeof c === 'string'
       ? c
       : Array.isArray(theme)
         ? theme[Math.floor(theme.length / 2)]
         : theme;
-  return out === 'transparent' ? '#000000' : (out as string);
+  return out === undefined || out === 'transparent' ? '#000000' : out;
 }
 
 /** Regrow fields always recreate (v is updated by release time); so does unsetting an auto field. */

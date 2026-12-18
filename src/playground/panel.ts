@@ -502,28 +502,18 @@ export function createPanel(
     };
   }
 
+  // a color picker and its caption; a theme change or Reset brings the theme's colors back
   function makeSwatch(f: Field): Row {
-    const cap =
-      f.key === 'colors.background'
-        ? 'bg'
-        : f.label.replace(/ color$/, '').toLowerCase();
+    const cap = f.label.replace(/ color$/, '').toLowerCase();
     const s = h('input', { type: 'color', ariaLabel: f.label });
     s.setAttribute('aria-describedby', 'help-colors');
     s.oninput = s.onchange = () => emit(f.key, s.value, true); // live: no regrow field is a color
-    const plain = h('span', { className: 'cap', textContent: cap });
-    const reset = h(
-      'button',
-      {
-        type: 'button',
-        className: 'cap',
-        title: 'Back to the theme color',
-        ariaLabel: `Reset ${f.label.toLowerCase()}`,
-        onclick: () => emit(f.key, undefined, true),
-      },
-      icon('reset'),
-      cap,
+    const el = h(
+      'div',
+      { className: 'sw' },
+      s,
+      h('span', { className: 'cap', textContent: cap }),
     );
-    const el = h('div', { className: 'sw' }, s, plain, reset);
     el.dataset.key = f.key;
     return {
       f,
@@ -531,8 +521,6 @@ export function createPanel(
       sync(v) {
         s.value = pickerColor(f.key as `colors.${'hypha'}`, v);
         s.title = s.value;
-        plain.hidden = f.key in v;
-        reset.hidden = !(f.key in v);
       },
     };
   }
@@ -557,6 +545,11 @@ export function createPanel(
   // none transparent, one plain, 2–4 a moving pattern (its pattern and motion rows show then)
   const bgField = byField('colors.background');
   const SLOTS = 4;
+  const RAMP: Record<number, string[]> = {
+    2: ['deep', 'light'],
+    3: ['deep', 'mid', 'light'],
+    4: ['deep', 'dark', 'mid', 'light'],
+  };
   const setBg = (l: string[]) =>
     emit(bgField.key, l.length ? l.join(',') : 'transparent', true);
   const bgStrip = h('div', { className: 'strip bgstrip' });
@@ -578,7 +571,10 @@ export function createPanel(
         const filled = i < cols.length;
         // no colors: the first bucket shows the transparency
         const none = cols.length === 0 && i === 0;
-        const name = cols.length <= 1 ? 'background' : `background ${i + 1}`;
+        const name =
+          cols.length <= 1
+            ? 'background'
+            : `${RAMP[cols.length][i]} background`;
         const s = h('input', {
           type: 'color',
           ariaLabel: filled
@@ -612,12 +608,12 @@ export function createPanel(
           filled ? '' : icon('plus'),
           h('span', {
             className: 'cap',
-            // one color, or none: the full word; with more, bg 1–4 fit under the swatch
+            // one color, or none: background; with more, each color's place from deep to light
             textContent:
               filled || none
                 ? cols.length <= 1
                   ? 'background'
-                  : `bg ${i + 1}`
+                  : RAMP[cols.length][i]
                 : '',
             title: filled ? name : none ? 'transparent' : '',
           }),

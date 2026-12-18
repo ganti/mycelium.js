@@ -623,7 +623,9 @@ export function createMycelium(
     },
     set(live) {
       if (dead) return;
-      const old = JSON.stringify(o.palette) + o.ground;
+      const { background: oldBg, ...oldTubes } = o.palette;
+      const old = JSON.stringify(oldTubes);
+      const oldGround = `${oldBg} ${o.ground}`;
       const oldView = `${o.zoom} ${o.focus}`;
       o = applyLive(o, live);
       // setParams copies only finite numbers; non-live keys keep their values.
@@ -633,7 +635,8 @@ export function createMycelium(
       mod.setAutoBursts(o.autoBursts);
       mod.setDensity(o.density);
       clock.setFps(o.fps);
-      const paletteChanged = JSON.stringify(o.palette) + o.ground !== old;
+      const { background, ...tubes } = o.palette;
+      const paletteChanged = JSON.stringify(tubes) !== old;
       if (`${o.zoom} ${o.focus}` !== oldView) {
         setView();
         // Coalesced: a slider drag gives at most one full redraw per frame.
@@ -643,10 +646,12 @@ export function createMycelium(
       }
       if (paletteChanged) {
         syncSprites(true);
-        setGround();
         drawn = 0;
         draw();
       }
+      // the ground alone: only its own layer changes, the mycelium is not redrawn
+      if (paletteChanged || `${background} ${o.ground}` !== oldGround)
+        setGround();
     },
     regrow(s) {
       if (dead) return;

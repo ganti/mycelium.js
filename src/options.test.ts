@@ -154,11 +154,13 @@ describe('options', () => {
     ])
       expect(bg(b, 'green')).toEqual(['#060805', '#141a0f', '#202918']);
   });
-  it('the tubes are shaded against the deepest background color', () => {
-    const shade = (b: string[]) =>
-      resolveOptions({ colors: { background: b } }, 1).palette.halo;
-    expect(shade(['#102030', '#ffffff'])).toBe(shade(['#102030']));
-    expect(shade(['#102030'])).not.toBe(shade(['#ffffff']));
+  it('the tubes fade into the border color, never the background', () => {
+    const shade = (colors: { background?: string[]; border?: string }) =>
+      resolveOptions({ colors }, 1).palette.halo;
+    expect(shade({ background: ['#102030'] })).toBe(
+      shade({ background: ['#ffffff', '#eeeeee'] }),
+    );
+    expect(shade({ border: '#102030' })).not.toBe(shade({}));
   });
   it('ground defaults to glow, motion to 5, clamped to 0–20', () => {
     expect(resolveOptions({}, 1)).toMatchObject({
