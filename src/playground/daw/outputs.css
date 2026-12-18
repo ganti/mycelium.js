@@ -66,6 +66,19 @@
 #daw .app:not(.back) .obox.empty {
   display: none;
 }
+/* the last resort, when even the strip does not fit */
+@media (width < 1200px) {
+  /* the strip's left padding joins the scroller, so the scroll clip does not cut the first lamps' glow */
+  #daw .app:not(.back) .obus {
+    overflow-x: auto;
+    margin-left: -14px;
+    padding-left: 14px;
+  }
+}
+#daw .app:not(.back) .ogrp,
+#daw .app:not(.back) .ocv {
+  flex: none;
+}
 /* no GATE / CV words: a soft bar in the trigger modules' colours says which */
 #daw .app:not(.back) .obox .k em {
   display: none;
