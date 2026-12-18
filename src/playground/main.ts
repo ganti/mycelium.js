@@ -354,11 +354,14 @@ const daw = createDaw(dawEl, {
 // The same #app moves between full screen and the preview, so the mycelium and the music run on.
 let view: View = 'mycelium';
 let flight: Animation | null = null;
+let savedStyle = '';
 
+// Restores the library's own inline styles on #app, which the flight styles replace.
 function endFlight() {
-  flight?.cancel();
+  if (!flight) return;
+  flight.cancel();
   flight = null;
-  app.style.cssText = '';
+  app.style.cssText = savedStyle;
 }
 
 // Flies outside the DAW, whose clipping and layout would cut or push the full-screen box.
@@ -370,6 +373,7 @@ function dock() {
   }
   const from = app.getBoundingClientRect();
   const to = daw.previewSlot.getBoundingClientRect();
+  savedStyle = app.style.cssText;
   app.style.cssText =
     'position:fixed;left:0;top:0;z-index:70;transform-origin:0 0';
   const a = app.animate(

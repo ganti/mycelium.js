@@ -1144,7 +1144,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
             if (!root.hidden && audio.paused) audio.play().catch(() => {});
           }, 1100);
         }, 300);
-      } else picking = true;
+      } else picking = true; // the pick screen stays so another track can be chosen
     }
     if (root.hidden) return;
     if (key() !== built) buildUI();
@@ -1179,6 +1179,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
         root.classList.add('picking');
       } else if (first) {
         waiting = true;
+        status = 'loading'; // a reused handle still reports the old error
         root.classList.add('loading');
         refresh();
       }

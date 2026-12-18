@@ -652,6 +652,21 @@ describe('createDaw', () => {
     expect(document.querySelector('.tape.pick')).not.toBeNull();
   });
 
+  it('a pick after a load error loads and unblurs', () => {
+    const { root, daw, onReady, handle, analysed } = setup(N * DT, false);
+    vi.useFakeTimers();
+    daw.setTrack({ title: 'One' });
+    daw.refresh();
+    vi.mocked(handle.onStatus).mock.calls[0][0]('error', 'boom');
+    daw.setTrack({ title: 'Two' });
+    analysed();
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(daw.ready()).toBe(true);
+    vi.advanceTimersByTime(300);
+    expect(root.classList.contains('picking')).toBe(false);
+    vi.useRealTimers();
+  });
+
   it('leaving while it loads: no play once the analysis lands with the DAW hidden', () => {
     const { daw, audio, analysed } = setup(N * DT, false);
     vi.useFakeTimers();
