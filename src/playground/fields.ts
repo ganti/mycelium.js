@@ -118,14 +118,14 @@ export const FIELDS: Field[] = [
   range(
     'groundMotion',
     'Background motion',
-    'How fast the background drifts: none (0) holds it still, 1 is a slow drift, 20 races.',
+    'How fast the background drifts: none (0) holds it still, 5 is a slow touch, 20 races.',
     1,
     'look',
     true,
     0,
     20,
     0.5,
-    1,
+    5,
   ),
   range(
     'fps',

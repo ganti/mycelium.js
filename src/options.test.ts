@@ -160,10 +160,10 @@ describe('options', () => {
     expect(shade(['#102030', '#ffffff'])).toBe(shade(['#102030']));
     expect(shade(['#102030'])).not.toBe(shade(['#ffffff']));
   });
-  it('ground defaults to glow, motion to 1, clamped to 0–20', () => {
+  it('ground defaults to glow, motion to 5, clamped to 0–20', () => {
     expect(resolveOptions({}, 1)).toMatchObject({
       ground: 'glow',
-      groundMotion: 1,
+      groundMotion: 5,
     });
     expect(
       resolveOptions({ ground: 'lamp', groundMotion: 99 }, 1),

@@ -560,7 +560,6 @@ export function createPanel(
   const setBg = (l: string[]) =>
     emit(bgField.key, l.length ? l.join(',') : 'transparent', true);
   const bgStrip = h('div', { className: 'strip bgstrip' });
-  bgStrip.dataset.key = 'background';
   const bgInputs: HTMLInputElement[] = [];
   let bgShape = -1;
   const themeBg = (v: Values) =>
@@ -593,7 +592,7 @@ export function createPanel(
               ? 'Transparent: pick a color'
               : 'Add a color',
         });
-        s.setAttribute('aria-describedby', 'help-colors');
+        s.setAttribute('aria-describedby', 'help-background');
         if (filled) {
           s.oninput = s.onchange = () => {
             const l = bgColors(lastV);
@@ -646,7 +645,21 @@ export function createPanel(
       s.title = s.value;
     }
   }
-  rows.push({ f: bgField, el: bgStrip, sync: syncBg });
+  const [bgHead, bgNote] = help(
+    'help-background',
+    'Background colors',
+    'Up to four colors from deep to light. None is a transparent background, one a plain color, and 2–4 a slowly moving pattern. Picking a theme brings back its own.',
+    'Default from theme',
+  );
+  const bgColorsRow = h(
+    'div',
+    { className: 'row colors bgcolors' },
+    bgHead,
+    bgStrip,
+    bgNote,
+  );
+  bgColorsRow.dataset.key = 'background';
+  rows.push({ f: bgField, el: bgColorsRow, sync: syncBg });
 
   // Background pattern: how 2–4 colors are laid out and move
   const groundField = byField('ground');
@@ -681,8 +694,8 @@ export function createPanel(
 
   const [cHead, cPop] = help(
     'help-colors',
-    'Colors',
-    'Change single colors of the theme: the threads, their growing tips, the dots streaming inside, the glow where threads join, and the background, from deep to light. Picking a theme resets them.',
+    'Mycelium colors',
+    'Change single colors of the theme: the threads, their growing tips, the dots streaming inside and the glow where threads join. Picking a theme resets them.',
     'Default from theme',
   );
   const colorsRow = h(
@@ -690,7 +703,6 @@ export function createPanel(
     { className: 'row colors' },
     cHead,
     h('div', { className: 'strip' }, ...swatches),
-    bgStrip,
     cPop,
   );
   colorsRow.dataset.key = 'colors';
@@ -1186,8 +1198,8 @@ export function createPanel(
       if (f.key === 'theme') {
         // everything about the background follows the color pickers
         const motion = byKey('groundMotion');
-        d.append(colorsRow, styleRow, motion);
-        mine.push(colorsRow, styleRow, motion);
+        d.append(colorsRow, bgColorsRow, styleRow, motion);
+        mine.push(colorsRow, bgColorsRow, styleRow, motion);
       }
     }
     body.append(d);

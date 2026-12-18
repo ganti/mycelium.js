@@ -39,7 +39,7 @@ describe('toOptions', () => {
       theme: 'cyan',
       colors: { background: BASE.cyan.background },
       ground: 'glow',
-      groundMotion: 1,
+      groundMotion: 5,
       fps: 40,
       from: [0.5, 0.5],
       to: [0.5, 0],

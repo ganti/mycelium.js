@@ -168,11 +168,17 @@ describe('panel F structure', () => {
       'zoom',
       'theme',
       'colors',
+      'background',
       'ground',
       'groundMotion',
     ]);
+    expect(row(p, 'colors').querySelector('button.lbl')?.textContent).toBe(
+      'Mycelium colors',
+    );
     const strip = row(p, 'background');
-    expect(strip.closest('[data-key=colors]')).not.toBeNull();
+    expect(strip.querySelector('button.lbl')?.textContent).toBe(
+      'Background colors',
+    );
     const slots = () => [...strip.querySelectorAll('.sw')] as HTMLElement[];
     const filled = () =>
       slots()
@@ -209,7 +215,7 @@ describe('panel F structure', () => {
     expect(slots().filter((x) => x.classList.contains('empty'))).toHaveLength(
       3,
     );
-    expect(keys()).toEqual(['zoom', 'theme', 'colors']);
+    expect(keys()).toEqual(['zoom', 'theme', 'colors', 'background']);
     // the last one removed: transparent
     (slots()[0].querySelector('.bgdel') as HTMLButtonElement).click();
     expect(e.change).toHaveBeenLastCalledWith(
