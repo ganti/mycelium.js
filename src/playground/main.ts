@@ -32,7 +32,7 @@ import { createMusicSection, sidebarModulate } from './music';
 import { createPanel } from './panel';
 import { THEME_NAMES } from './themes';
 import { TRACKS, type Track } from './tracks';
-import { flyTransform, type View, viewFromHash, withView } from './views';
+import { flyInto, type View, viewFromHash, withView } from './views';
 
 const app = document.getElementById('app') as HTMLElement;
 const dawEl = document.getElementById('daw') as HTMLElement;
@@ -408,7 +408,7 @@ function dock() {
   app.style.cssText =
     'position:fixed;left:0;top:0;z-index:70;transform-origin:0 0';
   const a = app.animate(
-    [{ transform: 'none' }, { transform: flyTransform(to, from) }],
+    [{ transform: 'none', clipPath: 'inset(0px)' }, flyInto(from, to)],
     {
       duration: 900,
       easing: 'cubic-bezier(0.6, 0, 0.25, 1)',

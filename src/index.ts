@@ -600,7 +600,10 @@ export function createMycelium(
     watchDpr();
     onViewport();
   };
-  const ro = new ResizeObserver(onViewport);
+  // At once, before the paint: a frame later the old bitmap shows stretched to the new box.
+  const ro = new ResizeObserver(() => {
+    if (!dead) applySize();
+  });
   const io = new IntersectionObserver((entries) => {
     visible = entries[entries.length - 1].isIntersecting;
     run();

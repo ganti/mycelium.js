@@ -297,6 +297,8 @@ describe('createMycelium', () => {
     expect(frames.size).toBe(0);
     size(400, 300);
     resizeCb?.([], {} as ResizeObserver);
+    // resized before the next paint, so the old bitmap never shows stretched
+    expect(el.querySelector('canvas')?.width).toBe(400);
     expect(frames.size).toBe(1);
     for (let t = 0; t < 30; t++) runFrame(1000 + t * 34);
     expect(m.stats.tips).toBeGreaterThan(0);
