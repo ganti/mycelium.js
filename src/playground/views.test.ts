@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { viewFromHash, withView } from './views';
+import { flyTransform, viewFromHash, withView } from './views';
 
 describe('views', () => {
   it('daw=1 opens the DAW only with music on', () => {
@@ -15,5 +15,14 @@ describe('views', () => {
     expect(viewFromHash(d)).toBe('daw');
     expect('daw' in withView(d, 'mycelium')).toBe(false);
     expect('daw' in v).toBe(false);
+  });
+
+  it('flyTransform puts the small box back where the big one was', () => {
+    expect(
+      flyTransform(
+        { left: 0, top: 0, width: 1600, height: 900 },
+        { left: 1200, top: 10, width: 400, height: 225 },
+      ),
+    ).toBe('translate(-1200px, -10px) scale(4, 4)');
   });
 });

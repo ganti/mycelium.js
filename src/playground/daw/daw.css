@@ -1425,6 +1425,9 @@
   border-color: transparent;
   background: transparent;
 }
+#daw.picking .app {
+  box-shadow: none;
+}
 #daw.picking .lanes,
 #daw.picking #cables,
 #daw.picking .outputs > :not(.pv) {

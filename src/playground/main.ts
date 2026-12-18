@@ -31,7 +31,7 @@ import { createMusicSection, sidebarModulate } from './music';
 import { createPanel } from './panel';
 import { THEME_NAMES } from './themes';
 import { TRACKS, type Track } from './tracks';
-import { type View, viewFromHash, withView } from './views';
+import { flyTransform, type View, viewFromHash, withView } from './views';
 
 const app = document.getElementById('app') as HTMLElement;
 const dawEl = document.getElementById('daw') as HTMLElement;
@@ -346,17 +346,54 @@ const daw = createDaw(dawEl, {
     pick(t);
   },
   onBack: () => setView('mycelium'),
-  onReady: () => {},
+  onReady: () => {
+    if (view === 'daw') dock();
+  },
 });
 
 // The same #app moves between full screen and the preview, so the mycelium and the music run on.
 let view: View = 'mycelium';
+let flight: Animation | null = null;
+
+function endFlight() {
+  flight?.cancel();
+  flight = null;
+  app.style.cssText = '';
+}
+
+// Flies outside the DAW, whose clipping and layout would cut or push the full-screen box.
+function dock() {
+  if (flight) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    daw.previewSlot.append(app);
+    return;
+  }
+  const from = app.getBoundingClientRect();
+  const to = daw.previewSlot.getBoundingClientRect();
+  app.style.cssText =
+    'position:fixed;left:0;top:0;z-index:70;transform-origin:0 0';
+  const a = app.animate(
+    [{ transform: 'none' }, { transform: flyTransform(to, from) }],
+    {
+      duration: 900,
+      easing: 'cubic-bezier(0.6, 0, 0.25, 1)',
+      fill: 'forwards',
+    },
+  );
+  flight = a;
+  a.onfinish = () => {
+    endFlight();
+    daw.previewSlot.append(app);
+  };
+}
+
 function setView(next: View) {
   if (phone) next = 'mycelium';
   view = next;
   const inDaw = next === 'daw';
-  if (inDaw) daw.previewSlot.append(app);
-  else dawEl.before(app);
+  endFlight();
+  if (!inDaw) dawEl.before(app);
+  else if (daw.ready()) daw.previewSlot.append(app);
   panel.el.hidden = inDaw;
   if (inDaw) daw.show();
   else daw.hide();
