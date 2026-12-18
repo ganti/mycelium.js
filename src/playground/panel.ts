@@ -7,6 +7,7 @@ import {
   overriddenBy,
   pickerColor,
   type Tier,
+  themeLabel,
   tierFor,
   type Value,
   type Values,
@@ -30,6 +31,8 @@ export interface Panel {
   setTier(t: Tier): void;
   /** Reset all reads Undo for 6 s; a click then calls on.undo(). */
   armUndo(): void;
+  /** CV keys ('mod.hue') the loaded music drives; [] when none. */
+  setDriven(keys: readonly string[]): void;
   /** Called every animation frame with the live readout. */
   meter(state: ModulationState): void;
   /** Adds a group after the others, outside their one-open rule. */
@@ -124,8 +127,6 @@ const foot = (f: Field, unit: string) =>
   f.kind === 'range' && f.def === undefined && f.group !== 'modulation'
     ? `Default auto (from ${f.key === 'tipSpeed' ? 'Growth speed' : 'Branching'}) · Applies live; back to auto regrows the picture`
     : `Default ${defText(f, unit)} · ${f.live ? 'Applies live' : 'Changing this regrows the picture'}`;
-const pretty = (c: string) =>
-  c[0].toUpperCase() + c.slice(1).replace(/_/g, ' ');
 const LOCKOUT = 1.5; // s, the library's burst lockout
 const BURST_TITLE = 'Burst (B)';
 const ZOOMS = [1, 1.5, 2, 3, 4, 6, 8]; // − / + steps
@@ -150,7 +151,6 @@ export function createPanel(
   let radial = false;
   let dragSpread = false; // keep the Spread slider while it is dragged to 1
   let lastSpread = 0.35;
-  let openPop: HTMLElement | null = null;
   const rows: Row[] = [];
   let held: HTMLInputElement | null = null; // a CV slider under the pointer: the meter leaves it alone
   const release = () => {
@@ -159,10 +159,13 @@ export function createPanel(
   document.addEventListener('pointerup', release);
   document.addEventListener('pointercancel', release);
   const meters: {
-    cv: keyof ModulationState;
+    key: string;
     s: HTMLInputElement;
+    n: HTMLInputElement;
     el: HTMLElement;
   }[] = [];
+  let driven = new Set<string>();
+  let lastV = v0;
   const emit = on.change.bind(on);
   const root = h('div', { id: 'mpanel' });
 
@@ -173,57 +176,47 @@ export function createPanel(
       icon(name),
     );
 
-  // Left of the panel level with the icon; under the row on narrow screens; lower half grows up.
-  function placePop(pop: HTMLElement, btn: HTMLElement) {
-    const narrow = innerWidth < 600;
-    const a = (
-      narrow ? (btn.closest('.row') ?? btn) : btn
-    ).getBoundingClientRect();
-    const low = a.top > innerHeight * 0.55;
-    const s = pop.style;
-    s.left = narrow ? '8px' : 'auto';
-    s.right = narrow
-      ? '8px'
-      : `${innerWidth - root.getBoundingClientRect().left + 8}px`;
-    s.top = low ? 'auto' : `${narrow ? a.bottom + 4 : a.top - 6}px`;
-    s.bottom = low
-      ? `${innerHeight - (narrow ? a.top - 4 : a.bottom + 6)}px`
-      : 'auto';
-  }
+  // The label is the help button: it opens a note under its row; one note at a time.
+  let openNote: [HTMLButtonElement, HTMLElement] | null = null;
+  const closeNote = () => {
+    if (!openNote) return;
+    openNote[0].setAttribute('aria-expanded', 'false');
+    openNote[1].hidden = true;
+    openNote = null;
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeNote();
+  });
   function help(
     id: string,
     name: string,
     text: string,
     foot: string,
-  ): [HTMLButtonElement, HTMLElement] {
-    const pop = h(
+  ): [HTMLElement, HTMLElement] {
+    const note = h(
       'div',
-      { id, className: 'pop' },
+      { id, className: 'hlp', hidden: true },
       h('p', { textContent: text }),
       h('p', { className: 'foot', textContent: foot }),
     );
-    pop.setAttribute('popover', 'auto');
-    const btn = h(
-      'button',
-      { type: 'button', className: 'info', ariaLabel: `About ${name}` },
-      icon('info'),
-    );
-    btn.setAttribute('popovertarget', id);
-    pop.addEventListener('beforetoggle', (e) => {
-      if ((e as ToggleEvent).newState === 'open') placePop(pop, btn);
+    const btn = h('button', {
+      type: 'button',
+      className: 'lbl',
+      textContent: name,
+      title: 'What is this?',
     });
-    pop.addEventListener('toggle', (e) => {
-      openPop = (e as ToggleEvent).newState === 'open' ? pop : null;
-    });
-    return [btn, pop];
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', id);
+    btn.onclick = () => {
+      const was = openNote?.[1] === note;
+      closeNote();
+      if (was) return;
+      openNote = [btn, note];
+      note.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+    };
+    return [h('span', { className: 'lblc' }, btn), note];
   }
-  const lblc = (name: string, info: HTMLElement) =>
-    h(
-      'span',
-      { className: 'lblc' },
-      h('span', { className: 'lbl', textContent: name }),
-      info,
-    );
   const seg = (
     name: string,
     label: string,
@@ -267,8 +260,7 @@ export function createPanel(
     const [name, unit] = split(f.label);
     const id = `help-${f.key.replace('.', '-')}`;
     const cur = (v: Values) => (f.key in v ? v[f.key] : f.def);
-    const [info, pop] = help(id, name, f.help, foot(f, unit));
-    const head = lblc(name, info);
+    const [head, pop] = help(id, name, f.help, foot(f, unit));
     const el = h('div', { className: `row ${f.kind}` });
     el.dataset.key = f.key;
     let ctl: Node[] = [];
@@ -288,12 +280,6 @@ export function createPanel(
       };
     } else if (f.kind === 'range') {
       const s = slider(f, name, () => Number(s.value));
-      if (f.group === 'modulation') {
-        meters.push({ cv: f.key.slice(4) as keyof ModulationState, s, el });
-        s.addEventListener('pointerdown', () => {
-          held = s;
-        });
-      }
       const n = h('input', {
         type: 'number',
         className: 'val',
@@ -304,6 +290,14 @@ export function createPanel(
         ariaLabel: `${name} value`,
       });
       let shown = '';
+      const chip = h('span', { className: 'st' });
+      if (f.key.startsWith('mod.')) {
+        meters.push({ key: f.key, s, n, el });
+        s.addEventListener('pointerdown', () => {
+          held = s;
+        });
+        head.append(chip);
+      }
       n.onchange = () => {
         const x = Number(n.value);
         if (n.value === shown) return;
@@ -323,6 +317,7 @@ export function createPanel(
       };
       n.onkeydown = (e) => {
         if (e.key === 'Escape') n.value = shown;
+        if (e.key === 'Escape' || e.key === 'Enter') n.blur();
       };
       ctl = [
         h(
@@ -346,10 +341,16 @@ export function createPanel(
           'aria-valuetext',
           x === undefined ? 'auto' : `${x}${unit && ` ${unit}`}`,
         );
+        chip.textContent = driven.has(f.key)
+          ? '♪ music'
+          : f.key in v
+            ? 'held'
+            : 'auto';
+        el.classList.toggle('driven', driven.has(f.key));
       };
     } else if (f.kind === 'select' && f.key === 'theme') {
       const o = (c: string) =>
-        h('option', { value: c, textContent: pretty(c) });
+        h('option', { value: c, textContent: themeLabel(c) });
       const s = h('select', { ariaLabel: name }, ...(f.choices ?? []).map(o));
       s.onchange = () => emit(f.key, s.value, true);
       const edited = h('span', { className: 'edited', textContent: 'edited' });
@@ -384,15 +385,9 @@ export function createPanel(
       };
       s.onkeydown = (e) => {
         if (e.key === 'Escape') s.value = shown;
+        if (e.key === 'Escape' || e.key === 'Enter') s.blur();
       };
-      ctl = [
-        h(
-          'span',
-          { className: 'seedw' },
-          s,
-          ib('die', 'New seed', () => on.newSeed()),
-        ),
-      ];
+      ctl = [s];
       described = [s];
       sync = (v) => {
         shown = String(v.seed);
@@ -552,7 +547,7 @@ export function createPanel(
   );
   bgRow.dataset.key = 'background';
 
-  const [cInfo, cPop] = help(
+  const [cHead, cPop] = help(
     'help-colors',
     'Colors',
     'Change single colors of the theme: thread, tip (their growing ends), nucleus (the dots streaming inside; bursts use it too) and glow (where threads join or cross). The rest follow the theme; picking a theme resets them.',
@@ -561,19 +556,13 @@ export function createPanel(
   const colorsRow = h(
     'div',
     { className: 'row colors' },
-    lblc('Colors', cInfo),
+    cHead,
     h('div', { className: 'strip' }, ...swatches),
     cPop,
   );
   colorsRow.dataset.key = 'colors';
 
   // Toward/radial: two radios over the shared spread value.
-  const [gInfo, gPop] = help(
-    'help-grows',
-    'Grows',
-    'Toward: the mycelium grows from Start toward a target point, fanning out as far as Spread allows; picking it puts Start bottom left and Toward top right. Radial: it grows out from Start in every direction, like a colony on a dish; picking it puts Start in the centre.',
-    'Default radial · Changing this regrows the picture',
-  );
   // Presets (library y counts from the top): radial from the centre, toward bottom left→top right.
   const [gSeg, growsRadios] = seg(
     'grows',
@@ -591,9 +580,9 @@ export function createPanel(
       put('spread', m === 'radial' ? 1 : lastSpread);
     },
   );
-  gSeg.setAttribute('aria-describedby', 'help-grows');
-  const growsEl = h('div', { className: 'row select grows' }, gSeg, gPop);
-  gInfo.remove();
+  gSeg.title =
+    'Radial grows out from Start in every direction; toward grows from Start toward a target point. Changing this regrows the picture.';
+  const growsEl = h('div', { className: 'row select grows' }, gSeg);
   growsEl.dataset.key = 'grows';
 
   // Gates: the Burst button shows the lockout ring (--lock on the root, 1 = just fired).
@@ -698,19 +687,13 @@ export function createPanel(
     zin,
     zreset,
   );
-  const [zInfo, zPop] = help(
+  const [zHead, zPop] = help(
     'help-zoom',
     'Zoom',
     'Magnifies the picture, 1× to 8×, without changing what grows. You can also scroll on the picture to zoom toward the cursor, and click it to pick the point the zoom centres on.',
     'Default 1× · Applies live',
   );
-  const zoomRow = h(
-    'div',
-    { className: 'row zoomrow' },
-    lblc('Zoom', zInfo),
-    chip,
-    zPop,
-  );
+  const zoomRow = h('div', { className: 'row zoomrow' }, zHead, chip, zPop);
   zoomRow.dataset.key = 'zoom';
   const dots = TIERS.map(() =>
     h('span', {
@@ -746,9 +729,6 @@ export function createPanel(
     tabs[tier].focus();
   };
   const body = h('div', { className: 'body', role: 'tabpanel' });
-  body.addEventListener('scroll', () => openPop?.hidePopover(), {
-    passive: true,
-  });
   let undoT: ReturnType<typeof setTimeout> | undefined;
   let atDefault = true;
   const resetTxt = h('span', { textContent: 'Reset all' });
@@ -950,13 +930,19 @@ export function createPanel(
     meter(st) {
       for (let i = 0; i < meters.length; i++) {
         const r = meters[i];
-        const q = Math.round(st[r.cv] * 100) / 100; // the slider step
+        const q =
+          Math.round(st[r.key.slice(4) as keyof ModulationState] * 100) / 100; // the slider step
         if (
-          r.s !== held &&
-          !r.el.classList.contains('set') &&
-          r.s.valueAsNumber !== q
+          r.s === held ||
+          !(driven.has(r.key) || !r.el.classList.contains('set'))
         )
+          continue;
+        if (r.s.valueAsNumber !== q) {
           r.s.valueAsNumber = q;
+          fill(r.s);
+        }
+        if (r.n !== document.activeElement && r.n.valueAsNumber !== q)
+          r.n.value = String(q);
       }
       if (st.burstLock === 0 && lock > 0) burstBtn.title = BURST_TITLE;
       lock = st.burstLock;
@@ -965,7 +951,12 @@ export function createPanel(
       put(2, lamps[1], '--a', st.pulse);
       put(3, lamps[2], '--a', st.flash);
     },
+    setDriven(keys) {
+      driven = new Set(keys);
+      for (const r of rows) r.sync(lastV);
+    },
     refresh(v) {
+      lastV = v;
       if (!dragSpread && typeof v.spread === 'number' && v.spread < 1)
         lastSpread = v.spread;
       else if (Object.keys(v).every(kept)) lastSpread = 0.35; // Reset all

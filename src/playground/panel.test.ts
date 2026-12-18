@@ -117,6 +117,73 @@ describe('panel F structure', () => {
   });
 });
 
+describe('panel F rows', () => {
+  const help = (p: { el: HTMLElement }, k: string) =>
+    row(p, k).querySelector('.lbl') as HTMLButtonElement;
+  it('labels open the help under the row, one at a time; Esc closes', () => {
+    const p = createPanel({ seed: 1 }, ev(), 2);
+    document.body.append(p.el);
+    expect(p.el.querySelector('.info, [popover]')).toBeNull();
+    help(p, 'growth').click();
+    const note = p.el.querySelector('#help-growth') as HTMLElement;
+    expect(note.hidden).toBe(false);
+    expect(note.textContent).toContain('How fast the threads grow');
+    expect(note.textContent).toContain('Applies live');
+    expect(help(p, 'growth').getAttribute('aria-expanded')).toBe('true');
+    help(p, 'branching').click();
+    expect(note.hidden).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect((p.el.querySelector('#help-branching') as HTMLElement).hidden).toBe(
+      true,
+    );
+    p.el.remove();
+  });
+  it('CV rows say auto, held or music', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    const st = () => row(p, 'mod.glow').querySelector('.st')?.textContent;
+    expect(st()).toBe('auto');
+    p.refresh({ seed: 1, 'mod.glow': 0.3 });
+    expect(st()).toBe('held');
+    p.setDriven(['mod.glow']);
+    expect(st()).toBe('♪ music');
+    p.meter({ ...NEUTRAL_STATE, glow: 0.8 });
+    const r = row(p, 'mod.glow');
+    expect(
+      (r.querySelector('input[type=range]') as HTMLInputElement).value,
+    ).toBe('0.8');
+    expect((r.querySelector('.val') as HTMLInputElement).value).toBe('0.8');
+    p.setDriven([]);
+    expect(st()).toBe('held');
+  });
+  it('a free CV shows its live value as a number', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    p.meter({ ...NEUTRAL_STATE, flow: 0.42 });
+    expect(
+      (row(p, 'mod.flow').querySelector('.val') as HTMLInputElement).value,
+    ).toBe('0.42');
+  });
+  it('the meter leaves Density alone', () => {
+    const p = createPanel({ seed: 1 }, ev(), 1);
+    const d = row(p, 'density').querySelector(
+      'input[type=range]',
+    ) as HTMLInputElement;
+    const before = d.value;
+    p.meter({ ...NEUTRAL_STATE });
+    expect(d.value).toBe(before);
+  });
+  it('Enter and Esc leave a number field', () => {
+    const p = createPanel({ seed: 1 }, ev(), 1);
+    document.body.append(p.el);
+    for (const key of ['Enter', 'Escape']) {
+      const i = row(p, 'seed').querySelector('input') as HTMLInputElement;
+      i.focus();
+      i.dispatchEvent(new KeyboardEvent('keydown', { key }));
+      expect(document.activeElement).not.toBe(i);
+    }
+    p.el.remove();
+  });
+});
+
 describe('panel', () => {
   it('boots on the level that shows every set value', () => {
     expect(createPanel({ seed: 1, tipSpeed: 80 }, ev()).tier).toBe(2);
@@ -207,12 +274,12 @@ describe('panel', () => {
     expect(t.getAttribute('aria-expanded')).toBe('false');
     expect(p.el.classList.contains('collapsed')).toBe(true);
   });
-  it('help button names, targets and describes its input', () => {
+  it('the label is the help button and describes its input', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
-    const i = row(p, 'growth').querySelector('.info') as HTMLElement;
-    expect(i.ariaLabel).toBe('About Growth speed');
-    const id = i.getAttribute('popovertarget') as string;
-    expect(p.el.querySelector(`#${id}`)?.getAttribute('popover')).toBe('auto');
+    const i = row(p, 'growth').querySelector('.lbl') as HTMLElement;
+    expect(i.textContent).toBe('Growth speed');
+    const id = i.getAttribute('aria-controls') as string;
+    expect(p.el.querySelector(`#${id}`)?.classList.contains('hlp')).toBe(true);
     expect(
       row(p, 'growth')
         .querySelector('input[type=range]')

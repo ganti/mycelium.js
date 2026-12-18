@@ -1,5 +1,6 @@
 import {
   attachMusic,
+  connectedCvs,
   fromHash,
   type MusicConfig,
   type MusicHandle,
@@ -200,6 +201,7 @@ async function play(
   audio.src = src;
   if (!handle) {
     music = linkConfig();
+    drive();
     handle = attachMusic(m, audio, music, { autoplay: false });
     handle.onStatus((s, msg) => {
       section.setStatus(s, msg);
@@ -285,6 +287,8 @@ function pick(t: Track | File) {
   play(fileUrl, t.name, () => t.arrayBuffer(), true);
 }
 
+const drive = () =>
+  panel.setDriven(music ? [...connectedCvs(music)].map((k) => `mod.${k}`) : []);
 const section = createMusicSection({
   stop() {
     if (view === 'daw') setView('mycelium');
@@ -292,6 +296,7 @@ const section = createMusicSection({
     handle?.detach();
     handle = null;
     music = null;
+    drive();
     picks++;
     loads++;
     audio.removeAttribute('src');
@@ -315,7 +320,10 @@ panel.addGroup(section.el);
 let configFrame = 0;
 function applyConfig(c: MusicConfig) {
   const n = normalizeConfig(c);
-  if (handle) music = n;
+  if (handle) {
+    music = n;
+    drive();
+  }
   v = { ...v, ...toHash(n) };
   writeHash();
   if (!configFrame)
