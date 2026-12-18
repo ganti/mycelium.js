@@ -103,7 +103,7 @@ export const FIELDS: Field[] = [
   ),
   color('glow', 1, 'Join color', 'The color of the glow where threads join.'),
   color('background', 1, 'Background color', 'Behind the mycelium.'),
-  // the Background row's switch; plain = one background color
+  // the background pattern of 2–4 colors; one color is plain, none transparent
   {
     key: 'ground',
     label: 'Background',
@@ -112,7 +112,7 @@ export const FIELDS: Field[] = [
     group: 'look',
     kind: 'select',
     live: true,
-    choices: ['plain', 'glow', 'lamp'],
+    choices: ['glow', 'lamp'],
     def: 'glow',
   },
   range(
@@ -574,18 +574,21 @@ export function overriddenBy(key: string, v: Values): string[] {
   return (by[key] ?? []).filter((k) => k in v);
 }
 
-/** The background list the library gets: one color for Plain, else the set ground or the theme's. */
+/** The background list the library gets: the set colors ('transparent' for none), else the theme's. 1 is plain, 2–4 a ground. */
 export function backgroundOf(v: Values): string[] {
-  const set =
-    typeof v['colors.background'] === 'string'
-      ? v['colors.background'].split(',')
-      : undefined;
-  const theme =
-    themeColors(typeof v.theme === 'string' ? v.theme : 'cyan')?.background ??
-    (themeColors('cyan')?.background as string[]);
-  if (v.ground === 'plain') return [set?.[0] ?? theme[0]];
-  return set && set.length >= 2 ? set : [...theme];
+  const set = v['colors.background'];
+  if (typeof set === 'string') return set.split(',');
+  const t =
+    themeColors(typeof v.theme === 'string' ? v.theme : 'cyan') ??
+    themeColors('cyan');
+  return [...(t?.background ?? [])];
 }
+
+/** The background's colors: none for ['transparent']. */
+export const bgColors = (v: Values): string[] => {
+  const l = backgroundOf(v);
+  return l[0] === 'transparent' ? [] : l;
+};
 
 export function pickerColor(key: `colors.${ColorKey}`, v: Values): string {
   const c = v[key];

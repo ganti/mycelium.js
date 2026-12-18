@@ -1,7 +1,7 @@
 import type { ModulationState } from '../index';
 import { createRandom } from '../random';
 import {
-  backgroundOf,
+  bgColors,
   FIELDS,
   type Field,
   flipY,
@@ -15,6 +15,7 @@ import {
   type Value,
   type Values,
 } from './fields';
+import { themeColors } from './themes';
 
 export interface PanelEvents {
   change(key: string, value: Value | undefined, final: boolean): void; // undefined = unset
@@ -552,145 +553,109 @@ export function createPanel(
   const swatches = rows
     .filter((r) => r.f.kind === 'color' && r.f.key !== 'colors.background')
     .map((r) => r.el);
-  // Background: the palette's second line, 1–4 colors deep to light; its style and motion follow as rows
+  // Background: the palette's second line, four buckets; the count sets the kind:
+  // none transparent, one plain, 2–4 a moving pattern (its pattern and motion rows show then)
   const bgField = byField('colors.background');
-  const resetBg = () => {
-    emit('ground', undefined, true);
-    emit(bgField.key, undefined, true);
-  };
-  const setBg = (l: string[]) => emit(bgField.key, l.join(','), true);
+  const SLOTS = 4;
+  const setBg = (l: string[]) =>
+    emit(bgField.key, l.length ? l.join(',') : 'transparent', true);
   const bgStrip = h('div', { className: 'strip bgstrip' });
   bgStrip.dataset.key = 'background';
-  const bgAdd = h(
-    'button',
-    {
-      type: 'button',
-      className: 'bgadd',
-      title: 'Add a color',
-      ariaLabel: 'Add a background color',
-      onclick: () => {
-        const l = backgroundOf(lastV);
-        setBg([...l, l[l.length - 1]]);
-      },
-    },
-    icon('plus'),
-  );
   const bgInputs: HTMLInputElement[] = [];
-  const bgCaps: [HTMLElement, HTMLElement][] = [];
-  let bgShape = '';
-  const hex = (c: string) => (c === 'transparent' ? '#000000' : c);
+  let bgShape = -1;
+  const themeBg = (v: Values) =>
+    (
+      themeColors(typeof v.theme === 'string' ? v.theme : 'cyan') ??
+      themeColors('cyan')
+    )?.background ?? [];
   function syncBg(v: Values) {
-    const plain = v.ground === 'plain';
-    const list = backgroundOf(v);
+    const cols = bgColors(v);
     // rebuilt only when the count changes, so a color picker stays open while it drags
-    const shape = `${plain} ${list.length}`;
-    if (shape !== bgShape) {
-      bgShape = shape;
+    if (cols.length !== bgShape) {
+      bgShape = cols.length;
       bgInputs.length = 0;
-      bgCaps.length = 0;
-      bgStrip.replaceChildren(
-        ...list.map((_, i) => {
-          const name = list.length === 1 ? 'background' : `background ${i + 1}`;
-          // short under the swatch, like the old background swatch's "bg"; the full name for tooltips
-          const cap = list.length === 1 ? 'bg' : `bg ${i + 1}`;
-          const s = h('input', { type: 'color', ariaLabel: name });
-          s.setAttribute('aria-describedby', 'help-colors');
+      const slots: HTMLElement[] = [];
+      for (let i = 0; i < SLOTS; i++) {
+        const filled = i < cols.length;
+        const name = cols.length === 1 ? 'background' : `background ${i + 1}`;
+        const s = h('input', {
+          type: 'color',
+          ariaLabel: filled ? name : 'Add a background color',
+          title: filled ? '' : 'Add a color',
+        });
+        s.setAttribute('aria-describedby', 'help-colors');
+        if (filled) {
           s.oninput = s.onchange = () => {
-            const l = backgroundOf(lastV);
+            const l = bgColors(lastV);
             l[i] = s.value;
             setBg(l);
           };
           bgInputs.push(s);
-          // like the color swatches: the caption, or once set, a reset with the caption
-          const plainCap = h('span', {
+        } else {
+          // an empty bucket: its pick adds a color at the end, once the picker closes
+          s.value = themeBg(v)[i] ?? cols[cols.length - 1] ?? '#000000';
+          s.onchange = () => setBg([...bgColors(lastV), s.value]);
+        }
+        const el = h(
+          'div',
+          { className: `sw${filled ? '' : ' empty'}` },
+          s,
+          filled ? '' : icon('plus'),
+          h('span', {
             className: 'cap',
-            textContent: cap,
-            title: name,
-          });
-          const resetCap = h(
-            'button',
-            {
-              type: 'button',
-              className: 'cap',
-              title: 'Back to the theme background',
-              ariaLabel: 'Reset background',
-              onclick: resetBg,
-            },
-            icon('reset'),
-            cap,
+            textContent: filled
+              ? cols.length === 1
+                ? 'bg'
+                : `bg ${i + 1}`
+              : '',
+            title: filled ? name : '',
+          }),
+        );
+        if (filled)
+          el.append(
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'bgdel',
+                title: 'Remove',
+                ariaLabel: `Remove ${name}`,
+                onclick: () => setBg(bgColors(lastV).filter((_, j) => j !== i)),
+              },
+              icon('close'),
+            ),
           );
-          bgCaps.push([plainCap, resetCap]);
-          const el = h('div', { className: 'sw' }, s, plainCap, resetCap);
-          if (!plain && list.length > 2)
-            el.append(
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'bgdel',
-                  title: 'Remove',
-                  ariaLabel: `Remove ${name}`,
-                  onclick: () =>
-                    setBg(backgroundOf(lastV).filter((_, j) => j !== i)),
-                },
-                icon('close'),
-              ),
-            );
-          return el;
-        }),
-      );
-      if (!plain && list.length < 4) bgStrip.append(bgAdd);
+        slots.push(el);
+      }
+      bgStrip.replaceChildren(...slots);
     }
-    const set = bgField.key in v || 'ground' in v;
     for (const [i, s] of bgInputs.entries()) {
-      s.value = hex(list[i]);
+      s.value = cols[i];
       s.title = s.value;
-      bgCaps[i][0].hidden = set;
-      bgCaps[i][1].hidden = !set;
     }
   }
   rows.push({ f: bgField, el: bgStrip, sync: syncBg });
 
-  // Background pattern: Plain is one color; Glow and Lamp lay the 2–4 colors out as a moving pattern
+  // Background pattern: how 2–4 colors are laid out and move
   const groundField = byField('ground');
   const [styleHead, styleNote] = help(
     'help-ground',
     'Background pattern',
-    'How the background colors are laid out. Plain is one color. Glow is a soft, wide light drifting over the whole picture; Lamp is a small pool of light sliding over a dark, grimy ground. Both use the 2–4 colors from deep to light.',
+    'How 2–4 background colors are laid out, from deep to light. Glow is a soft, wide light drifting over the whole picture; Lamp is a small pool of light sliding over a dark, grimy ground. One color is a plain background, none a transparent one.',
     'Default Glow',
-  );
-  const styleReset = h(
-    'button',
-    {
-      type: 'button',
-      className: 'reset',
-      title: 'Back to the default',
-      ariaLabel: 'Reset background pattern',
-      onclick: resetBg,
-    },
-    icon('reset'),
   );
   const [bgSeg, bgRadios] = seg(
     'ground',
     'Background pattern',
-    ['plain', 'glow', 'lamp'],
-    (m) => {
-      const list = backgroundOf(lastV);
-      const wasPlain = lastV.ground === 'plain';
-      emit('ground', m === 'glow' ? undefined : m, true);
-      // Plain keeps the deepest color; a ground starts again from the theme's colors
-      if (m === 'plain') {
-        if (bgField.key in lastV) emit(bgField.key, list[0], true);
-      } else if (wasPlain) emit(bgField.key, undefined, true);
-    },
-    ['Plain', 'Glow', 'Lamp'],
+    ['glow', 'lamp'],
+    (m) => emit('ground', m === 'glow' ? undefined : m, true),
+    ['Glow', 'Lamp'],
   );
   const styleRow = h(
     'div',
     { className: 'row bgstyle' },
     styleHead,
     bgSeg,
-    styleReset,
     styleNote,
   );
   styleRow.dataset.key = 'ground';
@@ -699,9 +664,6 @@ export function createPanel(
     el: styleRow,
     sync(v) {
       for (const r of bgRadios) r.checked = r.value === (v.ground ?? 'glow');
-      const set = 'ground' in v;
-      styleReset.hidden = !set;
-      styleRow.classList.toggle('set', set);
     },
   });
 
@@ -1229,7 +1191,8 @@ export function createPanel(
         (mode === 'inward' && r.f.key === 'from') ||
         (radial &&
           (r.f.key === 'to' || (r.f.key === 'spread' && !dragSpread))) ||
-        (r.f.key === 'groundMotion' && lastV.ground === 'plain');
+        ((r.f.key === 'ground' || r.f.key === 'groundMotion') &&
+          bgColors(lastV).length < 2);
     tSeg.hidden = mode !== 'inward';
     colorsRow.hidden = swatches.every((e) => e.hidden);
     for (const s of heads) {

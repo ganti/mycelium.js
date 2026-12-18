@@ -156,28 +156,39 @@ describe('panel F structure', () => {
       false,
     );
   });
-  it('Background: colors under Colors, then Background pattern and Background motion', () => {
+  it('Background: four buckets under the colors; 2–4 colors show Background pattern and motion', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 1);
     const look = p.el.querySelector('details[data-group=look]') as HTMLElement;
-    expect(
+    const keys = () =>
       [...look.querySelectorAll(':scope > [data-key]')]
         .filter((x) => shown(x as HTMLElement))
-        .map((x) => (x as HTMLElement).dataset.key),
-    ).toEqual(['zoom', 'theme', 'colors', 'ground', 'groundMotion']);
+        .map((x) => (x as HTMLElement).dataset.key);
+    expect(keys()).toEqual([
+      'zoom',
+      'theme',
+      'colors',
+      'ground',
+      'groundMotion',
+    ]);
     const strip = row(p, 'background');
     expect(strip.closest('[data-key=colors]')).not.toBeNull();
-    const inputs = () =>
-      [...strip.querySelectorAll('input[type=color]')] as HTMLInputElement[];
-    const caps = () =>
-      [...strip.querySelectorAll('.cap')]
-        .filter((c) => !(c as HTMLElement).hidden)
-        .map((c) => c.textContent);
+    const slots = () => [...strip.querySelectorAll('.sw')] as HTMLElement[];
+    const filled = () =>
+      slots()
+        .filter((x) => !x.classList.contains('empty'))
+        .map((x) => (x.querySelector('input') as HTMLInputElement).value);
     // Classic's ground: four colors, deep to light, captioned like the colors
-    expect(inputs().map((c) => c.value)).toEqual(BASE.cyan.background);
-    expect(caps()).toEqual(['bg 1', 'bg 2', 'bg 3', 'bg 4']);
-    expect(inputs()[1].ariaLabel).toBe('background 2');
-    const c = inputs()[0];
+    expect(slots()).toHaveLength(4);
+    expect(filled()).toEqual(BASE.cyan.background);
+    expect(slots().map((x) => x.querySelector('.cap')?.textContent)).toEqual([
+      'bg 1',
+      'bg 2',
+      'bg 3',
+      'bg 4',
+    ]);
+    expect(strip.querySelector('.reset, button.cap')).toBeNull(); // no reset icons
+    const c = slots()[0].querySelector('input') as HTMLInputElement;
     c.value = '#102010';
     c.dispatchEvent(new Event('input'));
     expect(e.change).toHaveBeenLastCalledWith(
@@ -185,26 +196,44 @@ describe('panel F structure', () => {
       ['#102010', ...BASE.cyan.background.slice(1)].join(','),
       true,
     );
-    // Plain: one color named bg, and Background motion goes
-    radio(p, 'input[name=ground][value=plain]').dispatchEvent(
-      new Event('change'),
-    );
-    expect(e.change).toHaveBeenLastCalledWith('ground', 'plain', true);
-    p.refresh({ seed: 1, ground: 'plain' });
-    expect(inputs().map((x) => x.value)).toEqual([BASE.cyan.background[0]]);
-    expect(caps()).toEqual(['bg']); // set: the caption is its reset
-    expect(shown(row(p, 'groundMotion'))).toBe(false);
-    const reset = row(p, 'ground').querySelector('.reset') as HTMLButtonElement;
-    expect(reset.hidden).toBe(false);
-    reset.click();
-    expect(e.change).toHaveBeenCalledWith('ground', undefined, true);
+    // × removes any one; down to one color it is plain, and pattern and motion go
+    (slots()[1].querySelector('.bgdel') as HTMLButtonElement).click();
     expect(e.change).toHaveBeenLastCalledWith(
       'colors.background',
-      undefined,
+      [0, 2, 3].map((i) => BASE.cyan.background[i]).join(','),
       true,
     );
+    p.refresh({ seed: 1, 'colors.background': '#221100' });
+    expect(filled()).toEqual(['#221100']);
+    expect(slots()[0].querySelector('.cap')?.textContent).toBe('bg');
+    expect(slots().filter((x) => x.classList.contains('empty'))).toHaveLength(
+      3,
+    );
+    expect(keys()).toEqual(['zoom', 'theme', 'colors']);
+    // the last one removed: transparent
+    (slots()[0].querySelector('.bgdel') as HTMLButtonElement).click();
+    expect(e.change).toHaveBeenLastCalledWith(
+      'colors.background',
+      'transparent',
+      true,
+    );
+    p.refresh({ seed: 1, 'colors.background': 'transparent' });
+    expect(filled()).toEqual([]);
+    // an empty bucket adds its pick at the end
+    const add = slots()[2].querySelector('input') as HTMLInputElement;
+    add.value = '#334455';
+    add.dispatchEvent(new Event('change'));
+    expect(e.change).toHaveBeenLastCalledWith(
+      'colors.background',
+      '#334455',
+      true,
+    );
+    // the pattern
     p.refresh({ seed: 1 });
-    expect(shown(row(p, 'groundMotion'))).toBe(true);
+    radio(p, 'input[name=ground][value=lamp]').dispatchEvent(
+      new Event('change'),
+    );
+    expect(e.change).toHaveBeenLastCalledWith('ground', 'lamp', true);
   });
   it('Background motion reads none at 0', () => {
     const p = createPanel({ seed: 1, groundMotion: 0 }, ev(), 1);
@@ -216,36 +245,6 @@ describe('panel F structure', () => {
         .querySelector('input[type=range]')
         ?.getAttribute('aria-valuetext'),
     ).toBe('none');
-  });
-  it('a ground keeps 2–4 colors: + adds the last again, × removes one', () => {
-    const e = ev();
-    const p = createPanel({ seed: 1, theme: 'green' }, e, 1);
-    const r = row(p, 'background');
-    expect(r.querySelectorAll('input[type=color]')).toHaveLength(3);
-    (r.querySelector('.bgadd') as HTMLButtonElement).click();
-    expect(e.change).toHaveBeenLastCalledWith(
-      'colors.background',
-      [...BASE.green.background, BASE.green.background[2]].join(','),
-      true,
-    );
-    (r.querySelectorAll('.bgdel')[1] as HTMLButtonElement).click();
-    expect(e.change).toHaveBeenLastCalledWith(
-      'colors.background',
-      [BASE.green.background[0], BASE.green.background[2]].join(','),
-      true,
-    );
-    p.refresh({
-      seed: 1,
-      theme: 'green',
-      'colors.background': '#111111,#222222',
-    });
-    expect(r.querySelector('.bgdel')).toBeNull(); // two is the least
-    p.refresh({
-      seed: 1,
-      theme: 'green',
-      'colors.background': '#111111,#222222,#333333,#444444',
-    });
-    expect(r.querySelector('.bgadd')).toBeNull(); // four is the most
   });
 });
 

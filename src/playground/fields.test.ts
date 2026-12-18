@@ -78,23 +78,17 @@ describe('toOptions', () => {
     const p = toOptions({ seed: 7, theme: exp, 'colors.glow': '#123456' });
     expect(p.colors).toEqual({ ...EXTRA[exp], glow: '#123456' });
   });
-  it('the background: the theme ground, a set list, or one color for Plain', () => {
+  it('the background: the theme ground or the set colors; one is plain, none transparent', () => {
     const bg = (x: Values) => toOptions({ seed: 7, ...x }).colors?.background;
     expect(bg({ theme: exp })).toEqual(EXTRA[exp].background);
     expect(bg({ 'colors.background': '#111111,#222222' })).toEqual([
       '#111111',
       '#222222',
     ]);
-    expect(bg({ ground: 'plain' })).toEqual([BASE.cyan.background[0]]);
-    expect(bg({ ground: 'plain', 'colors.background': '#333333' })).toEqual([
-      '#333333',
-    ]);
-    // a single set color under a ground falls back to the theme's
-    expect(bg({ 'colors.background': '#333333' })).toEqual(
-      BASE.cyan.background,
-    );
+    expect(bg({ 'colors.background': '#333333' })).toEqual(['#333333']);
+    expect(bg({ 'colors.background': 'transparent' })).toEqual(['transparent']);
     expect(toOptions({ seed: 7, ground: 'lamp' }).ground).toBe('lamp');
-    expect(toOptions({ seed: 7, ground: 'plain' }).ground).toBe('glow');
+    expect(toOptions({ seed: 7 }).ground).toBe('glow');
   });
   it('reads a background list of 1–4 colors from the link', () => {
     const d = (s: string) =>
@@ -107,6 +101,7 @@ describe('toOptions', () => {
     );
     expect(d('#111111,#222222,#333333,#444444,#555555')).toBeUndefined();
     expect(d('#111111,red')).toBeUndefined();
+    expect(d('transparent')).toBe('transparent');
     const v: Values = { seed: 1, 'colors.background': '#111111,#222222' };
     expect(decodeHash(encodeHash(v))).toEqual(v);
   });

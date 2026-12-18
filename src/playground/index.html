@@ -352,12 +352,12 @@
       }
       #mpanel .bgstrip .sw:hover .bgdel, #mpanel .bgdel:focus-visible { opacity: 1; }
       #mpanel .bgdel svg { width: 10px; height: 10px; }
-      #mpanel .bgadd {
-        display: grid; place-items: center; height: 24px; padding: 0; border: 1px dashed var(--line-2); border-radius: 6px;
-        background: none; color: var(--text-3); cursor: pointer;
-      }
-      #mpanel .bgadd:hover { border-color: var(--text-3); color: var(--text-1); }
-      #mpanel[data-tier='0'] :is(.bgadd, .bgdel) { display: none; }
+      /* an empty bucket: a dashed outline with a +; the whole bucket opens the color picker */
+      #mpanel .bgstrip .sw.empty input { border-style: dashed; }
+      #mpanel .bgstrip .sw.empty input::-webkit-color-swatch { opacity: 0; }
+      #mpanel .bgstrip .sw.empty input::-moz-color-swatch { opacity: 0; }
+      #mpanel .bgstrip .sw.empty > svg { position: absolute; top: 5px; left: 50%; translate: -50% 0; color: var(--text-3); pointer-events: none; }
+      #mpanel .bgstrip .sw.empty:hover > svg { color: var(--text-1); }
       #mpanel .cap { display: flex; align-items: center; gap: 2px; max-width: 100%; height: 24px; overflow: hidden; color: var(--text-3); font-size: 11px; white-space: nowrap; }
       #mpanel button.cap { padding: 0 4px; border: 0; border-radius: 6px; background: none; color: var(--text-1); cursor: pointer; }
       #mpanel button.cap:hover { background: var(--field-hover); }
