@@ -244,7 +244,11 @@ export function createPanel(
       max: String(f.max),
       step: String(f.step),
       ariaLabel: label,
+      title: f.key.startsWith('mod.')
+        ? 'Double-click: let it move by itself'
+        : 'Double-click: back to the default',
     });
+    el.ondblclick = () => emit(f.key, undefined, true);
     el.oninput = () => {
       dragSpread = f.key === 'spread';
       emit(f.key, get(), false);
@@ -482,7 +486,15 @@ export function createPanel(
       },
     });
     const over = h('p', { className: 'over', hidden: true }, overTxt, clear);
-    el.append(head, ...ctl, reset, ...full, over, pop);
+    // slider rows reset by double-click, so the slider gets the reset slot's width
+    el.append(
+      head,
+      ...ctl,
+      ...(f.kind === 'range' ? [] : [reset]),
+      ...full,
+      over,
+      pop,
+    );
     return {
       f,
       el,

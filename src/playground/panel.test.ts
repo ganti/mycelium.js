@@ -202,6 +202,25 @@ describe('panel F rows', () => {
   });
 });
 
+describe('one-line slider rows', () => {
+  it('slider rows have no reset button; Start and Theme keep theirs', () => {
+    const p = createPanel({ seed: 1, growth: 0.3, 'mod.glow': 0.2 }, ev(), 2);
+    expect(row(p, 'growth').querySelector('.reset')).toBeNull();
+    expect(row(p, 'mod.glow').querySelector('.reset')).toBeNull();
+    expect(row(p, 'from').querySelector('.reset')).not.toBeNull();
+    expect(row(p, 'theme').querySelector('.reset')).not.toBeNull();
+  });
+  it('a double-click on a slider sends it back to its default', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1, growth: 0.3, 'mod.glow': 0.2 }, e, 2);
+    for (const k of ['growth', 'mod.glow']) {
+      const s = row(p, k).querySelector('input[type=range]') as HTMLInputElement;
+      s.dispatchEvent(new MouseEvent('dblclick'));
+      expect(e.change).toHaveBeenLastCalledWith(k, undefined, true);
+    }
+  });
+});
+
 describe('panel accent', () => {
   it('takes the accent from the theme tip color; a set tip color wins', () => {
     const p = createPanel({ seed: 1, theme: 'green' }, ev(), 0);
@@ -291,14 +310,14 @@ describe('panel', () => {
   });
   it('reset of a set field emits undefined', () => {
     const e = ev();
-    const p = createPanel({ seed: 1, growth: 0.7 }, e, 0);
-    (row(p, 'growth').querySelector('.reset') as HTMLElement).click();
-    expect(e.change).toHaveBeenCalledWith('growth', undefined, true);
+    const p = createPanel({ seed: 1, from: [0, 1] }, e, 0);
+    (row(p, 'from').querySelector('.reset') as HTMLElement).click();
+    expect(e.change).toHaveBeenCalledWith('from', undefined, true);
   });
   it('row reset and panel toggle have accessible names', () => {
-    const p = createPanel({ seed: 1, growth: 0.7 }, ev(), 0);
+    const p = createPanel({ seed: 1, from: [0, 1] }, ev(), 0);
     expect(
-      (row(p, 'growth').querySelector('.reset') as HTMLElement).ariaLabel,
+      (row(p, 'from').querySelector('.reset') as HTMLElement).ariaLabel,
     ).toMatch(/^Reset .+/);
     const t = btn(p, 'Settings');
     expect(t.getAttribute('aria-expanded')).toBe('true');
