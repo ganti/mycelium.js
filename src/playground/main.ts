@@ -303,7 +303,13 @@ function pick(t: Track | File) {
 }
 
 const drive = () =>
-  panel.setDriven(music ? [...connectedCvs(music)].map((k) => `mod.${k}`) : []);
+  panel.setDriven(
+    music
+      ? [...connectedCvs(music)].map((k) =>
+          k === 'density' ? 'density' : `mod.${k}`,
+        )
+      : [],
+  );
 const section = createMusicSection({
   stop() {
     if (view === 'daw') setView('mycelium');
@@ -513,6 +519,7 @@ setInterval(() => {
   if (stats.hidden) return;
   const s = m.stats;
   stats.textContent = [
+    ['Frame rate', `${Math.round(s.fps)} fps`],
     ['Frame', `${s.frameMs.toFixed(2)} ms`],
     ['Simulation', `${s.simMs.toFixed(2)} ms`],
     ['Drawing', `${s.drawMs.toFixed(2)} ms`],

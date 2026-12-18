@@ -15,7 +15,7 @@ import { createGrid, type Grid } from './crowd';
 import { FADE_S, type Growth, isApical } from './growth';
 import type { Modulation } from './modulation';
 
-export const MAX_NUCLEI = 15000;
+export const MAX_NUCLEI = 8500;
 export const MAX_BURSTS = 16;
 
 export interface TransportParams {
@@ -908,7 +908,7 @@ export function createTransport(
 
     // density is a share of the full count, so the whole slider still acts on networks past the cap
     const target = Math.floor(
-      Math.max(0, p.density) *
+      Math.max(0, mod ? mod.state.density : p.density) *
         Math.min(MAX_NUCLEI, (0.2 * g.livingLength) / p.scale),
     );
     tr.baseCount = target;

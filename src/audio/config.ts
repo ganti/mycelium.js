@@ -51,7 +51,14 @@ const CURVES: readonly string[] = [
 ];
 const WINDOWED = ['onsets', ...CURVES];
 const GATES: readonly string[] = ['burst', 'pulse', 'flash'];
-const CVS: readonly string[] = ['flow', 'glow', 'hue', 'swell', 'cluster'];
+const CVS: readonly string[] = [
+  'flow',
+  'glow',
+  'hue',
+  'swell',
+  'cluster',
+  'density',
+];
 
 // name, default, min, max, integer; the order is the link's param order
 type Param = readonly [string, number, number, number, boolean?];

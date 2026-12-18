@@ -262,6 +262,15 @@ describe('createMycelium', () => {
     expect(Number.isInteger(s) && s >= 0 && s < 2 ** 32).toBe(true);
   });
 
+  it('stats.fps counts the frames drawn over the last second', () => {
+    size(400, 300);
+    const m = createMycelium(el); // fps 30 by default
+    // after the loop's start (performance.now()), or the clock skips the frames
+    const t0 = performance.now() + 100;
+    for (let t = 0; t <= 60; t++) runFrame(t0 + t * 34);
+    expect(m.stats.fps).toBeCloseTo(1000 / 34, 0);
+  });
+
   it('waits for a size', () => {
     size(0, 0);
     const m = createMycelium(el);

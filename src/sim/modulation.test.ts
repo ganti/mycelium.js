@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { createModulation, type Modulation } from './modulation';
 
 const STEP = 1 / 60;
-const CVS = ['flow', 'glow', 'hue', 'swell', 'cluster'] as const;
-const REST = { flow: 0.5, glow: 0, hue: 0.5, swell: 0, cluster: 0.5 };
+const CVS = ['flow', 'glow', 'hue', 'swell', 'cluster', 'density'] as const;
+const REST = {
+  flow: 0.5,
+  glow: 0,
+  hue: 0.5,
+  swell: 0,
+  cluster: 0.5,
+  density: 0.5,
+};
 
 /** A modulation whose `fire` calls are logged with the test clock. */
 function make(seed: number, drift: boolean, autoBursts = true) {
@@ -43,6 +50,39 @@ describe('modulation', () => {
     for (const k of CVS) expect(mod.state[k]).toBe(REST[k]);
     expect(mod.m).toBe(1);
     expect(fires).toHaveLength(0);
+  });
+
+  it('density rests at its option, slews to a pin at 0.5/s, and goes back on release', () => {
+    const { mod, run } = make(1, false, false);
+    mod.setDensity(0.7); // before the first step: the value at once
+    expect(mod.state.density).toBe(0.7);
+    mod.latch({ density: 0.2 });
+    run(0.5);
+    expect(mod.state.density).toBeCloseTo(0.45, 9);
+    run(1);
+    expect(mod.state.density).toBe(0.2);
+    mod.latch({ density: null });
+    run(2);
+    expect(mod.state.density).toBeCloseTo(0.7, 12);
+    mod.setDensity(0.3); // after the first step: slews
+    mod.step(STEP);
+    expect(mod.state.density).toBeCloseTo(0.7 - 0.5 * STEP, 12);
+  });
+
+  it('density drifts only below its option, down to 0.2 under it', () => {
+    let lo = 1;
+    let hi = 0;
+    for (const seed of [1, 2, 3]) {
+      const { mod, run } = make(seed, true, false);
+      mod.setDensity(0.6);
+      run(600, (m) => {
+        lo = Math.min(lo, m.state.density);
+        hi = Math.max(hi, m.state.density);
+      });
+    }
+    expect(hi).toBeLessThanOrEqual(0.6 + 1e-12);
+    expect(lo).toBeGreaterThanOrEqual(0.4 - 1e-12);
+    expect(hi - lo).toBeGreaterThan(0.1); // it does move
   });
 
   it('flow maps to m from ×1/3 to ×2', () => {

@@ -219,6 +219,8 @@ function tryCv(
   s: Curve,
   minutes: number,
   memo: Memo,
+  // a source another CV already uses: its window stays, only the shape is fitted
+  fixed?: Range,
 ): Candidate | null {
   const shaped = (x: number): Extract<Trigger, { rule: 'cv' }> => ({
     source: s,
@@ -254,16 +256,16 @@ function tryCv(
     const curve = cvCurve(a, cfg, k);
     return { cfg, curve, m: measure(curve, aim.out, minutes) };
   };
-  const rate = (x: number) => run(x, ...seed(x)).m.perMin;
+  const rate = (x: number) => run(x, ...(fixed ?? seed(x))).m.perMin;
   const last = memo.shape.get(key);
   let shape = last?.[0] ?? -1;
   if (!last || outside(run(...last).m.perMin, aim.perMin) > 0) {
     // crossings rise as rise and fall get quicker
     shape = bisect(0, 1, (x) => rate(x) < aim.rate, SHAPE_STEPS);
   }
-  let [lo, hi] = seed(shape);
+  let [lo, hi] = fixed ?? seed(shape);
   const fitWindow = (rounds: number) => {
-    for (let round = 0; round < rounds; round++) {
+    for (let round = 0; round < (fixed ? 0 : rounds); round++) {
       lo = bisect(
         0,
         1 - w,
@@ -448,6 +450,8 @@ function busyOf(
 ) {
   let away = 0;
   for (const k of Object.keys(curves) as CvKey[]) {
+    // density follows song sections, so it does not use up the fast CVs' budget
+    if (k === 'density') continue;
     const y = curves[k];
     const out = aims[k]?.out;
     if (!y || !out) continue;
@@ -485,8 +489,10 @@ function fitCvs(
     aims[k] = aim;
     const found: Candidate[] = [];
     for (const s of c.sources) {
-      if (triggers.some((t) => t.source === s)) continue;
-      const x = tryCv(a, k, c, aim, s, minutes, memo);
+      // density is slow, so it may share a fast CV's source (and its window)
+      const shared = triggers.some((t) => t.source === s);
+      if (shared && k !== 'density') continue;
+      const x = tryCv(a, k, c, aim, s, minutes, memo, windows[s]);
       if (!x) continue;
       const near = (Object.keys(curves) as CvKey[]).some((o) => {
         const y = curves[o];

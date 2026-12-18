@@ -309,6 +309,8 @@ export function createPanel(
         });
         head.append(chip);
       }
+      // density is an option row, but music can drive it too
+      if (f.key === 'density') head.append(chip);
       n.onchange = () => {
         const x = Number(n.value);
         if (n.value === shown) return;
@@ -357,6 +359,7 @@ export function createPanel(
           : f.key in v
             ? 'held'
             : 'auto';
+        if (f.key === 'density') chip.hidden = !driven.has(f.key);
         el.classList.toggle('driven', driven.has(f.key));
       };
     } else if (f.kind === 'select' && f.key === 'theme') {

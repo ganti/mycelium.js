@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random';
 import { createGrowth, type Growth } from './growth';
+import { createModulation } from './modulation';
 import {
   autoBursts,
   base,
@@ -501,6 +502,21 @@ describe('burst packets', () => {
     };
     expect(target(1)).toBe(MAX_NUCLEI);
     expect(target(0.5)).toBe(MAX_NUCLEI / 2);
+  });
+  it('with a modulation attached, the density CV sets the count, not the option', () => {
+    const g = net(2);
+    const scale = (0.2 * g.livingLength) / (2 * MAX_NUCLEI);
+    const mod = createModulation(1, false, () => false);
+    mod.setDensity(0.5);
+    const tr = createTransport(
+      g,
+      { ...params, density: 1, scale },
+      createRandom(2 ^ 0x9e3779b9),
+      mod,
+    );
+    mod.step(STEP);
+    tr.step(STEP);
+    expect(tr.baseCount).toBe(MAX_NUCLEI / 2);
   });
   it('a burst sends a bright, dense packet up the trunk', () => {
     // seeds 1-4 pooled; ensemble: top-level peak (glow >= 5/6, 3 s) 657–686, wake 1.551–1.662,

@@ -214,6 +214,17 @@ describe('panel F rows', () => {
     p.setDriven([]);
     expect(st()).toBe('held');
   });
+  it('the Density row says music only while music drives it', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    const chip = () => row(p, 'density').querySelector('.st') as HTMLElement;
+    expect(chip().hidden).toBe(true);
+    p.setDriven(['density']);
+    expect(chip().hidden).toBe(false);
+    expect(chip().textContent).toBe('♪ music');
+    expect(row(p, 'density').classList.contains('driven')).toBe(true);
+    p.setDriven([]);
+    expect(chip().hidden).toBe(true);
+  });
   it('a free CV shows its live value as a number', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
     p.meter({ ...NEUTRAL_STATE, flow: 0.42 });

@@ -1,7 +1,7 @@
 import { hash01, noise1 } from '../noise';
 import { createRandom } from '../random';
 
-export type CvKey = 'flow' | 'glow' | 'hue' | 'swell' | 'cluster';
+export type CvKey = 'flow' | 'glow' | 'hue' | 'swell' | 'cluster' | 'density';
 export type GateKey = 'burst' | 'pulse' | 'pulseBranch' | 'flash';
 export type ModulateValues = Partial<Record<CvKey, number | null>> &
   Partial<Record<GateKey, number | boolean>>;
@@ -12,6 +12,7 @@ export interface ModulationState {
   hue: number;
   swell: number;
   cluster: number;
+  density: number;
   burst: number;
   pulse: number;
   pulseBranch: number;
@@ -50,6 +51,8 @@ export interface Modulation {
   setAutoBursts(on: boolean): void;
   /** Regrow: drift time 0, new seed, lockout cleared, pins kept. */
   reset(seed: number): void;
+  /** The density option: density's rest and the top of its drift; before the first step it is also the value. */
+  setDensity(rest: number): void;
 }
 
 /** Frozen neutral readout (CVs at rest, envelopes 0, burstLock 0), for stubs and tests. */
@@ -59,6 +62,7 @@ export const NEUTRAL_STATE: Readonly<ModulationState> = Object.freeze({
   hue: 0.5,
   swell: 0,
   cluster: 0.5,
+  density: 0.5,
   burst: 0,
   pulse: 0,
   pulseBranch: 0,
@@ -72,12 +76,15 @@ export const CVS: readonly CvKey[] = [
   'hue',
   'swell',
   'cluster',
+  'density',
 ];
-/** In CVS order: the value with drift off and nothing pinned, and the drift's centre. */
-const REST = [0.5, 0, 0.5, 0, 0.5];
-const CENTRE = [0.5, 0.15, 0.5, 0.15, 0.5];
+/** In CVS order: the value with drift off and nothing pinned, and the drift's centre (density's follow setDensity). */
+const REST = [0.5, 0, 0.5, 0, 0.5, 0.5];
+const CENTRE = [0.5, 0.15, 0.5, 0.15, 0.5, 0.4];
+/** Density drifts this far below its rest at most, never above it: drift adds no nuclei. */
+const DENSITY_DIP = 0.2;
 /** Max CV change per second, in CVS order. */
-export const SLEW = new Float64Array([0.8, 3, 0.5, 2, 1]);
+export const SLEW = new Float64Array([0.8, 3, 0.5, 2, 1, 0.5]);
 /** In CVS order: [period s, depth, share of the shared energy E, noise salt]; hue has no drift. */
 const DRIFT: readonly (readonly [number, number, number, number] | null)[] = [
   [50, 0.15, 0.6, 0x1b873593],
@@ -85,6 +92,7 @@ const DRIFT: readonly (readonly [number, number, number, number] | null)[] = [
   null,
   [15, 0.15, 0.6, 0x297a2d39],
   [40, 0.2, 0, 0x5bd1e995],
+  [60, DENSITY_DIP / 2, 0, 0x3c6ef372],
 ];
 const E_PERIOD = 45;
 const SALT_E = 0x68e31da4;
@@ -185,6 +193,8 @@ export function createModulation(
   // typed arrays indexed by CVS: keyed access to doubles on plain objects allocates
   const pins = new Float64Array(CVS.length).fill(Number.NaN); // NaN = released
   const cv = Float64Array.from(REST);
+  const rest = Float64Array.from(REST);
+  const centre = Float64Array.from(CENTRE);
   let rand = createRandom(seed ^ AUTO_SALT);
   const pulses = createHits(PULSE_RISE, 0);
   const clusterHits = createHits(CLUSTER_RISE, CLUSTER_HOLD, CLUSTER_FALL);
@@ -234,6 +244,7 @@ export function createModulation(
       pin(2, values.hue);
       pin(3, values.swell);
       pin(4, values.cluster);
+      pin(5, values.density);
       c.pendBurst = Math.max(c.pendBurst, hit(values.burst));
       c.pendPulse = Math.max(c.pendPulse, hit(values.pulse));
       c.pendBranch = Math.max(c.pendBranch, hit(values.pulseBranch));
@@ -254,13 +265,13 @@ export function createModulation(
                   1,
                   Math.max(
                     0,
-                    CENTRE[i] +
+                    centre[i] +
                       d[1] *
                         (d[2] * E +
                           (1 - d[2]) * noise1(seed ^ d[3], c.t / d[0])),
                   ),
                 )
-              : REST[i];
+              : rest[i];
         }
         const max = SLEW[i] * dt;
         cv[i] += Math.min(max, Math.max(-max, target - cv[i]));
@@ -270,6 +281,7 @@ export function createModulation(
       state.hue = cv[2];
       state.swell = cv[3];
       state.cluster = cv[4];
+      state.density = cv[5];
       // capped at ×1.5: at ×2 the bead share leaves the steady state
       mod.m = (state.flow < 0.5 ? 3 : 2) ** (2 * state.flow - 1);
 
@@ -311,6 +323,11 @@ export function createModulation(
     },
     setAutoBursts(on: boolean) {
       autoBursts = on;
+    },
+    setDensity(r: number) {
+      rest[5] = r;
+      centre[5] = r - DENSITY_DIP / 2;
+      if (c.t === 0) cv[5] = state.density = r;
     },
     reset(s: number) {
       seed = s;

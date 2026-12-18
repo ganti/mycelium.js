@@ -167,7 +167,7 @@ describe('createDaw', () => {
     expect(root.querySelectorAll('.dev').length).toBe(
       DEFAULT_CONFIG.triggers.length,
     );
-    expect(root.querySelectorAll('.obox').length).toBe(8);
+    expect(root.querySelectorAll('.obox').length).toBe(9);
   });
 
   it('turning a knob calls setConfig with the new value', () => {
@@ -484,11 +484,11 @@ describe('createDaw', () => {
       expect(grow.title).toBe('Make the preview small');
       expect(h()).toBe(360);
       const bus = root.querySelector('.obus') as HTMLElement;
-      // one column of all 8 outputs' rows
+      // 9 rows would be under 38 px: two columns of 5
       expect(bus.style.getPropertyValue('--rh')).toBe(
-        `${Math.floor((360 - 7 * 7) / 8)}px`,
+        `${Math.floor((360 - 4 * 7) / 5)}px`,
       );
-      expect(bus.style.getPropertyValue('--rows')).toBe('8');
+      expect(bus.style.getPropertyValue('--rows')).toBe('5');
       expect(root.querySelector('.app')?.classList.contains('pvbig')).toBe(
         true,
       );
@@ -498,8 +498,8 @@ describe('createDaw', () => {
       );
       expect(grow.textContent).toBe('big');
       expect(pv.style.height).toBe('');
-      expect(bus.style.getPropertyValue('--rh')).toBe('62px');
-      expect(bus.style.getPropertyValue('--rows')).toBe('4');
+      expect(bus.style.getPropertyValue('--rh')).toBe('48px');
+      expect(bus.style.getPropertyValue('--rows')).toBe('5');
       window.innerHeight = 500;
       grow.click();
       // the strip adds 10 px padding above and below and a 1 px border
@@ -1050,6 +1050,7 @@ describe('front', () => {
       'hue',
       'swell',
       'cluster',
+      'density',
     ]);
     expect(item(root, 'pulse').textContent).toContain('1/3');
     expect(item(root, 'flow').textContent).toContain('0/1');
@@ -1540,14 +1541,14 @@ describe('output strip', () => {
 
   it('unconnected outputs are thin slots with one back jack', () => {
     const { root } = using([cross, cv]);
-    expect(root.querySelectorAll('.obox').length).toBe(8);
-    expect(root.querySelectorAll('.obox.empty').length).toBe(6);
+    expect(root.querySelectorAll('.obox').length).toBe(9);
+    expect(root.querySelectorAll('.obox.empty').length).toBe(7);
     expect(root.querySelector('[data-j="pad-flow"]')).not.toBeNull();
     // the front shows no placeholder: an empty slot has nothing but its back jack
     expect(root.querySelector('.obox.empty .ofront')).toBeNull();
   });
 
-  it('small rows: 4 to a column, so 5 and 8 outputs take two columns', () => {
+  it('small rows: 5 to a column, so 6 and 9 outputs take two columns', () => {
     const outs = [
       'burst',
       'pulse',
@@ -1557,18 +1558,19 @@ describe('output strip', () => {
       'hue',
       'swell',
       'cluster',
+      'density',
     ] as const;
     const t = (o: (typeof outs)[number]) =>
       ({
         ...(o === 'burst' || o === 'pulse' || o === 'flash' ? cross : cv),
         output: o,
       }) as Trigger;
-    for (const n of [5, 8]) {
+    for (const n of [6, 9]) {
       const { root } = using(outs.slice(0, n).map(t));
       const bus = root.querySelector('.obus') as HTMLElement;
       expect(bus.querySelectorAll('.obox:not(.empty)').length).toBe(n);
-      expect(bus.style.getPropertyValue('--rows')).toBe('4');
-      expect(bus.style.getPropertyValue('--rh')).toBe('62px');
+      expect(bus.style.getPropertyValue('--rows')).toBe('5');
+      expect(bus.style.getPropertyValue('--rh')).toBe('48px');
     }
   });
 
@@ -1632,14 +1634,14 @@ describe('output boxes', () => {
 });
 
 describe('evenRows', () => {
-  it('one column of 8 while a row stays at least 38 px, else as few columns as keep it', () => {
-    expect(evenRows(500)).toEqual({ r: 8, rh: 56 });
-    expect(evenRows(540)).toEqual({ r: 8, rh: 61 });
-    expect(evenRows(320)).toEqual({ r: 4, rh: 74 });
+  it('one column of 9 while a row stays at least 38 px, else as few columns as keep it', () => {
+    expect(evenRows(500)).toEqual({ r: 9, rh: 49 });
+    expect(evenRows(540)).toEqual({ r: 9, rh: 53 });
+    expect(evenRows(320)).toEqual({ r: 5, rh: 58 });
   });
 
-  it('the small strip holds 4 rows', () => {
-    expect(evenRows(270)).toEqual({ r: 4, rh: 62 });
+  it('the small strip holds 5 rows', () => {
+    expect(evenRows(270)).toEqual({ r: 5, rh: 48 });
   });
 
   it('the rows and their gaps always fit the strip', () => {
