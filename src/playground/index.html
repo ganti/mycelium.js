@@ -343,9 +343,8 @@
       #mpanel .sw input::-webkit-color-swatch { border: 0; border-radius: 5px; }
       #mpanel .sw input::-moz-color-swatch { border: 0; border-radius: 5px; }
       /* Background: the palette's second line, its colors deep to light; adding and removing from Advanced */
-      /* both palette lines in 4 columns, so the background swatches sit under the colors */
+      /* both palette lines in 5 columns: every picker is the same size, the background leaves the fifth empty */
       #mpanel .row.colors > .strip { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-flow: row; }
-      #mpanel .row.bgcolors > .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       #mpanel .row.bgcolors { padding-top: 2px; }
       #mpanel .row.bgstyle > .seg > * { padding: 0 5px; font-size: 11.5px; }
       #mpanel .row.range[data-key='groundMotion'] { grid-template-columns: 112px minmax(0, 1fr) auto; }
