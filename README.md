@@ -109,6 +109,7 @@ Pass `colors` with any CSS colors. Leave one out and it keeps the theme's color.
 createMycelium(document.getElementById('hero'), {
   colors: {
     hypha: '#c2410c', // the tubes
+    border: '#000000', // the dark edge their walls fade into
     tip: '#ff7a1a', // the growing tips
     nucleus: '#ffe0b0', // the nuclei streaming through
     glow: '#ffb04a', // where hyphae fuse
