@@ -30,6 +30,8 @@ export interface MyceliumOptions {
   drift?: boolean;
   /** Random bursts now and then, independent of `drift` (default false). */
   autoBursts?: boolean;
+  /** Starts fully grown instead of growing from the start point (default false). */
+  instant?: boolean;
   theme?: ThemeName;
   scale?: number;
   zoom?: number;
@@ -107,6 +109,7 @@ export interface ResolvedOptions {
   fps: number;
   drift: boolean;
   autoBursts: boolean;
+  instant: boolean;
   theme: ThemeName;
   scale: number;
   zoom: number;
@@ -320,6 +323,7 @@ export function resolveOptions(
     fps: num(i.fps, 30, 10, 60),
     drift: i.drift !== false,
     autoBursts: i.autoBursts === true,
+    instant: i.instant === true,
     theme,
     scale,
     zoom: num(i.zoom, 1, 1, 8),

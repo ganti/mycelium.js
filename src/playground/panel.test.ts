@@ -134,6 +134,18 @@ describe('panel F structure', () => {
     pick('still');
     expect(e.change).toHaveBeenLastCalledWith('drift', undefined, true);
   });
+  it('On load: grown sets instant, grow clears it', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 0);
+    const pick = (c: string) =>
+      radio(p, `input[name=seg-instant][value=${c}]`).dispatchEvent(
+        new Event('change'),
+      );
+    pick('grown');
+    expect(e.change).toHaveBeenLastCalledWith('instant', 1, true);
+    pick('grow');
+    expect(e.change).toHaveBeenLastCalledWith('instant', undefined, true);
+  });
   it('dots the tab that shows hidden set values', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
     p.refresh({ seed: 1, tipSpeed: 80 });

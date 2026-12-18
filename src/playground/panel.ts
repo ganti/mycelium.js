@@ -281,9 +281,11 @@ export function createPanel(
     let described: HTMLElement[];
     let sync: (v: Values) => void;
 
-    if (f.key === 'drift') {
-      const [g, radios] = seg('seg-drift', name, ['still', 'wander'], (c) =>
-        emit(f.key, c === 'wander' ? 1 : undefined, true),
+    if (f.key === 'drift' || f.key === 'instant') {
+      const choices =
+        f.key === 'drift' ? ['still', 'wander'] : ['grow', 'grown'];
+      const [g, radios] = seg(`seg-${f.key}`, name, choices, (c) =>
+        emit(f.key, c === choices[1] ? 1 : undefined, true),
       );
       ctl = [g];
       described = [g];

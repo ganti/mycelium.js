@@ -53,14 +53,18 @@ describe('toOptions', () => {
       density: 0.7,
       drift: false,
       autoBursts: false,
+      instant: false,
       zoom: 1,
       focus: [0.5, 0.5],
     });
     expect(toOptions({ seed: 1 })).not.toHaveProperty('grows');
     expect(toOptions({ seed: 1 })).not.toHaveProperty('targets');
-    expect(toOptions({ seed: 7, drift: 1, autoBursts: 1 })).toMatchObject({
+    expect(
+      toOptions({ seed: 7, drift: 1, autoBursts: 1, instant: 1 }),
+    ).toMatchObject({
       drift: true,
       autoBursts: true,
+      instant: true,
     });
   });
   it('keeps a set theme and set colors', () => {
@@ -358,6 +362,7 @@ describe('sidebar F field table', () => {
       ['tips', 'Shape'],
       ['growth', 'Speed'],
       ['tipSpeed', 'Speed'],
+      ['instant', 'Speed'],
       ['branching', 'Branches'],
       ['branchSpacing', 'Branches'],
       ['branchAngle', 'Branches'],

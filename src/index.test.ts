@@ -369,6 +369,14 @@ describe('createMycelium', () => {
     expect(frames.size).toBe(0);
   });
 
+  it('instant starts fully grown and keeps running', () => {
+    const m = createMycelium(el, { seed: 1, instant: true, renewal: 0.5 });
+    expect(m.stats.done).toBe(true);
+    expect(m.stats.nuclei).toBeGreaterThan(0);
+    expect(frames.size).toBe(1);
+    m.destroy();
+  });
+
   /** Per-context recorders: hyphae layer, live layer, band layer, then sprites. */
   function record() {
     const ctxs: {
