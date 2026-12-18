@@ -386,9 +386,9 @@ describe('sidebar F field table', () => {
     expect(themeLabel('cyan')).toBe('Classic');
     expect(themeLabel('exp_neon_moss')).toBe('Exp neon moss');
   });
-  it('help texts spell center and only CV help may not promise Drift', () => {
+  it('help texts spell center and none promises Drift, which has no row', () => {
     for (const f of FIELDS) expect(f.help).not.toMatch(/centre/);
-    for (const f of FIELDS.filter((f) => f.key.startsWith('mod.')))
+    for (const f of FIELDS.filter((f) => f.key !== 'drift'))
       expect(f.help).not.toMatch(/Drift/);
   });
 });

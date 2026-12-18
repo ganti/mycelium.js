@@ -195,7 +195,6 @@
       #mpanel .row.range > .valw { grid-area: 1 / 3; }
       #mpanel .row.range .unit { display: none; }
       #mpanel .row.range .st { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-      #mpanel [data-key='drift'] { margin-bottom: 8px; }
       #mpanel .row > .strip { justify-self: stretch; }
       #mpanel .row:not(.range) > input[type='range'], #mpanel .row > .xy,
       #mpanel .row > .over, #mpanel .row > .strip, #mpanel .row > .hlp { grid-column: 1 / -1; }
@@ -255,7 +254,7 @@
         height: 28px; border: 1px solid var(--line); border-radius: 6px; background-color: var(--field);
         color: var(--text-1); font-size: 12px;
       }
-      .seed { width: 13ch; padding: 0 8px; font-variant-numeric: tabular-nums; }
+      .seed { width: 13ch; padding: 0 8px; font-variant-numeric: tabular-nums; text-align: right; }
       .seed:hover, #mpanel select:hover { border-color: var(--line-2); }
       #mpanel select {
         appearance: none; max-width: 160px; padding: 0 28px 0 10px; cursor: pointer;

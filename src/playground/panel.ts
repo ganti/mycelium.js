@@ -53,7 +53,6 @@ const GROUPS = [
 const TIERS = ['Simple', 'Advanced', 'Expert'];
 // two-way switches stored as 1 or unset: [off, on]
 const TOGGLES: Record<string, string[]> = {
-  drift: ['still', 'wander'],
   instant: ['grow', 'instant'],
   instantNuclei: ['flow in', 'instant'],
 };
@@ -422,8 +421,8 @@ export function createPanel(
         h(
           'span',
           { className: 'seedw' },
-          s,
           ib('die', 'New seed', () => on.newSeed()),
+          s,
         ),
       ];
       described = [s];
@@ -534,11 +533,12 @@ export function createPanel(
     };
   }
 
-  // zoom and focus: the zoom row and the picture; auto bursts: link and embed only
+  // zoom and focus: the zoom row and the picture; auto bursts and drift: link and embed only
   for (const f of FIELDS)
     if (
       f.group !== 'view' &&
       f.key !== 'autoBursts' &&
+      f.key !== 'drift' &&
       f.key !== 'grows' &&
       f.key !== 'targets' &&
       f.key !== 'backgroundPattern' &&
@@ -1180,6 +1180,7 @@ export function createPanel(
         f.group !== g ||
         f.kind === 'color' ||
         f.key === 'autoBursts' ||
+        f.key === 'drift' ||
         f.key === 'grows' ||
         f.key === 'targets' ||
         f.key === 'backgroundPattern' ||

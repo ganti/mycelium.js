@@ -105,34 +105,25 @@ describe('panel F structure', () => {
     expect(p.el.querySelector('kbd')).toBeNull();
     expect(row(p, 'autoBursts')).toBeNull();
   });
-  it('Modulation order: triggers, Drift, the CVs, Density', () => {
-    const p = createPanel({ seed: 1 }, ev(), 2);
+  it('Modulation shows the same rows on every level: Density after Flow, no Drift', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
     const m = p.el.querySelectorAll('details')[2];
-    expect(
-      [...m.querySelectorAll(':scope > .row')].map(
-        (r) => (r as HTMLElement).dataset.key,
-      ),
-    ).toEqual([
-      'drift',
-      'mod.flow',
-      'mod.glow',
-      'mod.hue',
-      'mod.swell',
-      'mod.cluster',
-      'density',
-    ]);
-  });
-  it('Drift is a still / wander switch', () => {
-    const e = ev();
-    const p = createPanel({ seed: 1 }, e, 0);
-    const pick = (c: string) =>
-      radio(p, `input[name=seg-drift][value=${c}]`).dispatchEvent(
-        new Event('change'),
-      );
-    pick('wander');
-    expect(e.change).toHaveBeenLastCalledWith('drift', 1, true);
-    pick('still');
-    expect(e.change).toHaveBeenLastCalledWith('drift', undefined, true);
+    for (const t of [0, 1, 2] as const) {
+      p.setTier(t);
+      expect(
+        [...m.querySelectorAll(':scope > .row')]
+          .filter((r) => !(r as HTMLElement).hidden)
+          .map((r) => (r as HTMLElement).dataset.key),
+      ).toEqual([
+        'mod.flow',
+        'density',
+        'mod.glow',
+        'mod.hue',
+        'mod.swell',
+        'mod.cluster',
+      ]);
+    }
+    expect(row(p, 'drift')).toBeNull();
   });
   it('Instant branches hide the speed rows and show Instant nuclei', () => {
     const p = createPanel({ seed: 1 }, ev(), 2);
@@ -433,7 +424,7 @@ describe('panel', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
     expect(shown(row(p, 'theme'))).toBe(true);
     expect(shown(row(p, 'tipSpeed'))).toBe(false);
-    expect(shown(row(p, 'density'))).toBe(false);
+    expect(shown(row(p, 'renewal'))).toBe(false);
   });
   it('opens only the Look group; all groups share one accordion name', () => {
     const p = createPanel({ seed: 1 }, ev(), 2);
@@ -563,6 +554,10 @@ describe('panel', () => {
     }
     btn(p, 'New seed').click();
     expect(e.newSeed).toHaveBeenCalledOnce();
+    // the die comes first, so the field ends on the panel's right edge
+    expect(row(p, 'seed').querySelector('.seedw')?.firstElementChild).toBe(
+      btn(p, 'New seed'),
+    );
   });
   it('toward restores the last spread below 1', () => {
     const e = ev();
