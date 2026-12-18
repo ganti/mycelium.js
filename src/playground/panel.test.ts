@@ -620,7 +620,7 @@ describe('Start/Toward grid', () => {
   const v = (x: Values = {}): Values => ({ ...TOWARD, ...x });
   const arrows = (p: { el: HTMLElement }) =>
     [...p.el.querySelectorAll('.grid svg g path')] as SVGPathElement[];
-  it('keyboard: one tab stop, arrows move focus, Enter clicks', () => {
+  it('keyboard: one tab stop, arrows move focus, the native click picks', () => {
     const e = ev();
     const p = createPanel(v(), e, 0);
     document.body.append(p.el);
@@ -634,8 +634,10 @@ describe('Start/Toward grid', () => {
     expect(bs.filter((b) => b.tabIndex === 0)).toEqual([bs[1]]);
     expect(e.change).not.toHaveBeenCalled();
     bs[1].dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      new KeyboardEvent('keydown', { key: ' ', bubbles: true }),
     );
+    expect(e.change).not.toHaveBeenCalled(); // Enter and Space: the button's own click
+    bs[1].click();
     expect(e.change).toHaveBeenCalledWith('from', [0.5, 0], true);
     p.el.remove();
   });
@@ -733,6 +735,21 @@ describe('Start/Toward grid', () => {
     expect(e.change).toHaveBeenLastCalledWith('targets', 'random', true);
     pick(p, 'input[name=targets][value=one]');
     expect(e.change).toHaveBeenLastCalledWith('targets', undefined, true);
+  });
+  it('Expert in inward keeps the target switch', () => {
+    const p = createPanel(v({ grows: 'inward' }), ev(), 2);
+    expect(shown(radio(p, 'input[name=targets]'))).toBe(true);
+  });
+  it('inward with no Toward set points at the centre', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    p.refresh({ seed: 1, grows: 'inward' });
+    expect(cell(p, 1, 1).className).toBe('to');
+    expect(cell(p, 1, 0).className).toBe('');
+    p.setTier(2);
+    const [x, y] = row(p, 'to').querySelectorAll<HTMLInputElement>(
+      'input[type=range]',
+    );
+    expect([x.value, y.value]).toEqual(['0.5', '0.5']);
   });
   it('inward with spread 1 keeps Spread (inward is never radial)', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);

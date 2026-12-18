@@ -288,7 +288,7 @@
 
       /* Start and Toward: one 3x3 map with an arrow overlay on Simple/Advanced, x/y sliders on Expert */
       #mpanel .row.pick { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-      #mpanel .row.pick > * { grid-column: 1 / -1; }
+      #mpanel :is(.row.pick, .row.grows) > * { grid-column: 1 / -1; }
       .grid {
         position: relative; display: grid; grid-template: repeat(3, 34px) / repeat(3, 48px); width: max-content;
         border: 1px solid var(--line-2); border-radius: 8px; user-select: none;
@@ -309,7 +309,7 @@
       .grid svg circle { stroke-width: 2; }
       .grid svg marker path { fill: var(--acc); stroke: none; }
       #mpanel .seg.sub { justify-self: stretch; margin-top: 12px; }
-      #mpanel .seg.sub > * { min-height: 22px; font-size: 11px; }
+      #mpanel .row.grows > .seg.sub > * { min-height: 22px; font-size: 11px; }
       .xy { display: grid; grid-template-columns: auto 1fr auto 1fr; align-items: center; gap: 0 8px; }
       .xy > span { color: var(--text-3); font-size: 11px; }
 

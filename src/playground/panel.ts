@@ -10,6 +10,7 @@ import {
   type Tier,
   themeLabel,
   tierFor,
+  toward,
   type Value,
   type Values,
 } from './fields';
@@ -269,7 +270,8 @@ export function createPanel(
   function makeRow(f: Field): Row {
     const [name, unit] = split(f.label);
     const id = `help-${f.key.replace('.', '-')}`;
-    const cur = (v: Values) => (f.key in v ? v[f.key] : f.def);
+    const cur = (v: Values) =>
+      f.key === 'to' ? toward(v) : f.key in v ? v[f.key] : f.def;
     const [head, pop] = help(id, name, f.help, foot(f, unit));
     const el = h('div', { className: `row ${f.kind}` });
     el.dataset.key = f.key;
@@ -645,7 +647,9 @@ export function createPanel(
   const cells: [HTMLButtonElement, [number, number]][] = [];
   let focused = 0;
   const pos = (k: 'from' | 'to') =>
-    (lastV[k] ?? byField(k).def) as [number, number];
+    k === 'to'
+      ? toward(lastV)
+      : ((lastV.from ?? byField(k).def) as [number, number]);
   const clickCell = (c: [number, number]) => {
     if (mode === 'radial') emit('from', c, true);
     else if (mode === 'inward')
@@ -669,11 +673,6 @@ export function createPanel(
         focused = i;
       };
       b.onkeydown = (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          b.click();
-          return;
-        }
         const d = {
           ArrowLeft: [-1, 0],
           ArrowRight: [1, 0],
@@ -720,7 +719,8 @@ export function createPanel(
     ['One target', 'Random targets'],
   );
   tSeg.classList.add('sub');
-  const placeEl = h('div', { className: 'row pick' }, grid, tSeg);
+  growsEl.append(tSeg);
+  const placeEl = h('div', { className: 'row pick' }, grid);
   placeEl.dataset.key = 'place';
   function syncPlace(v: Values) {
     const from = pos('from');

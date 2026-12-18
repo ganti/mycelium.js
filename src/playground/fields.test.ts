@@ -12,6 +12,7 @@ import {
   tierFor,
   toModulate,
   toOptions,
+  toward,
   undone,
   zoomAt,
 } from './fields';
@@ -25,6 +26,8 @@ describe('toOptions', () => {
     expect(decodeHash(encodeHash(v))).toEqual(v);
     expect(toOptions(v)).toMatchObject({ grows: 'inward', targets: 'random' });
     expect(toOptions({ seed: 1, grows: 'inward' }).to).toEqual([0.5, 0.5]);
+    expect(toward({ seed: 1, grows: 'inward' })).toEqual([0.5, 0.5]);
+    expect(toward({ seed: 1 })).toEqual([0.5, 0]);
     expect(toOptions({ seed: 1, grows: 'inward', to: [1, 0] }).to).toEqual([
       1, 0,
     ]);

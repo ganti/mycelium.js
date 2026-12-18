@@ -429,6 +429,13 @@ const COLOR_KEYS: ColorKey[] = [
   'background',
 ];
 
+/** The Toward that grows: the playground's default is the top edge, but inward heads for the centre. */
+export const toward = (v: Values): [number, number] =>
+  (v.to ?? (v.grows === 'inward' ? [0.5, 0.5] : BY_KEY.get('to')?.def)) as [
+    number,
+    number,
+  ];
+
 export function toOptions(v: Values): MyceliumOptions {
   const o: Record<string, unknown> = {};
   for (const f of FIELDS) {
@@ -440,8 +447,7 @@ export function toOptions(v: Values): MyceliumOptions {
   }
   o.drift = o.drift === 1;
   o.autoBursts = o.autoBursts === 1;
-  // the playground's Toward default is the top edge; inward heads for the centre
-  if (o.grows === 'inward' && !('to' in v)) o.to = [0.5, 0.5];
+  o.to = [...toward(v)];
   o.seed = v.seed;
   const set: Record<string, string> = {};
   for (const k of COLOR_KEYS) {
