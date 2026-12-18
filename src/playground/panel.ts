@@ -413,7 +413,7 @@ export function createPanel(
         s.value = shown;
       };
     } else {
-      // pos: x/y sliders (Expert); tiers 0-1 use the shared Start/Toward grid
+      // pos: x/y sliders for fine values (Expert), under the shared Start/Toward grid
       const mk = (axis: string): HTMLInputElement =>
         slider({ ...f, min: 0, max: 1, step: 0.01 }, `${name} ${axis}`, () => [
           Number(sx.value),
@@ -622,7 +622,7 @@ export function createPanel(
   const growsEl = h('div', { className: 'row select grows' }, gSeg);
   growsEl.dataset.key = 'grows';
 
-  // One 3x3 grid for Start and Toward (tiers 0-1). Its buttons are not radios: a click sets the next point.
+  // One 3x3 grid for Start and Toward. Its buttons are not radios: a click sets the next point.
   const CW = 48;
   const CH = 34;
   const W = CW * 3;
@@ -1089,7 +1089,6 @@ export function createPanel(
         ((r.f.key === 'from' || r.f.key === 'to') && tier < 2) ||
         (mode === 'inward' && r.f.key === 'from') ||
         (radial && (r.f.key === 'to' || (r.f.key === 'spread' && !dragSpread)));
-    placeEl.hidden = tier === 2;
     tSeg.hidden = mode !== 'inward';
     colorsRow.hidden = swatches.every((e) => e.hidden);
     bgRow.hidden = bgSwatch.hidden;

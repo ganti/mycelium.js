@@ -766,9 +766,9 @@ describe('Start/Toward grid', () => {
     expect(shown(row(p, 'spread'))).toBe(true);
     expect(radio(p, 'input[name=grows][value=radial]').checked).toBe(false);
   });
-  it('Expert has the x/y sliders, no grid; inward hides Start', () => {
+  it('Expert has the grid and the x/y sliders; inward hides Start', () => {
     const p = createPanel(v(), ev(), 2);
-    expect(shown(row(p, 'place'))).toBe(false);
+    expect(shown(row(p, 'place'))).toBe(true);
     for (const k of ['from', 'to']) {
       expect(shown(row(p, k))).toBe(true);
       expect(row(p, k).querySelectorAll('input[type=range]')).toHaveLength(2);
