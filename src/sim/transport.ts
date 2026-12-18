@@ -293,6 +293,7 @@ export function createTransport(
     fadeRate += S / 2;
   }
   let rootN = 0; // segments scanned for entrySegs
+  let entryAt = 0; // first entry segment tried; rotates with several start nodes so none starves
   let maxDepth = 0; // deepest living node; rescanned when a cohort starts or after a compaction
   let depthN = 0; // nodes scanned for maxDepth
   let compactions = g.compactions; // growth compactions followed so far
@@ -500,6 +501,7 @@ export function createTransport(
     areaSegs = -1; // hyphaA is summed afresh below
     entrySegs.length = 0;
     rootN = 0;
+    entryAt = 0;
     trunkSegs.length = 0;
     trunkN = 0;
     rescanDepth();
@@ -2181,8 +2183,9 @@ export function createTransport(
         fb = b;
     if (fb < 0) return;
     const want = wanted();
-    for (let e = 0; e < entrySegs.length; e++) {
-      const s = entrySegs[e];
+    const nE = entrySegs.length;
+    for (let k = 0; k < nE; k++) {
+      const s = entrySegs[(k + entryAt) % nE];
       if (closed(s)) continue;
       const wide = g.segWidth[s] > 6 * p.scale;
       for (let l = 0; l < TLANES.length && tr.count < want; l++) {
@@ -2198,6 +2201,7 @@ export function createTransport(
         break; // one per segment a step: same-step spawns keep a contact apart along it
       }
     }
+    if (g.roots > 1 && nE > 0) entryAt = (entryAt + 1) % nE;
     // and anywhere along the first TRUNK_PX of the trunk, so the start node doesn't cap admission
     for (
       let k = 0;

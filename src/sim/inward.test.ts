@@ -11,6 +11,7 @@ import { assertGraph, base, emptyShare, run } from './test-utils';
 import { createTransport, type Transport } from './transport';
 
 const SEEDS = [1, 2, 3];
+const TEN = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const inward: GrowthParams = {
   ...base,
   grows: 'inward',
@@ -37,6 +38,22 @@ function trunks(g: Growth): [number, number][] {
     if (first >= 0) out.push([g.segA[first], g.segB[last]]);
   }
   return out;
+}
+
+/** Hyphae that stopped inside the picture without joining another one. */
+function looseEnds(g: Growth): number {
+  const fused = new Set(g.fusionSeg.map((s) => g.segHypha[s]));
+  const last = new Map<number, number>();
+  for (let s = 0; s < g.segA.length; s++)
+    if (g.segFusion[s] < 0) last.set(g.segHypha[s], g.segB[s]);
+  let n = 0;
+  for (const [h, b] of last) {
+    if (fused.has(h)) continue;
+    const x = g.nodeX[b];
+    const y = g.nodeY[b];
+    if (x > 5 && y > 5 && x < g.width - 5 && y < g.height - 5) n++;
+  }
+  return n;
 }
 
 const fnv = (xs: number[]) => {
@@ -66,21 +83,29 @@ describe('inward growth', () => {
   });
 
   it('heads in', () => {
-    for (const seed of SEEDS) {
+    // most, not all: a trunk may join a neighbour's branch on its way in
+    let inwards = 0;
+    let all = 0;
+    for (const seed of TEN) {
       const g = run(inward, seed);
-      for (const [root, end] of trunks(g))
-        expect(toDist(g, end)).toBeLessThan(toDist(g, root));
+      for (const [root, end] of trunks(g)) {
+        all++;
+        if (toDist(g, end) < toDist(g, root)) inwards++;
+      }
     }
+    expect(inwards / all).toBeGreaterThanOrEqual(0.9);
   });
 
-  it('ring', () => {
-    for (const seed of SEEDS) {
-      const g = run(inward, seed);
-      const d = trunks(g).map(([, end]) => toDist(g, end));
-      for (const x of d)
-        expect(x).toBeGreaterThanOrEqual(INWARD_FLOOR - SEG_STEP);
-      expect(Math.max(...d)).toBeGreaterThan(1.5 * Math.min(...d));
+  it('threads end by joining, not loose', () => {
+    // as built before seeking: about 12 loose ends a picture; toward has none
+    let inw = 0;
+    let rnd = 0;
+    for (const seed of TEN) {
+      inw += looseEnds(run(inward, seed));
+      rnd += looseEnds(run({ ...inward, targets: 'random' }, seed));
     }
+    expect(inw).toBeLessThanOrEqual(TEN.length);
+    expect(rnd).toBeLessThanOrEqual(TEN.length);
   });
 
   it('deterministic', () => {
@@ -181,22 +206,26 @@ function ends(g: Growth, h: number): [number, number] {
 
 describe('random targets', () => {
   it('heads to its own', () => {
-    for (const seed of SEEDS) {
+    let closer = 0;
+    let own = 0;
+    let all = 0;
+    for (const seed of TEN) {
       const g = run(scatter, seed);
       const at = places(seed);
-      let own = 0;
       for (const [root, end] of trunks(g)) {
         const { tx, ty } = at[root];
         expect(g.nodeX[root]).toBeCloseTo(at[root].x);
         expect(g.nodeY[root]).toBeCloseTo(at[root].y);
         const d = Math.hypot(g.nodeX[end] - tx, g.nodeY[end] - ty);
-        expect(d).toBeLessThan(
-          Math.hypot(g.nodeX[root] - tx, g.nodeY[root] - ty),
-        );
+        all++;
+        if (d < Math.hypot(g.nodeX[root] - tx, g.nodeY[root] - ty)) closer++;
         if (d < toDist(g, end)) own++;
       }
-      expect(own).toBeGreaterThanOrEqual(4);
     }
+    // most, not all: a trunk may join a neighbour on its way
+    expect(closer / all).toBeGreaterThanOrEqual(0.8);
+    // nearer its own target than the centre: what one shared target never gives
+    expect(own / all).toBeGreaterThanOrEqual(0.5);
   });
 
   it('deterministic', () => {
@@ -237,6 +266,7 @@ describe('random targets', () => {
       assertGraph(g);
       expect(g.roots).toBe(6);
       let checked = 0;
+      const fused = new Set(g.fusionSeg.map((s) => g.segHypha[s]));
       for (let h = 0; h < g.hyphaKey.length; h++) {
         if (g.hyphaKey[h] < after || g.hyphaAlive[h] || g.hyphaDeath[h] >= 0)
           continue;
@@ -244,8 +274,11 @@ describe('random targets', () => {
         const [a, b] = ends(g, h);
         const start = Math.hypot(g.nodeX[a] - tx, g.nodeY[a] - ty);
         const end = Math.hypot(g.nodeX[b] - tx, g.nodeY[b] - ty);
+        // a regrown branch either joined a hypha or ended heading for its target
         expect(
-          end < start || end < INWARD_FLOOR + INWARD_STOP * start + SEG_STEP,
+          fused.has(h) ||
+            end < start ||
+            end < INWARD_FLOOR + INWARD_STOP * start + SEG_STEP,
         ).toBe(true);
         checked++;
       }

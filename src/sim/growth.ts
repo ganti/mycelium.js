@@ -226,6 +226,11 @@ const AVOID_TURN = 2 * DEG;
 const HOME_RANGE = 6;
 const HOME_CONE = 45 * DEG;
 const HOME_TURN = 3 * DEG;
+// An inward tip inside its stop seeks the nearest hypha to join, for up to SEEK_LEN widths more.
+const SEEK_RANGE = 20;
+const SEEK_CONE = 90 * DEG;
+const SEEK_TURN = 8 * DEG;
+const SEEK_LEN = 60;
 /** Fusion needs this many widths of own length and of distance from the bud point on the parent. */
 const FUSE_MIN = 25;
 /** Fusion needs |sin| of the tip heading against the host segment at least this (30°). */
@@ -286,6 +291,8 @@ export function createGrowth(
   /** Per hypha: sim time it stopped growing (Infinity while growing), and its length budget. */
   const hyphaStop: number[] = [];
   const regrowLen: number[] = [];
+  /** Per hypha: its length when an inward tip began seeking a hypha to join (-1: not seeking). */
+  const seekFrom: number[] = [];
   /** Per hypha: the point it grows toward (inward). */
   const hyphaTX: number[] = [];
   const hyphaTY: number[] = [];
@@ -544,6 +551,7 @@ export function createGrowth(
     const hypha = g.hyphaLength.length;
     hyphaStop.push(Number.POSITIVE_INFINITY);
     regrowLen.push(lenBudget);
+    seekFrom.push(-1);
     const host = parentSeg < 0 ? -1 : g.segHypha[parentSeg];
     hyphaTX.push(host < 0 ? tx : hyphaTX[host]);
     hyphaTY.push(host < 0 ? ty : hyphaTY[host]);
@@ -732,9 +740,7 @@ export function createGrowth(
     if (
       outside(t) ||
       pastLine(t) ||
-      (inward &&
-        Math.hypot(hyphaTX[h] - g.nodeX[b], hyphaTY[h] - g.nodeY[b]) <
-          t.stop) ||
+      (inward && seekDone(t, b)) ||
       g.hyphaLength[h] >= regrowLen[h]
     ) {
       g.hyphaAlive[h] = false;
@@ -753,7 +759,7 @@ export function createGrowth(
       );
     const goal = line
       ? main + drift
-      : inward
+      : inward && seekFrom[h] < 0
         ? Math.atan2(hyphaTY[h] - g.nodeY[b], hyphaTX[h] - g.nodeX[b]) + drift
         : t.heading;
     t.heading = wrap(
@@ -847,7 +853,11 @@ export function createGrowth(
   function mayFuse(t: LiveTip, s: number, x: number, y: number): boolean {
     if (g.segFusion[s] >= 0) return false; // a fusion segment is never a host (as in regrow)
     const h = t.hypha;
-    if (g.hyphaOrder[h] < 1 || g.hyphaLength[h] < FUSE_MIN * t.width)
+    // inward trunks come from separate roots, so they join like branches of one tree
+    if (
+      (g.hyphaOrder[h] < 1 && !inward) ||
+      g.hyphaLength[h] < FUSE_MIN * t.width
+    )
       return false;
     // no grazing fusions: the tip must meet the host at 30° or more (|sin| >= 0.5)
     const sx = g.nodeX[g.segB[s]] - g.nodeX[g.segA[s]];
@@ -868,11 +878,26 @@ export function createGrowth(
     return Math.abs(pos - budPos[h]) >= FUSE_MIN * t.width;
   }
 
-  /** Order 0 turns away from nearby hyphae; fusing branches turn toward them. */
+  /** True when an inward tip stops: inside its stop, at once without fusion, else after seeking SEEK_LEN widths. */
+  function seekDone(t: LiveTip, b: number): boolean {
+    const h = t.hypha;
+    if (seekFrom[h] < 0) {
+      if (
+        Math.hypot(hyphaTX[h] - g.nodeX[b], hyphaTY[h] - g.nodeY[b]) >= t.stop
+      )
+        return false;
+      if (p.fusion <= 0) return true;
+      seekFrom[h] = g.hyphaLength[h];
+    }
+    return g.hyphaLength[h] - seekFrom[h] >= SEEK_LEN * t.width;
+  }
+
+  /** Order 0 turns away from nearby hyphae (inward: homes like a branch); fusing branches turn toward them. */
   function steer(t: LiveTip) {
     const h = t.hypha;
     const w = t.width;
-    const lead = g.hyphaOrder[h] === 0;
+    const lead = g.hyphaOrder[h] === 0 && !(inward && p.fusion > 0);
+    const seek = seekFrom[h] >= 0;
     if (!lead && (p.fusion <= 0 || g.hyphaLength[h] < FUSE_MIN * w)) return;
     const tx = g.nodeX[t.node];
     const ty = g.nodeY[t.node];
@@ -881,7 +906,7 @@ export function createGrowth(
     // probe point and radius
     const px = lead ? tx + cx * AVOID_AHEAD * w : tx;
     const py = lead ? ty + cy * AVOID_AHEAD * w : ty;
-    const r = (lead ? AVOID_RANGE : HOME_RANGE) * w;
+    const r = (lead ? AVOID_RANGE : seek ? SEEK_RANGE : HOME_RANGE) * w;
     let best = r * r;
     let qx = 0;
     let qy = 0;
@@ -907,7 +932,8 @@ export function createGrowth(
       if (d2 >= best || d2 === 0) continue;
       if (
         !lead &&
-        (Math.abs(wrap(Math.atan2(ny, nx) - t.heading)) > HOME_CONE ||
+        (Math.abs(wrap(Math.atan2(ny, nx) - t.heading)) >
+          (seek ? SEEK_CONE : HOME_CONE) ||
           !mayFuse(t, s, px + nx, py + ny))
       )
         continue;
@@ -918,10 +944,11 @@ export function createGrowth(
     }
     if (!found) return;
     const off = wrap(Math.atan2(qy, qx) - t.heading);
+    const turn = seek ? SEEK_TURN : HOME_TURN;
     t.heading = wrap(
       lead
         ? t.heading - Math.sign(off) * AVOID_TURN
-        : t.heading + Math.max(-HOME_TURN, Math.min(HOME_TURN, off)),
+        : t.heading + Math.max(-turn, Math.min(turn, off)),
     );
   }
 
@@ -1449,6 +1476,7 @@ export function createGrowth(
       side,
       hyphaStop,
       regrowLen,
+      seekFrom,
       hyphaTX,
       hyphaTY,
     );
