@@ -123,7 +123,6 @@
 #daw .app.pvbig:not(.back) .obox .k {
   font-size: 13px;
 }
-/* a CV stands: its name on top, a wide tube, the value well under it */
 #daw .app:not(.back) .ocv {
   flex-direction: column;
   align-items: center;
@@ -139,7 +138,6 @@
   gap: 14px;
   align-items: center;
 }
-/* the gates stand in one column, sharing its height, one big lamp wide */
 #daw .app:not(.back) .ogates {
   flex-direction: column;
   width: 100px;

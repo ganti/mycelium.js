@@ -160,7 +160,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     if (pv.style.left)
       place(parseFloat(pv.style.left), parseFloat(pv.style.top));
   };
-  // capped so the sticky top bar leaves the lanes at least 40% of a short window, never below the small strip so big rows are never wider
+  // capped so the sticky top bar leaves the lanes at least 40% of a short window, never below the small strip, so big is never shorter than small
   const bigH = () =>
     Math.max(SMALL, Math.min(2 * base, 0.6 * innerHeight - 40));
   const sizeDock = () => {
@@ -195,7 +195,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   };
   let userFloat = false;
   // without room beside the strip the preview floats until the room is back; happy-dom has no layout, so 0 counts as room
-  // floating measures the small rows, never narrower than the big ones it docks into, so it cannot flip back and forth
+  // floating measures the small strip, never narrower than the big one it docks into, so it cannot flip back and forth
   const fitDock = () => {
     const bus = q('.obus');
     const o = outsEl.getBoundingClientRect();

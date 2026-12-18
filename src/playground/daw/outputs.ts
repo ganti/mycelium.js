@@ -126,7 +126,7 @@ export function createOutputs(
       const ng = OUTPUTS.filter(
         (o, n) => o.type === 'gate' && per[n].length,
       ).length;
-      // display: contents on the back, so its boxes sit in one row as before
+      // display: contents on the back also beats [hidden], so the empty gate slots stay there when no gate is used
       bus.innerHTML = `<div class="ogrp ogates" style="--ng:${ng}"${ng ? '' : ' hidden'}>${cells(true)}</div><div class="ogrp ocvs">${cells(false)}</div>`;
       boxes = OUTPUTS.map((o, n) => {
         const b = bus.querySelector(`[data-out="${o.kind}"]`) as HTMLElement;
