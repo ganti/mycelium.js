@@ -36,15 +36,13 @@
     }
   },
   "types": "./dist/index.d.ts",
-  "unpkg": "./dist/mycelium.iife.js",
-  "jsdelivr": "./dist/mycelium.iife.js",
   "files": [
     "dist"
   ],
   "sideEffects": false,
   "scripts": {
     "dev": "vite -c vite.pages.config.ts --open",
-    "build": "vite build && vite build -c vite.iife.config.ts && tsc -p tsconfig.build.json",
+    "build": "vite build && tsc -p tsconfig.build.json",
     "build:playground": "vite build && vite build -c vite.pages.config.ts && rolldown dist/mycelium.js -m -o playground/mycelium.js && rolldown dist/audio.js -m -o playground/audio.js",
     "test": "vitest run",
     "check": "biome check . && tsc --noEmit",

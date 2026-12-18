@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyLive, LIVE_KEYS, resolveOptions } from './options';
+import { applyLive, EXTRA_THEMES, LIVE_KEYS, resolveOptions } from './options';
 import { createRandom } from './random';
 import { createGrowth } from './sim/growth';
 import { base } from './sim/test-utils';
@@ -20,7 +20,7 @@ describe('options', () => {
       from: [0.5, 1],
       to: [0.5, 0],
       spread: 0.35,
-      tips: 3,
+      tips: 5,
       growth: 0.5,
       fusion: 0.5,
       density: 0.5,
@@ -73,8 +73,9 @@ describe('options', () => {
     );
     for (let i = 1; i < sp.length; i++) expect(sp[i]).toBeLessThan(sp[i - 1]);
   });
-  it('starts from three tips by default', () => {
-    expect(resolveOptions({}, 1).tips).toBe(3);
+  it('starts from five tips by default, at most 16', () => {
+    expect(resolveOptions({}, 1).tips).toBe(5);
+    expect(resolveOptions({ tips: 40 }, 1).tips).toBe(16);
   });
   it('branching 0 applies live', () => {
     const sp = applyLive(resolveOptions({}, 1), { branching: 0 }).branchSpacing;
@@ -195,7 +196,7 @@ describe('options', () => {
   it('clamps and defaults bad values', () => {
     const o = resolveOptions(
       {
-        from: [2, -1],
+        growFrom: [2, -1],
         growth: 'x' as never,
         tips: 0,
         scale: 0,
@@ -241,6 +242,22 @@ describe('options', () => {
     expect(resolveOptions({ colors: { join: '' } }, 1).palette.glow).toEqual(
       resolveOptions({}, 1).palette.glow,
     );
+  });
+  it('an extra theme is its colors over cyan, and colors override it', () => {
+    const e = EXTRA_THEMES.ember;
+    expect(resolveOptions({ theme: 'ember' }, 1)).toMatchObject({
+      theme: 'ember',
+      palette: resolveOptions({ theme: 'cyan', colors: e }, 1).palette,
+    });
+    const own = { ...e, tip: '#123456' };
+    expect(
+      resolveOptions({ theme: 'ember', colors: { tip: '#123456' } }, 1).palette,
+    ).toEqual(resolveOptions({ colors: own }, 1).palette);
+    expect(
+      resolveOptions({ theme: 'ember', colors: { hypha: undefined } }, 1)
+        .palette,
+    ).toEqual(resolveOptions({ theme: 'ember' }, 1).palette);
+    expect(resolveOptions({ theme: 'nope' as never }, 1).theme).toBe('cyan');
   });
   it('builds a range of nucleus colors per theme', () => {
     for (const o of [
@@ -305,7 +322,10 @@ describe('options', () => {
     expect(resolveOptions({ zoom: 0.5 }, 1).zoom).toBe(1);
     expect(resolveOptions({}, 1).zoom).toBe(1);
     expect(resolveOptions({}, 1).focus).toEqual([0.5, 0.5]);
-    const o = applyLive(resolveOptions({}, 1), { zoom: 3, focus: [0.2, 2] });
+    const o = applyLive(resolveOptions({}, 1), {
+      zoom: 3,
+      zoomFocus: [0.2, 2],
+    });
     expect(o.zoom).toBe(3);
     expect(o.focus).toEqual([0.2, 1]);
   });
@@ -370,6 +390,6 @@ describe('grows', () => {
   });
   it('inward aims at the middle unless told otherwise', () => {
     expect(r({ grows: 'inward' }).to).toEqual([0.5, 0.5]);
-    expect(r({ grows: 'inward', to: [0.2, 0.3] }).to).toEqual([0.2, 0.3]);
+    expect(r({ grows: 'inward', growTo: [0.2, 0.3] }).to).toEqual([0.2, 0.3]);
   });
 });

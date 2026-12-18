@@ -3,7 +3,22 @@ import type { GroundMode } from './render/ground.js';
 export const NUCLEUS_VARIANTS = 12;
 
 export type Vec2 = [number, number];
-export type ThemeName = 'cyan' | 'green';
+export type ThemeName =
+  | 'cyan'
+  | 'green'
+  | 'ember'
+  | 'amber_bone'
+  | 'rust_violet'
+  | 'peat_violet'
+  | 'walnut_gold'
+  | 'clay_mint'
+  | 'ash_ember'
+  | 'blood_bone'
+  | 'copper'
+  | 'plum'
+  | 'smoke_gold'
+  | 'crimson_gold'
+  | 'sage_rose';
 export type Grows = 'toward' | 'radial' | 'inward';
 export type Targets = 'one' | 'random';
 export type { GroundMode as BackgroundPattern } from './render/ground.js';
@@ -12,8 +27,8 @@ export interface MyceliumOptions {
   seed?: number;
   grows?: Grows;
   targets?: Targets;
-  from?: Vec2;
-  to?: Vec2;
+  growFrom?: Vec2;
+  growTo?: Vec2;
   spread?: number;
   tips?: number;
   growth?: number;
@@ -31,13 +46,13 @@ export interface MyceliumOptions {
   /** Random bursts now and then, independent of `drift` (default false). */
   autoBursts?: boolean;
   /** Starts fully grown instead of growing from the start point (default false). */
-  instant?: boolean;
-  /** With `instant`: the nuclei are there at once too, instead of flowing in (default false). */
+  instantBranches?: boolean;
+  /** With `instantBranches`: the nuclei are there at once too, instead of flowing in (default false). */
   instantNuclei?: boolean;
   theme?: ThemeName;
   scale?: number;
   zoom?: number;
-  focus?: Vec2;
+  zoomFocus?: Vec2;
   colors?: {
     hypha?: string;
     tip?: string;
@@ -71,7 +86,7 @@ export type LiveOptions = Pick<
   | 'theme'
   | 'colors'
   | 'zoom'
-  | 'focus'
+  | 'zoomFocus'
   | 'backgroundPattern'
   | 'backgroundMotion'
 >;
@@ -140,13 +155,56 @@ export const LIVE_KEYS = [
   'theme',
   'colors',
   'zoom',
-  'focus',
+  'zoomFocus',
   'backgroundPattern',
   'backgroundMotion',
 ] as const;
 
+// ground families, deepest to lightest; several themes share one
+const UMBER = ['#070504', '#160e09', '#2a1c12', '#3c2918'];
+const MOSS = ['#060805', '#141a0f', '#202918'];
+const WALNUT = ['#0a0806', '#20170d', '#342514'];
+const PEAT = ['#080508', '#1c0f19', '#2b1b25'];
+const ASH = ['#090908', '#1b1a18', '#2c2a25'];
+const CLAY = ['#0a0605', '#2a1410', '#3f1f14'];
+
+export interface ThemeColors {
+  hypha: string;
+  tip: string;
+  nucleus: string;
+  join: string;
+  background: string[];
+}
+const p = (
+  hypha: string,
+  tip: string,
+  nucleus: string,
+  join: string,
+  background: string[],
+): ThemeColors => ({ hypha, tip, nucleus, join, background });
+
+/** Themes beyond cyan and green: plain colors over cyan's build. */
+export const EXTRA_THEMES: Record<
+  Exclude<ThemeName, 'cyan' | 'green'>,
+  ThemeColors
+> = {
+  ember: p('#c2410c', '#ff7a1a', '#ffe0b0', '#ffb04a', UMBER),
+  amber_bone: p('#b7791f', '#ffc247', '#f1ebdc', '#ffd98a', WALNUT),
+  rust_violet: p('#9a3412', '#f2682a', '#b48cff', '#e8784a', UMBER),
+  peat_violet: p('#7c3a5a', '#d4609a', '#c8a2ff', '#e68ab8', PEAT),
+  walnut_gold: p('#8b5a2b', '#e0a458', '#fff1b8', '#f0c878', WALNUT),
+  clay_mint: p('#b5503c', '#ff7a5c', '#8ff0c8', '#e9876e', CLAY),
+  ash_ember: p('#6e6a64', '#e8e2d6', '#ff8a3d', '#aaa49a', ASH),
+  blood_bone: p('#8c1c1c', '#e63a3a', '#ede3cf', '#ff8a5c', UMBER),
+  copper: p('#b45f2c', '#f58f4a', '#7fe0d0', '#dc8a52', UMBER),
+  plum: p('#7a2e6e', '#d94fc0', '#ffd27a', '#b8509e', PEAT),
+  smoke_gold: p('#7d7468', '#d9d0c0', '#ffc933', '#aea494', ASH),
+  crimson_gold: p('#b3122e', '#ff3355', '#ffd24a', '#ff7ad0', UMBER),
+  sage_rose: p('#6f8f5e', '#c4e68a', '#ff9ec7', '#a3cf8c', MOSS),
+};
+
 const THEMES: Record<
-  ThemeName,
+  'cyan' | 'green',
   {
     stops: [string, string, string];
     tints: [string, string];
@@ -158,13 +216,13 @@ const THEMES: Record<
     stops: ['#2e608a', '#60a5cd', '#a1f5ff'],
     tints: ['#5fd4c8', '#7aa8ff'],
     burst: '#b7ffff',
-    background: ['#070504', '#160e09', '#2a1c12', '#3c2918'], // umber
+    background: UMBER,
   },
   green: {
     stops: ['#178301', '#2eaf11', '#58f52a'],
     tints: ['#b8f03a', '#2ee59a'],
     burst: '#65eb23',
-    background: ['#060805', '#141a0f', '#202918'], // moss
+    background: MOSS,
   },
 };
 
@@ -241,7 +299,7 @@ const vec = (v: unknown, def: Vec2): Vec2 =>
   Array.isArray(v) ? [num(v[0], def[0], 0, 1), num(v[1], def[1], 0, 1)] : def;
 
 function buildPalette(
-  theme: ThemeName,
+  theme: 'cyan' | 'green',
   colors: MyceliumOptions['colors'],
 ): Palette {
   const t = THEMES[theme];
@@ -293,8 +351,20 @@ export function resolveOptions(
   const branching = num(i.branching, 0.35, 0, 1);
   const scaleIn = num(i.scale, 1);
   const scale = scaleIn > 0 ? Math.min(4, Math.max(0.25, scaleIn)) : 1;
-  const theme: ThemeName = i.theme === 'green' ? 'green' : 'cyan';
-  const colors = i.colors;
+  const extra = Object.hasOwn(EXTRA_THEMES, i.theme ?? '')
+    ? EXTRA_THEMES[i.theme as keyof typeof EXTRA_THEMES]
+    : undefined;
+  const theme: ThemeName =
+    extra || i.theme === 'green' ? (i.theme as ThemeName) : 'cyan';
+  // a color left undefined keeps the theme's
+  const colors = extra
+    ? {
+        ...extra,
+        ...Object.fromEntries(
+          Object.entries(i.colors ?? {}).filter(([, c]) => c !== undefined),
+        ),
+      }
+    : i.colors;
   const spread = num(i.spread, 0.35, 0, 1);
   const grows: Grows =
     i.grows === 'inward'
@@ -311,10 +381,10 @@ export function resolveOptions(
         : fallbackSeed) >>> 0,
     grows,
     targets,
-    from: vec(i.from, [0.5, 1]),
-    to: vec(i.to, grows === 'inward' ? [0.5, 0.5] : [0.5, 0]),
+    from: vec(i.growFrom, [0.5, 1]),
+    to: vec(i.growTo, grows === 'inward' ? [0.5, 0.5] : [0.5, 0]),
     spread: grows === 'radial' ? 1 : spread,
-    tips: Math.round(num(i.tips, 3, 1, 12)),
+    tips: Math.round(num(i.tips, 5, 1, 16)),
     growth,
     branching,
     tipSpeed: num(i.tipSpeed, 30 + 120 * growth, 4) * scale,
@@ -327,18 +397,18 @@ export function resolveOptions(
     fps: num(i.fps, 30, 10, 60),
     drift: i.drift !== false,
     autoBursts: i.autoBursts === true,
-    instant: i.instant === true,
+    instant: i.instantBranches === true,
     instantNuclei: i.instantNuclei === true,
     theme,
     scale,
     zoom: num(i.zoom, 1, 1, 8),
-    focus: vec(i.focus, [0.5, 0.5]),
+    focus: vec(i.zoomFocus, [0.5, 0.5]),
     ground:
       i.backgroundPattern === 'lamp' || i.backgroundPattern === 'trails'
         ? i.backgroundPattern
         : 'glow',
     groundMotion: num(i.backgroundMotion, 5, 0, 20),
-    palette: buildPalette(theme, colors),
+    palette: buildPalette(theme === 'green' ? 'green' : 'cyan', colors),
     input: i,
   };
 }

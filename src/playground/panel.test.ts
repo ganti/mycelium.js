@@ -33,7 +33,12 @@ const cell = (p: { el: HTMLElement }, x: number, y: number) =>
   p.el.querySelectorAll<HTMLButtonElement>('.grid button')[y * 3 + x];
 const pick = (p: { el: HTMLElement }, sel: string) =>
   radio(p, sel).dispatchEvent(new Event('change'));
-const TOWARD: Values = { seed: 1, from: [0, 1], to: [1, 0], spread: 0.35 };
+const TOWARD: Values = {
+  seed: 1,
+  growFrom: [0, 1],
+  growTo: [1, 0],
+  spread: 0.35,
+};
 
 describe('panel F structure', () => {
   const titles = (p: { el: HTMLElement }) =>
@@ -52,7 +57,7 @@ describe('panel F structure', () => {
   });
   it('splits Growth into sections per level', () => {
     const p = createPanel(
-      { seed: 1, from: [0, 1], to: [1, 0], spread: 0.35 },
+      { seed: 1, growFrom: [0, 1], growTo: [1, 0], spread: 0.35 },
       ev(),
       2,
     );
@@ -62,24 +67,24 @@ describe('panel F structure', () => {
     p.setTier(0);
     expect(heads(p)).toEqual(['Shape', 'Speed', 'Branches', 'Seed']);
   });
-  it('one grid: Start and Toward share it, no captions', () => {
+  it('one grid: Grow from and Grow to share it, no captions', () => {
     const p = createPanel(
-      { seed: 1, from: [0, 1], to: [1, 0], spread: 0.35 },
+      { seed: 1, growFrom: [0, 1], growTo: [1, 0], spread: 0.35 },
       ev(),
       0,
     );
     const g = p.el.querySelectorAll('details')[1];
     expect(g.querySelectorAll('.grid')).toHaveLength(1);
     expect(p.el.querySelector('.place')).toBeNull();
-    expect(shown(row(p, 'from'))).toBe(false);
-    expect(shown(row(p, 'to'))).toBe(false);
+    expect(shown(row(p, 'growFrom'))).toBe(false);
+    expect(shown(row(p, 'growTo'))).toBe(false);
     expect(shown(row(p, 'spread'))).toBe(true);
     const grid = g.querySelector('.grid') as HTMLElement;
     expect(grid.role).toBe('group');
-    expect(grid.ariaLabel).toBe('Start and Toward, next: Start');
+    expect(grid.ariaLabel).toBe('Grow from and Grow to, next: Grow from');
     const names = [...grid.querySelectorAll('button')].map((b) => b.ariaLabel);
-    expect(names[6]).toBe('bottom left, Start');
-    expect(names[2]).toBe('top right, Toward');
+    expect(names[6]).toBe('bottom left, Grow from');
+    expect(names[2]).toBe('top right, Grow to');
     expect(names[4]).toBe('center');
   });
   it('Grows is the first row of Growth, without a label', () => {
@@ -130,23 +135,27 @@ describe('panel F structure', () => {
     const hidden = (k: string) => row(p, k).hidden;
     expect([hidden('growth'), hidden('tipSpeed')]).toEqual([false, false]);
     expect(hidden('instantNuclei')).toBe(true);
-    p.refresh({ seed: 1, instant: 1 });
+    p.refresh({ seed: 1, instantBranches: 1 });
     expect([hidden('growth'), hidden('tipSpeed')]).toEqual([true, true]);
     expect(hidden('instantNuclei')).toBe(false);
-    p.refresh({ seed: 1, instant: 1, renewal: 0.3 }); // regrowth still grows
+    p.refresh({ seed: 1, instantBranches: 1, renewal: 0.3 }); // regrowth still grows
     expect([hidden('growth'), hidden('tipSpeed')]).toEqual([false, false]);
   });
   it('Instant branches: instant sets it, grow clears it', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 0);
     const pick = (c: string) =>
-      radio(p, `input[name=seg-instant][value=${c}]`).dispatchEvent(
+      radio(p, `input[name=seg-instantBranches][value=${c}]`).dispatchEvent(
         new Event('change'),
       );
     pick('instant');
-    expect(e.change).toHaveBeenLastCalledWith('instant', 1, true);
+    expect(e.change).toHaveBeenLastCalledWith('instantBranches', 1, true);
     pick('grow');
-    expect(e.change).toHaveBeenLastCalledWith('instant', undefined, true);
+    expect(e.change).toHaveBeenLastCalledWith(
+      'instantBranches',
+      undefined,
+      true,
+    );
   });
   it('dots the tab that shows hidden set values', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
@@ -366,7 +375,7 @@ describe('one-line slider rows', () => {
     const p = createPanel({ seed: 1, growth: 0.3, 'mod.glow': 0.2 }, ev(), 2);
     expect(row(p, 'growth').querySelector('.reset')).toBeNull();
     expect(row(p, 'mod.glow').querySelector('.reset')).toBeNull();
-    expect(row(p, 'from').querySelector('.reset')).not.toBeNull();
+    expect(row(p, 'growFrom').querySelector('.reset')).not.toBeNull();
     expect(row(p, 'theme').querySelector('.reset')).not.toBeNull();
   });
   it('a double-click on a slider sends it back to its default', () => {
@@ -467,21 +476,21 @@ describe('panel', () => {
     const n = row(p, 'tips').querySelector('.val') as HTMLInputElement;
     n.value = '40';
     n.dispatchEvent(new Event('change'));
-    expect(e.change).toHaveBeenLastCalledWith('tips', 12, true);
+    expect(e.change).toHaveBeenLastCalledWith('tips', 16, true);
     n.value = '7';
     n.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(n.value).toBe('8');
+    expect(n.value).toBe('5');
   });
   it('reset of a set field emits undefined', () => {
     const e = ev();
-    const p = createPanel({ seed: 1, from: [0, 1] }, e, 0);
-    (row(p, 'from').querySelector('.reset') as HTMLElement).click();
-    expect(e.change).toHaveBeenCalledWith('from', undefined, true);
+    const p = createPanel({ seed: 1, growFrom: [0, 1] }, e, 0);
+    (row(p, 'growFrom').querySelector('.reset') as HTMLElement).click();
+    expect(e.change).toHaveBeenCalledWith('growFrom', undefined, true);
   });
   it('row reset and panel toggle have accessible names', () => {
-    const p = createPanel({ seed: 1, from: [0, 1] }, ev(), 0);
+    const p = createPanel({ seed: 1, growFrom: [0, 1] }, ev(), 0);
     expect(
-      (row(p, 'from').querySelector('.reset') as HTMLElement).ariaLabel,
+      (row(p, 'growFrom').querySelector('.reset') as HTMLElement).ariaLabel,
     ).toMatch(/^Reset .+/);
     const t = btn(p, 'Settings');
     expect(t.getAttribute('aria-expanded')).toBe('true');
@@ -519,7 +528,7 @@ describe('panel', () => {
     const p = createPanel({ seed: 1 }, ev(), 1);
     p.refresh({ seed: 1, spread: 1 });
     expect(radio(p, 'input[name=grows][value=radial]').checked).toBe(true);
-    expect(shown(row(p, 'to'))).toBe(false);
+    expect(shown(row(p, 'growTo'))).toBe(false);
     expect(shown(row(p, 'spread'))).toBe(false);
   });
   it('Grows presets: radial from the centre, toward bottom left to top right', () => {
@@ -530,17 +539,17 @@ describe('panel', () => {
       new Event('change'),
     );
     expect(e.change.mock.calls).toEqual([
-      ['from', [0, 1], true],
-      ['to', [1, 0], true],
+      ['growFrom', [0, 1], true],
+      ['growTo', [1, 0], true],
       ['spread', 0.35, true],
     ]);
     e.change.mockClear();
-    p.refresh({ seed: 1, from: [0, 1], to: [1, 0], spread: 0.35 });
+    p.refresh({ seed: 1, growFrom: [0, 1], growTo: [1, 0], spread: 0.35 });
     radio(p, 'input[name=grows][value=radial]').dispatchEvent(
       new Event('change'),
     );
     expect(e.change.mock.calls).toEqual([
-      ['from', undefined, true], // the defaults: radial from the centre
+      ['growFrom', undefined, true], // the defaults: radial from the centre
       ['spread', undefined, true],
     ]);
   });
@@ -577,7 +586,7 @@ describe('panel', () => {
     const p = createPanel({ seed: 1, 'colors.join': '#ff8800' }, e, 0);
     expect(shown(row(p, 'theme').querySelector('.edited'))).toBe(true);
     cell(p, 0, 0).click();
-    expect(e.change).toHaveBeenLastCalledWith('from', [0, 0], true);
+    expect(e.change).toHaveBeenLastCalledWith('growFrom', [0, 0], true);
   });
   it('only the theme row shows edited; themes read as words', () => {
     const p = createPanel({ seed: 1, 'colors.join': '#ff8800' }, ev(), 1);
@@ -770,7 +779,7 @@ describe('Start/Toward grid', () => {
     );
     expect(e.change).not.toHaveBeenCalled(); // Enter and Space: the button's own click
     bs[1].click();
-    expect(e.change).toHaveBeenCalledWith('from', [0.5, 0], true);
+    expect(e.change).toHaveBeenCalledWith('growFrom', [0.5, 0], true);
     p.el.remove();
   });
   it('click order in toward: Start, then Toward, then Start again', () => {
@@ -778,38 +787,41 @@ describe('Start/Toward grid', () => {
     const p = createPanel(v(), e, 0);
     const grid = p.el.querySelector('.grid') as HTMLElement;
     cell(p, 0, 1).click();
-    expect(e.change).toHaveBeenLastCalledWith('from', [0, 0.5], true);
-    expect(grid.ariaLabel).toBe('Start and Toward, next: Toward');
-    p.refresh(v({ from: [0, 0.5] }));
-    expect(grid.ariaLabel).toBe('Start and Toward, next: Toward');
+    expect(e.change).toHaveBeenLastCalledWith('growFrom', [0, 0.5], true);
+    expect(grid.ariaLabel).toBe('Grow from and Grow to, next: Grow to');
+    p.refresh(v({ growFrom: [0, 0.5] }));
+    expect(grid.ariaLabel).toBe('Grow from and Grow to, next: Grow to');
     cell(p, 1, 0).click();
-    expect(e.change).toHaveBeenLastCalledWith('to', [0.5, 0], true);
-    expect(grid.ariaLabel).toBe('Start and Toward, next: Start');
-    p.refresh(v({ from: [0, 0.5], to: [0.5, 0] }));
+    expect(e.change).toHaveBeenLastCalledWith('growTo', [0.5, 0], true);
+    expect(grid.ariaLabel).toBe('Grow from and Grow to, next: Grow from');
+    p.refresh(v({ growFrom: [0, 0.5], growTo: [0.5, 0] }));
     cell(p, 2, 2).click();
-    expect(e.change).toHaveBeenLastCalledWith('from', [1, 1], true);
-    p.refresh(v({ from: [1, 1], to: [0.5, 0] }));
+    expect(e.change).toHaveBeenLastCalledWith('growFrom', [1, 1], true);
+    p.refresh(v({ growFrom: [1, 1], growTo: [0.5, 0] }));
     e.change.mockClear();
     cell(p, 2, 2).click(); // Start's own cell as Toward
     expect(e.change).not.toHaveBeenCalled();
     cell(p, 0, 0).click();
-    expect(e.change).toHaveBeenLastCalledWith('from', [0, 0], true);
+    expect(e.change).toHaveBeenLastCalledWith('growFrom', [0, 0], true);
   });
   it('radial and inward clicks', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 0);
     const grid = p.el.querySelector('.grid') as HTMLElement;
-    expect(grid.ariaLabel).toBe('Start and Toward, next: Start');
+    expect(grid.ariaLabel).toBe('Grow from and Grow to, next: Grow from');
     cell(p, 0, 0).click();
     cell(p, 2, 2).click();
-    expect(e.change.mock.calls.map((c) => c[0])).toEqual(['from', 'from']);
-    expect(grid.ariaLabel).toBe('Start and Toward, next: Start');
+    expect(e.change.mock.calls.map((c) => c[0])).toEqual([
+      'growFrom',
+      'growFrom',
+    ]);
+    expect(grid.ariaLabel).toBe('Grow from and Grow to, next: Grow from');
     e.change.mockClear();
     p.refresh(v({ grows: 'inward' }));
-    expect(grid.ariaLabel).toBe('Start and Toward, next: Toward');
+    expect(grid.ariaLabel).toBe('Grow from and Grow to, next: Grow to');
     cell(p, 0, 0).click();
     cell(p, 2, 2).click();
-    expect(e.change.mock.calls.map((c) => c[0])).toEqual(['to', 'to']);
+    expect(e.change.mock.calls.map((c) => c[0])).toEqual(['growTo', 'growTo']);
     e.change.mockClear();
     p.refresh(v({ grows: 'inward', targets: 'random' }));
     expect(grid.ariaLabel).toBe('New random targets');
@@ -836,9 +848,9 @@ describe('Start/Toward grid', () => {
         expect(y).toBeGreaterThanOrEqual(0);
         expect(y).toBeLessThanOrEqual(box[3]);
       }
-    p.refresh(v({ to: [0, 1] }));
+    p.refresh(v({ growTo: [0, 1] }));
     expect(arrows(p)).toHaveLength(0);
-    p.refresh(v({ grows: 'inward', to: [0.5, 0.5] }));
+    p.refresh(v({ grows: 'inward', growTo: [0.5, 0.5] }));
     expect(arrows(p)).toHaveLength(6);
     p.refresh(v({ grows: 'inward', targets: 'random', tips: 3 }));
     expect(arrows(p)).toHaveLength(3);
@@ -850,12 +862,12 @@ describe('Start/Toward grid', () => {
     pick(p, 'input[name=grows][value=inward]');
     expect(e.change.mock.calls).toEqual([
       ['grows', 'inward', true],
-      ['to', [0.5, 0.5], true],
+      ['growTo', [0.5, 0.5], true],
       ['tips', 12, true],
       ['spread', 0.6, true],
     ]);
     for (const m of ['toward', 'radial']) {
-      p.refresh(v({ grows: 'inward', targets: 'random', to: [0.5, 0.5] }));
+      p.refresh(v({ grows: 'inward', targets: 'random', growTo: [0.5, 0.5] }));
       e.change.mockClear();
       pick(p, `input[name=grows][value=${m}]`);
       expect(e.change).toHaveBeenCalledWith('grows', undefined, true);
@@ -888,7 +900,7 @@ describe('Start/Toward grid', () => {
     expect(cell(p, 1, 1).className).toBe('to');
     expect(cell(p, 1, 0).className).toBe('');
     p.setTier(2);
-    const [x, y] = row(p, 'to').querySelectorAll<HTMLInputElement>(
+    const [x, y] = row(p, 'growTo').querySelectorAll<HTMLInputElement>(
       'input[type=range]',
     );
     expect([x.value, y.value]).toEqual(['0.5', '0.5']);
@@ -902,12 +914,12 @@ describe('Start/Toward grid', () => {
   it('Expert has the grid and the x/y sliders; inward hides Start', () => {
     const p = createPanel(v(), ev(), 2);
     expect(shown(row(p, 'place'))).toBe(true);
-    for (const k of ['from', 'to']) {
+    for (const k of ['growFrom', 'growTo']) {
       expect(shown(row(p, k))).toBe(true);
       expect(row(p, k).querySelectorAll('input[type=range]')).toHaveLength(2);
     }
     p.refresh(v({ grows: 'inward' }));
-    expect(shown(row(p, 'from'))).toBe(false);
-    expect(shown(row(p, 'to'))).toBe(true);
+    expect(shown(row(p, 'growFrom'))).toBe(false);
+    expect(shown(row(p, 'growTo'))).toBe(true);
   });
 });

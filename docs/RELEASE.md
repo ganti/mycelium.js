@@ -1,6 +1,6 @@
 # Releasing to npm
 
-The npm package `mycelium` holds only the library: `dist/` (the minified `mycelium.js`, `audio.js` and `mycelium.iife.js`, plus type declarations), README, LICENSE and package.json. The playground, docs, scripts and tests stay out. The embed code loads from the Pages site, not from npm.
+The npm package `mycelium` holds only the library: `dist/` (the minified `mycelium.js` and `audio.js`, plus type declarations), README, LICENSE and package.json. The playground, docs, scripts and tests stay out. The embed code loads from the Pages site, not from npm.
 
 ## Versions
 

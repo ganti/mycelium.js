@@ -377,14 +377,18 @@ describe('createMycelium', () => {
     const full = still.stats.nuclei;
     still.destroy();
     reducedMotion = false;
-    const m = createMycelium(el, { seed: 1, instant: true, renewal: 0.5 });
+    const m = createMycelium(el, {
+      seed: 1,
+      instantBranches: true,
+      renewal: 0.5,
+    });
     expect(m.stats.done).toBe(true);
     expect(m.stats.nuclei).toBeLessThan(full / 10);
     expect(frames.size).toBe(1);
     m.destroy();
     const filled = createMycelium(el, {
       seed: 1,
-      instant: true,
+      instantBranches: true,
       instantNuclei: true,
       renewal: 0.5,
     });
@@ -589,7 +593,7 @@ describe('createMycelium', () => {
     const ctxs = record();
     clockNow = performance.now();
     const m = createMycelium(el, { seed: 1 });
-    m.set({ zoom: 2, focus: [0, 0] });
+    m.set({ zoom: 2, zoomFocus: [0, 0] });
     frame();
     // world (0, 0) → screen (0, 0): the view transform has no offset
     const tf = ctxs[0].transforms.at(-1) as number[];
@@ -597,7 +601,7 @@ describe('createMycelium', () => {
     expect(tf[4]).toBe(0);
     expect(tf[5]).toBe(0);
     // unclamped: the centre stays the centre
-    m.set({ focus: [0.5, 0.5] });
+    m.set({ zoomFocus: [0.5, 0.5] });
     frame();
     expect(ctxs[0].transforms.at(-1)).toEqual([2, 0, 0, 2, -200, -150]);
   });
@@ -648,7 +652,7 @@ describe('createMycelium', () => {
   });
 
   it('remaps the drawn cursor after a compaction', () => {
-    const m = createMycelium(el, { seed: 1, renewal: 0 });
+    const m = createMycelium(el, { seed: 1, tips: 3, renewal: 0 });
     let now = 0;
     const frame = () => {
       now += 1000 / 30;
@@ -906,7 +910,7 @@ describe('createMycelium', () => {
     it('width commits repaint at most one hypha per frame', () => {
       tally();
       // no deaths, so every repaint is a width repaint; seed 5 queues 3 in 600 frames (others 0)
-      const m = start({ seed: 5, renewal: 0 });
+      const m = start({ seed: 5, tips: 3, renewal: 0 });
       const g = grown.g as Growth;
       const calls = () => vi.mocked(repaint).mock.calls.length;
       let total = 0;
