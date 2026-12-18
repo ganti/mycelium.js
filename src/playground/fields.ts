@@ -287,8 +287,8 @@ export const FIELDS: Field[] = [
   {
     key: 'seed',
     label: 'Seed',
-    help: 'The number all the random choices come from: the same seed always grows the same mycelium, another seed a different one. Regrow picks a new one.',
-    tier: 1,
+    help: 'The number all the random choices come from: the same seed always grows the same mycelium, another seed a different one. The dice and Regrow pick a new one.',
+    tier: 0,
     group: 'shape',
     section: 'Seed & scale',
     kind: 'number',

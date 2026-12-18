@@ -387,7 +387,14 @@ export function createPanel(
         if (e.key === 'Escape') s.value = shown;
         if (e.key === 'Escape' || e.key === 'Enter') s.blur();
       };
-      ctl = [s];
+      ctl = [
+        h(
+          'span',
+          { className: 'seedw' },
+          s,
+          ib('die', 'New seed', () => on.newSeed()),
+        ),
+      ];
       described = [s];
       sync = (v) => {
         shown = String(v.seed);

@@ -320,7 +320,7 @@ describe('sidebar F field table', () => {
     expect(by('density')?.group).toBe('modulation');
     expect(
       ['seed', 'spread', 'colors.background', 'tips'].map((k) => by(k)?.tier),
-    ).toEqual([1, 0, 0, 0]);
+    ).toEqual([0, 0, 0, 0]);
   });
   it('shows cyan as Classic', () => {
     expect(themeLabel('cyan')).toBe('Classic');

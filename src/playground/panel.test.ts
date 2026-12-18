@@ -53,7 +53,7 @@ describe('panel F structure', () => {
     p.setTier(1);
     expect(heads(p)).toEqual(['Shape', 'Speed', 'Branches', 'Seed']);
     p.setTier(0);
-    expect(heads(p)).toEqual(['Shape', 'Speed', 'Branches']);
+    expect(heads(p)).toEqual(['Shape', 'Speed', 'Branches', 'Seed']);
   });
   it('radial shows Start alone; toward shows both grids and Spread', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
@@ -361,10 +361,16 @@ describe('panel', () => {
       ['spread', undefined, true],
     ]);
   });
-  it('simple Growth shows Starting tips but not the seed', () => {
-    const p = createPanel({ seed: 1 }, ev(), 0);
+  it('every level shows the seed with a dice that reshuffles it', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 0);
     expect(shown(row(p, 'tips'))).toBe(true);
-    expect(shown(row(p, 'seed'))).toBe(false);
+    for (const t of [0, 1, 2] as const) {
+      p.setTier(t);
+      expect(shown(row(p, 'seed'))).toBe(true);
+    }
+    btn(p, 'New seed').click();
+    expect(e.newSeed).toHaveBeenCalledOnce();
   });
   it('toward restores the last spread below 1', () => {
     const e = ev();
