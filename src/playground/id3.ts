@@ -88,15 +88,19 @@ export function readID3(buf: ArrayBuffer): ID3 {
   const sk = /\[\s*skip to\s*:\s*(\d+(?:\.\d+)?)\s*\]/i.exec(cm);
   if (sk) out.skip = Number(sk[1]);
   const links: ID3['links'] = [];
+  const bare = (u: string) => u.replace(/[.,;)]+$/, '');
+  // one pass keeps the comment's order, which the tagger chose; other [..] groups hide their URLs
   for (const m of cm.matchAll(
-    /\[\s*([^\]:]+?)\s*:\s*(https?:\/\/[^\]\s]+)\s*\]/g,
-  ))
-    links.push({ url: m[2], label: m[1] });
-  for (const m of cm
-    .replace(/\[[^\]]*\]/g, ' ')
-    .matchAll(/https?:\/\/[^\s"'<>\]]+/g))
-    out.urls.push(m[0]);
-  for (const u of out.urls) links.push({ url: u.replace(/[.,;)]+$/, '') });
+    /\[\s*([^\]:]+?)\s*:\s*(https?:\/\/[^\]\s]+)\s*\]|\[[^\]]*\]|https?:\/\/[^\s"'<>\]]+/g,
+  )) {
+    if (m[2]) links.push({ url: m[2], label: m[1] });
+    else if (m[0][0] !== '[') {
+      out.urls.push(m[0]);
+      links.push({ url: bare(m[0]) });
+    }
+  }
+  // the URL frames come after the comment's links
+  for (const u of out.urls) links.push({ url: bare(u) });
   const seen = new Set<string>();
   out.links = links.filter((l) => !seen.has(l.url) && seen.add(l.url));
   return out;
