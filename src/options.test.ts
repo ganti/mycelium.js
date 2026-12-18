@@ -160,10 +160,10 @@ describe('options', () => {
     expect(shade(['#102030', '#ffffff'])).toBe(shade(['#102030']));
     expect(shade(['#102030'])).not.toBe(shade(['#ffffff']));
   });
-  it('ground defaults to humus, motion to 10 for now, clamped to 0–20', () => {
+  it('ground defaults to humus, motion to 1, clamped to 0–20', () => {
     expect(resolveOptions({}, 1)).toMatchObject({
       ground: 'humus',
-      groundMotion: 10,
+      groundMotion: 1,
     });
     expect(
       resolveOptions({ ground: 'cellar', groundMotion: 99 }, 1),

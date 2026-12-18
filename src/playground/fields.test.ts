@@ -14,9 +14,10 @@ import {
   toOptions,
   toward,
   undone,
+  type Values,
   zoomAt,
 } from './fields';
-import { EXTRA } from './themes';
+import { BASE, EXTRA } from './themes';
 
 const exp = Object.keys(EXTRA)[0];
 
@@ -36,7 +37,9 @@ describe('toOptions', () => {
     expect(toOptions({ seed: 7 })).toEqual({
       seed: 7,
       theme: 'cyan',
-      colors: {},
+      colors: { background: BASE.cyan.background },
+      ground: 'humus',
+      groundMotion: 1,
       fps: 40,
       from: [0.5, 0.5],
       to: [0.5, 0],
@@ -63,7 +66,10 @@ describe('toOptions', () => {
   it('keeps a set theme and set colors', () => {
     const o = toOptions({ seed: 7, theme: 'green', 'colors.tip': '#ffffff' });
     expect(o.theme).toBe('green');
-    expect(o.colors).toEqual({ tip: '#ffffff' });
+    expect(o.colors).toEqual({
+      tip: '#ffffff',
+      background: BASE.green.background,
+    });
   });
   it('maps an extra theme to cyan plus its five colors, set ones on top', () => {
     const o = toOptions({ seed: 7, theme: exp });
@@ -71,6 +77,38 @@ describe('toOptions', () => {
     expect(o.colors).toEqual(EXTRA[exp]);
     const p = toOptions({ seed: 7, theme: exp, 'colors.glow': '#123456' });
     expect(p.colors).toEqual({ ...EXTRA[exp], glow: '#123456' });
+  });
+  it('the background: the theme ground, a set list, or one color for Plain', () => {
+    const bg = (x: Values) => toOptions({ seed: 7, ...x }).colors?.background;
+    expect(bg({ theme: exp })).toEqual(EXTRA[exp].background);
+    expect(bg({ 'colors.background': '#111111,#222222' })).toEqual([
+      '#111111',
+      '#222222',
+    ]);
+    expect(bg({ ground: 'plain' })).toEqual([BASE.cyan.background[0]]);
+    expect(bg({ ground: 'plain', 'colors.background': '#333333' })).toEqual([
+      '#333333',
+    ]);
+    // a single set color under a ground falls back to the theme's
+    expect(bg({ 'colors.background': '#333333' })).toEqual(
+      BASE.cyan.background,
+    );
+    expect(toOptions({ seed: 7, ground: 'cellar' }).ground).toBe('cellar');
+    expect(toOptions({ seed: 7, ground: 'plain' }).ground).toBe('humus');
+  });
+  it('reads a background list of 1–4 colors from the link', () => {
+    const d = (s: string) =>
+      decodeHash(`seed=1&colors.background=${encodeURIComponent(s)}`)[
+        'colors.background'
+      ];
+    expect(d('#111111')).toBe('#111111');
+    expect(d('#111111,#222222,#333333,#444444')).toBe(
+      '#111111,#222222,#333333,#444444',
+    );
+    expect(d('#111111,#222222,#333333,#444444,#555555')).toBeUndefined();
+    expect(d('#111111,red')).toBeUndefined();
+    const v: Values = { seed: 1, 'colors.background': '#111111,#222222' };
+    expect(decodeHash(encodeHash(v))).toEqual(v);
   });
   it('passes positions and numbers unchanged', () => {
     const o = toOptions({

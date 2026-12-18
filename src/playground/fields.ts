@@ -102,7 +102,36 @@ export const FIELDS: Field[] = [
     'The color of the dots streaming inside the threads (the nuclei) and of bursts.',
   ),
   color('glow', 1, 'Join color', 'The color of the glow where threads join.'),
-  color('background', 0, 'Background color', 'The color behind the mycelium.'),
+  color(
+    'background',
+    0,
+    'Background color',
+    'Behind the mycelium. Plain is one color; Humus, a soft light wandering over the earth, and Cellar, a lamp over grimy ground, use 2–4 colors from deep to light and drift slowly.',
+  ),
+  // the Background row's switch; plain = one background color
+  {
+    key: 'ground',
+    label: 'Background',
+    help: '',
+    tier: 0,
+    group: 'look',
+    kind: 'select',
+    live: true,
+    choices: ['plain', 'humus', 'cellar'],
+    def: 'humus',
+  },
+  range(
+    'groundMotion',
+    'Motion',
+    'How fast the background drifts: 0 holds it still, 1 is a slow drift, 20 races.',
+    0,
+    'look',
+    true,
+    0,
+    20,
+    0.5,
+    1,
+  ),
   range(
     'fps',
     'Frame rate cap (fps)',
@@ -428,13 +457,13 @@ export function toOptions(v: Values): MyceliumOptions {
   const set: Record<string, string | string[]> = {};
   for (const k of COLOR_KEYS) {
     const c = v[`colors.${k}`];
-    // a picked background is one plain color
-    if (typeof c === 'string') set[k] = k === 'background' ? [c] : c;
+    if (typeof c === 'string' && k !== 'background') set[k] = c;
   }
   const t = typeof v.theme === 'string' ? v.theme : 'cyan';
   const e = EXTRA[t];
   o.theme = e ? 'cyan' : t;
-  o.colors = e ? { ...e, ...set } : set;
+  o.colors = { ...(e ?? {}), ...set, background: backgroundOf(v) };
+  o.ground = v.ground === 'cellar' ? 'cellar' : 'humus';
   return o as MyceliumOptions;
 }
 
@@ -491,7 +520,11 @@ export function decodeHash(hash: string): Values {
       const f = BY_KEY.get(k);
       if (!f) continue;
       if (f.kind === 'color') {
-        if (/^#[0-9a-f]{6}$/i.test(s) || s === 'transparent') v[k] = s;
+        const ok = (c: string) =>
+          /^#[0-9a-f]{6}$/i.test(c) || c === 'transparent';
+        // the background is a list of 1–4 colors
+        const list = k === 'colors.background' ? s.split(',') : [s];
+        if (list.length <= 4 && list.every(ok)) v[k] = s;
       } else if (f.kind === 'select') {
         if (f.choices?.includes(s)) v[k] = s;
         else if (k === 'theme')
@@ -544,6 +577,19 @@ export function overriddenBy(key: string, v: Values): string[] {
     branching: ['branchSpacing', 'branchAngle'],
   };
   return (by[key] ?? []).filter((k) => k in v);
+}
+
+/** The background list the library gets: one color for Plain, else the set ground or the theme's. */
+export function backgroundOf(v: Values): string[] {
+  const set =
+    typeof v['colors.background'] === 'string'
+      ? v['colors.background'].split(',')
+      : undefined;
+  const theme =
+    themeColors(typeof v.theme === 'string' ? v.theme : 'cyan')?.background ??
+    (themeColors('cyan')?.background as string[]);
+  if (v.ground === 'plain') return [set?.[0] ?? theme[0]];
+  return set && set.length >= 2 ? set : [...theme];
 }
 
 export function pickerColor(key: `colors.${ColorKey}`, v: Values): string {

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NEUTRAL_STATE } from '../sim/modulation';
 import { pickerColor, type Values } from './fields';
 import { createPanel } from './panel';
+import { BASE } from './themes';
 
 const ev = () => ({
   change: vi.fn(),
@@ -144,7 +145,7 @@ describe('panel F structure', () => {
     p.setTier(2);
     expect(dot()).toEqual([false, false, false]);
   });
-  it('Background is a normal row on Simple: help label, swatch, row reset', () => {
+  it('Background: Plain · Humus · Cellar, its colors, a row reset', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 0);
     const r = row(p, 'background');
@@ -153,26 +154,69 @@ describe('panel F structure', () => {
     expect((r.querySelector('button.lbl') as HTMLElement).textContent).toBe(
       'Background',
     );
-    expect(r.querySelector('.cap')).toBeNull();
     const reset = r.querySelector(':scope > .reset') as HTMLButtonElement;
     expect(reset.hidden).toBe(true);
-    const c = r.querySelector('input[type=color]') as HTMLInputElement;
+    const inputs = () =>
+      [...r.querySelectorAll('input[type=color]')] as HTMLInputElement[];
+    // Classic's ground: four colors, deep to light; editing one sends the whole list
+    expect(inputs().map((c) => c.value)).toEqual(BASE.cyan.background);
+    const c = inputs()[0];
     c.value = '#102010';
     c.dispatchEvent(new Event('input'));
     expect(e.change).toHaveBeenLastCalledWith(
       'colors.background',
-      '#102010',
+      ['#102010', ...BASE.cyan.background.slice(1)].join(','),
       true,
     );
-    p.refresh({ seed: 1, 'colors.background': '#102010' });
+    // Plain: one color, and Motion goes
+    radio(p, 'input[name=ground][value=plain]').dispatchEvent(
+      new Event('change'),
+    );
+    expect(e.change).toHaveBeenLastCalledWith('ground', 'plain', true);
+    p.refresh({ seed: 1, ground: 'plain' });
+    expect(inputs().map((x) => x.value)).toEqual([BASE.cyan.background[0]]);
+    expect(shown(row(p, 'groundMotion'))).toBe(false);
     expect(reset.hidden).toBe(false);
     expect(r.classList.contains('set')).toBe(true);
     reset.click();
+    expect(e.change).toHaveBeenCalledWith('ground', undefined, true);
     expect(e.change).toHaveBeenLastCalledWith(
       'colors.background',
       undefined,
       true,
     );
+    p.refresh({ seed: 1 });
+    expect(shown(row(p, 'groundMotion'))).toBe(true);
+  });
+  it('a ground keeps 2–4 colors: + adds the last again, × removes one', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1, theme: 'green' }, e, 1);
+    const r = row(p, 'background');
+    expect(r.querySelectorAll('input[type=color]')).toHaveLength(3);
+    (r.querySelector('.bgadd') as HTMLButtonElement).click();
+    expect(e.change).toHaveBeenLastCalledWith(
+      'colors.background',
+      [...BASE.green.background, BASE.green.background[2]].join(','),
+      true,
+    );
+    (r.querySelectorAll('.bgdel')[1] as HTMLButtonElement).click();
+    expect(e.change).toHaveBeenLastCalledWith(
+      'colors.background',
+      [BASE.green.background[0], BASE.green.background[2]].join(','),
+      true,
+    );
+    p.refresh({
+      seed: 1,
+      theme: 'green',
+      'colors.background': '#111111,#222222',
+    });
+    expect(r.querySelector('.bgdel')).toBeNull(); // two is the least
+    p.refresh({
+      seed: 1,
+      theme: 'green',
+      'colors.background': '#111111,#222222,#333333,#444444',
+    });
+    expect(r.querySelector('.bgadd')).toBeNull(); // four is the most
   });
 });
 

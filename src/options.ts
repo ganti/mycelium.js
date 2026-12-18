@@ -323,8 +323,7 @@ export function resolveOptions(
     zoom: num(i.zoom, 1, 1, 8),
     focus: vec(i.focus, [0.5, 0.5]),
     ground: i.ground === 'cellar' ? 'cellar' : 'humus',
-    // shortcut: 10× while the sidebar has no motion slider (phase 2 of the ground); then 1
-    groundMotion: num(i.groundMotion, 10, 0, 20),
+    groundMotion: num(i.groundMotion, 1, 0, 20),
     palette: buildPalette(theme, colors),
     input: i,
   };
