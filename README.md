@@ -178,13 +178,13 @@ createMycelium(document.getElementById('hero'), {
 
 ## API
 
-`createMycelium(container, options?)` returns:
+`createMycelium(container, options)` returns:
 
-- `burst(strength?)`: a bright wave of dots rushing out from where the threads started. Strength from 0 to 1, default 0.5.
+- `burst(strength)`: a bright wave of dots rushing out from where the threads started. `strength` is optional, from 0 to 1, default 0.5.
 - `modulate(values)`: changes the look while it runs, see [Modulation](#modulation).
 - `modulation`: the current values of everything `modulate()` changes.
 - `set(options)`: changes live options without regrowing. New `colors` replace the earlier ones.
-- `regrow(seed?)`: starts over, with the same seed if you leave it out.
+- `regrow(seed)`: starts over, with the same seed if you leave it out.
 - `pause()`, `resume()`, `destroy()`.
 - `seed`: the seed in use.
 - `stats`: frame timings, the frame rate (`fps`) and counts (`nuclei`, `tips`); `done` turns true once the network has fully grown.
