@@ -1,5 +1,5 @@
 import { noise1 } from '../noise';
-import type { Vec2 } from '../options';
+import type { Grows, Targets, Vec2 } from '../options';
 import { createRandom } from '../random';
 import { SpatialHash, segmentIntersection } from './spatial';
 
@@ -8,6 +8,8 @@ export interface GrowthParams {
   height: number;
   from: Vec2;
   to: Vec2;
+  grows?: Grows;
+  targets?: Targets;
   spread: number;
   tips: number;
   tipSpeed: number;

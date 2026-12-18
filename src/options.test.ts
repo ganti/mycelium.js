@@ -295,3 +295,38 @@ describe('options', () => {
     expect(o).toMatchObject({ tipSpeed: 80, branchAngle: 80 });
   });
 });
+
+describe('grows', () => {
+  const r = (o: object) => resolveOptions(o, 1);
+  it('defaults to toward and reads spread 1 as radial', () => {
+    expect(r({}).grows).toBe('toward');
+    expect(r({ spread: 1 }).grows).toBe('radial');
+    expect(r({ grows: 'toward', spread: 1 }).grows).toBe('radial');
+  });
+  it('radial forces spread 1', () => {
+    expect(r({ grows: 'radial', spread: 0.2 })).toMatchObject({
+      grows: 'radial',
+      spread: 1,
+    });
+  });
+  it('inward keeps its spread', () => {
+    expect(r({ grows: 'inward', spread: 0.4 })).toMatchObject({
+      grows: 'inward',
+      spread: 0.4,
+    });
+    expect(r({ grows: 'inward', spread: 1 }).grows).toBe('inward');
+  });
+  it('ignores an unknown value', () => {
+    expect(r({ grows: 'sideways' as never }).grows).toBe('toward');
+  });
+  it('targets is random only when inward', () => {
+    expect(r({}).targets).toBe('one');
+    expect(r({ grows: 'inward', targets: 'random' }).targets).toBe('random');
+    expect(r({ targets: 'random' }).targets).toBe('one');
+    expect(r({ grows: 'inward', targets: 'x' as never }).targets).toBe('one');
+  });
+  it('inward aims at the middle unless told otherwise', () => {
+    expect(r({ grows: 'inward' }).to).toEqual([0.5, 0.5]);
+    expect(r({ grows: 'inward', to: [0.2, 0.3] }).to).toEqual([0.2, 0.3]);
+  });
+});
