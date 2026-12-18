@@ -75,7 +75,7 @@ describe('beads on the conveyor', () => {
       out.order = g.hyphaOrder.slice();
       runs.push(out);
     }
-  }, 60000);
+  });
 
   it('tubes are never empty', () => {
     // mean per seed: ensemble worst 0.026, 0.029, 0.020, + 15 %, at least 0.01; at 0.77 <= 0.0074
@@ -175,7 +175,7 @@ describe('beads on the conveyor', () => {
       'fusions during the run',
     ).toBeGreaterThan(0);
     expect(worst).toBeLessThanOrEqual(1);
-  }, 30000);
+  });
 });
 
 describe('default share', () => {
@@ -196,7 +196,7 @@ describe('default share', () => {
       }
     }
     expect([tr.count, h]).toEqual([CHECK_N, CHECK_H]);
-  }, 30000);
+  });
 });
 
 describe('fusion hand-over', () => {
@@ -228,7 +228,7 @@ describe('fusion hand-over', () => {
       }
     }
     expect(hand).toBeGreaterThan(0); // the audit saw 64-127 per seed
-  }, 120000);
+  });
 });
 
 const CHECK_N = 490;

@@ -71,4 +71,4 @@ it('frame allocates nothing', async () => {
     median = grown[2];
   }
   expect(median).toBeLessThan(64 * 1024);
-}, 30000);
+});

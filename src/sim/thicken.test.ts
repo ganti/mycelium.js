@@ -57,7 +57,7 @@ describe('thickening', () => {
     // steps of >= 1 px over at most +30 % of a <= 10.8 px birth width (+15 % variation)
     expect(Math.max(...commits.values())).toBeLessThanOrEqual(4);
     expect(Math.max(...commits.values())).toBeGreaterThanOrEqual(3);
-  }, 30000);
+  });
 
   it('a dying hypha keeps its width through the fade', () => {
     const grown = () => {
@@ -129,7 +129,7 @@ describe('thickening', () => {
     // born late, they start at their birth width: under one 1 px step at age < 2 s
     expect(Math.max(...young)).toBeLessThan(1.06);
     expect(wider / old).toBeGreaterThan(0.5);
-  }, 30000);
+  });
 });
 
 /** Order >= 2 nuclei moving < 3 px in 1 s at done + 55..65 s (transport from + 45 s), shift `k`. */
@@ -180,5 +180,5 @@ describe('thickening and the stream', () => {
     }
     // seeds 1-3 pooled: ensemble 0.144–0.189, + 15 % = 0.217; null (no thickening) 0.252–0.287
     expect(stuck / side).toBeLessThanOrEqual(0.217);
-  }, 60000);
+  });
 });

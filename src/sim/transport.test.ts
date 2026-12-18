@@ -1054,7 +1054,7 @@ describe('transport', () => {
     }
     expect(made).toBe(0);
     expect(g.cohortsStarted).toBeGreaterThan(0);
-  }, 120000);
+  });
 
   it('the index allocates nothing per step', () => {
     const g = run({ ...base, width: 400, height: 300 }, 1);
@@ -1069,5 +1069,5 @@ describe('transport', () => {
     });
     expect(made).toBe(0);
     expect(tr.count).toBeGreaterThan(0);
-  }, 60000);
+  });
 });

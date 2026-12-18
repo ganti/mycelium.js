@@ -86,5 +86,5 @@ describe('nucleus distribution', () => {
     // fill p95: ensemble 1.837–2.078, null 2.166–2.327; midway again (thin: ±0.045)
     expect(quantile(fill, 0.95)).toBeLessThanOrEqual(2.12);
     // not asserted: the empty-run share 0.161–0.181 vs null 0.189–0.261 leaves no clean bound
-  }, 60000);
+  });
 });

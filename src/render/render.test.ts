@@ -277,7 +277,7 @@ describe('render', () => {
             }
         }
     expect(offsetSeen).toBeGreaterThan(0);
-  }, 30000);
+  });
 
   it('a carried nucleus shines at the top level and swells, inside the walls', () => {
     // the sim holds a carried nucleus's glow at exactly 1 ...
@@ -340,14 +340,14 @@ describe('render', () => {
             expect(edge).toBeLessThanOrEqual(w / 2 - 1.2 * scale + 1e-6);
           }
         }
-  }, 30000);
+  });
 
   it('draws nuclei by size and squish', () => {
     const base1 = oneNucleus(40, 1, 0).img;
     const big = oneNucleus(40, 1.3, 0.25).img;
     expect(big[3]).toBeCloseTo(1.3 * base1[3], 6);
     expect(big[4]).toBeCloseTo(0.75 * 1.3 * base1[4], 6);
-  }, 30000);
+  });
 
   it('stretches fast nuclei and dims out-of-focus ones', () => {
     for (const scale of [1, 2]) {
@@ -584,7 +584,7 @@ describe('render', () => {
       }
     }
     expect(splits).toBeGreaterThan(0);
-  }, 30000);
+  });
 
   it('the hypha layer draws no glow sprites', () => {
     const g = run(big, 4);
@@ -2582,7 +2582,7 @@ describe('junctions', () => {
     expect(moved).toBeGreaterThan(0);
     // what shows at a crossing is the over hypha (a few lie under a third tube or past a kink)
     expect(along / samples).toBeGreaterThan(0.9);
-  }, 120000);
+  });
 
   it('a fusion wall runs to the host centre, behind the host lumen (R2)', () => {
     for (const deg of [40, 70, 90]) {
@@ -3027,7 +3027,7 @@ describe('thickening', () => {
     expect(own).toBeGreaterThan(0);
     // crossing overlays of other hyphae read the width too
     expect(other).toBeGreaterThan(0);
-  }, 60000);
+  });
 
   it("the width repaint reuses its scratch: no Set, Map or typed array per call, the clip in the caller's array", () => {
     const g = run({ ...base, width: 1200, height: 800 }, 4);
@@ -3137,7 +3137,7 @@ describe('thickening', () => {
       expect(ovl).toBeLessThanOrEqual(4);
       expect(ovl).toBeGreaterThan(0);
     }
-  }, 60000);
+  });
 });
 
 describe('flash', () => {

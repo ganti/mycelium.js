@@ -48,7 +48,7 @@ describe('radial start node', () => {
       expect(through / arrivals).toBeGreaterThanOrEqual(0.9);
       expect(back).toBe(0);
     }
-  }, 60000);
+  });
 
   it('radial steady state', () => {
     for (const seed of SEEDS) {
@@ -67,7 +67,7 @@ describe('radial start node', () => {
       expect(fill).toBeLessThanOrEqual(1.05);
       expect(empty).toBeLessThanOrEqual(0.02);
     }
-  }, 60000);
+  });
 
   it('not radial: unchanged', () => {
     // guard: a seeded position checksum on the edge-start network, pinned before radial routing
@@ -86,5 +86,5 @@ describe('radial start node', () => {
       }
     }
     expect([tr.count, h]).toEqual([491, 52945384]);
-  }, 60000);
+  });
 });

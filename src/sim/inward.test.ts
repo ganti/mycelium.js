@@ -159,7 +159,7 @@ describe('inward growth', () => {
           g.step(1 / 60);
         expect(g.dying.length, `seed ${seed}`).toBeGreaterThan(0);
       }
-  }, 60000);
+  });
 
   it('compaction keeps the roots', () => {
     const g = createGrowth({ ...inward, renewal: 1 }, createRandom(1));
@@ -170,7 +170,7 @@ describe('inward growth', () => {
       expect(g.nodeDepth[n]).toBe(0);
       expect(g.segA.some((a, s) => a === n && g.segDeath[s] < 0)).toBe(true);
     }
-  }, 60000);
+  });
 });
 
 const scatter: GrowthParams = { ...inward, targets: 'random', fusion: 0 };
@@ -336,7 +336,7 @@ describe('inward transport', () => {
       const { g, tr } = grown(inward, seed);
       expect(entered(g, tr).size).toBeGreaterThanOrEqual(5);
     }
-  }, 60000);
+  });
 
   it('sinks at roots', () => {
     for (const seed of SEEDS) {
@@ -366,7 +366,7 @@ describe('inward transport', () => {
       expect(sunk).toBeGreaterThan(20);
       expect(at.size).toBeGreaterThanOrEqual(3);
     }
-  }, 60000);
+  });
 
   it('steady state', () => {
     for (const seed of SEEDS) {
@@ -384,7 +384,7 @@ describe('inward transport', () => {
       expect(fill).toBeLessThanOrEqual(1.05);
       expect(empty).toBeLessThanOrEqual(0.02);
     }
-  }, 60000);
+  });
 
   it('renewal', () => {
     const g = createGrowth({ ...inward, renewal: 1 }, createRandom(1));
@@ -399,5 +399,5 @@ describe('inward transport', () => {
     }
     expect(g.compactions).toBeGreaterThanOrEqual(2);
     expect(entered(g, tr).size).toBe(6);
-  }, 120000);
+  });
 });

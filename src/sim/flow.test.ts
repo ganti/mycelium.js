@@ -108,7 +108,7 @@ describe('flow and pulse', () => {
           };
           res[m].push(avg);
         }
-    }, 120000);
+    });
 
     for (const m of [0.5, 1.5])
       it(`at m = ${m}`, () => {
@@ -229,5 +229,5 @@ describe('flow and pulse', () => {
     }
     for (const m of [0.5, 2])
       expect(Math.abs(emptyAt[m] - emptyAt[1])).toBeLessThan(0.5);
-  }, 60000);
+  });
 });

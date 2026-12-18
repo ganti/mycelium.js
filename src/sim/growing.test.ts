@@ -71,7 +71,7 @@ describe('growing network', () => {
     expect(tot.nO / tot.lO / (tot.nI / tot.lI)).toBeGreaterThanOrEqual(0.52);
     // count vs grown length at 25/50/75 %: ensemble >= 0.76, - 15 %; null (front not fed) <= 0.38
     for (const f of fill) expect(f).toBeGreaterThanOrEqual(0.65);
-  }, 30000);
+  });
 });
 
 /** Moving (> 10 px/s) nuclei out vs in on stopped side branches, auto bursts 0.3/s, 5–15 s. */
@@ -137,7 +137,7 @@ describe('side branches', () => {
     }
     // outbound share: ensemble 0.595–0.638, − 15 % = 0.506; null (inbound recoil) 0.41–0.49
     expect(out / (out + inb)).toBeGreaterThanOrEqual(0.51);
-  }, 30000);
+  });
 
   it('few nuclei stand stuck in side branches', () => {
     let stuck = 0;
@@ -148,7 +148,7 @@ describe('side branches', () => {
     }
     // side-branch nuclei that moved < 3 px in 1 s, pooled; narrow queue-only branches held a third
     expect(stuck / side).toBeLessThanOrEqual(STUCK_MAX);
-  }, 30000);
+  });
 });
 
 describe('stream entry', () => {
@@ -178,5 +178,5 @@ describe('stream entry', () => {
     expect(entered).toBeGreaterThan(100);
     expect(wrong).toBe(0);
     expect(inbound).toBe(0);
-  }, 30000);
+  });
 });

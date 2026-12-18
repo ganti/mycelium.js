@@ -272,5 +272,5 @@ describe('burst riding', () => {
     };
     // ensemble ×1.14–1.79, + 15 % = 2.06 (piles are a hard limit); ratio(0) itself is 3.1–3.4
     expect(ratio(0.3)).toBeLessThanOrEqual(2.06 * ratio(0));
-  }, 10000);
+  });
 });
