@@ -5,11 +5,16 @@
   "keywords": [
     "mycelium",
     "fungi",
-    "canvas",
+    "hyphae",
     "generative-art",
+    "creative-coding",
+    "canvas",
     "animation",
+    "background",
     "audio-reactive",
-    "music-visualizer"
+    "music-visualizer",
+    "web-audio",
+    "zero-dependency"
   ],
   "author": "ganti (https://github.com/ganti)",
   "homepage": "https://ganti.github.io/mycelium.js/",
