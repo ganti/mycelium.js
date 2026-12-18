@@ -12,12 +12,14 @@ import {
 import { base, run } from '../sim/test-utils';
 import { createTransport, lateralRoom } from '../sim/transport';
 import {
+  bridgeReach,
   deathClip,
   drawHyphae,
   drawSegs,
   putBackOf,
   repaint,
   WALL,
+  WOBBLE,
   widthClip,
 } from './hyphae';
 import { drawLive, sensitivity, type View } from './live';
@@ -62,9 +64,22 @@ function repainted(g: Growth, clip: number[], limit: number): number[] {
     return set;
   };
   const own = cells(ml);
-  const ovl = cells(4 * mw + 18);
-  const at = (set: Set<string>, x: number, y: number) =>
-    set.has(`${Math.floor(x / ml)},${Math.floor(y / ml)}`);
+  const mo = 4 * mw + 18;
+  // a bridge draws within its reach and the widest tube's half width (+ wall, + 1) of its crossing
+  const across = (mw / 2) * (1 + WOBBLE) + WALL + 1;
+  const near = (x: number, y: number, e: number) => {
+    for (let i = 0; i < clip.length; i += 5) {
+      const [ax, ay, bx, by, r] = clip.slice(i, i + 5);
+      if (
+        x >= Math.min(ax, bx) - r - e &&
+        x <= Math.max(ax, bx) + r + e &&
+        y >= Math.min(ay, by) - r - e &&
+        y <= Math.max(ay, by) + r + e
+      )
+        return true;
+    }
+    return false;
+  };
   const ids: number[] = [];
   for (let s = 0; s < limit; s++) {
     if (g.segDeath[s] >= 0) continue;
@@ -74,13 +89,33 @@ function repainted(g: Growth, clip: number[], limit: number): number[] {
     const ys = [g.nodeY[g.segA[s]], g.nodeY[g.segB[s]]].map((v) =>
       Math.floor(v / ml),
     );
-    let hit = false;
+    let coarse = false;
     for (let x = Math.min(...xs); x <= Math.max(...xs); x++)
       for (let y = Math.min(...ys); y <= Math.max(...ys); y++)
-        if (own.has(`${x},${y}`)) hit = true;
-    for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c])
+        if (own.has(`${x},${y}`)) coarse = true;
+    // then its own reach: the halo's half width with round caps, plus 1 px, box against box
+    const e = (g.segWidth[s] / 2) * (1 + WOBBLE) + 3 + 1;
+    const [ax, bx] = [g.nodeX[g.segA[s]], g.nodeX[g.segB[s]]];
+    const [ay, by] = [g.nodeY[g.segA[s]], g.nodeY[g.segB[s]]];
+    let reach = false;
+    for (let i = 0; i < clip.length; i += 5) {
+      const [cax, cay, cbx, cby, r] = clip.slice(i, i + 5);
+      if (
+        Math.min(cax, cbx) - r <= Math.max(ax, bx) + e &&
+        Math.max(cax, cbx) + r >= Math.min(ax, bx) - e &&
+        Math.min(cay, cby) - r <= Math.max(ay, by) + e &&
+        Math.max(cay, cby) + r >= Math.min(ay, by) - e
+      )
+        reach = true;
+    }
+    let hit = coarse && reach;
+    for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c]) {
+      const rc = bridgeReach(g, c, WALL) + across;
+      if (!near(g.crossX[c], g.crossY[c], rc + 2 * mo)) continue;
       for (const d of [c, ...putBackOf(g, c, s, 1)])
-        if (at(ovl, g.crossX[d], g.crossY[d])) hit = true;
+        if (near(g.crossX[d], g.crossY[d], bridgeReach(g, d, WALL) + across))
+          hit = true;
+    }
     if (hit) ids.push(s);
   }
   return ids;

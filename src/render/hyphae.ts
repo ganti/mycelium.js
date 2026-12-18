@@ -255,7 +255,7 @@ export function repaint(
   // its crossing, and so is each bridge it puts back of that one's
   const ml = 3 * mw + 14 * scale;
   const mo = 4 * mw + 18 * scale;
-  // grid cells (size ml) over the box ± 2 ml: marks reach mo < 2 ml past it
+  // grid cells (size ml) over the box ± 2 ml: the own-drawing marks reach ml past it
   const m2 = 2 * ml;
   gx0 = Math.floor((B[0] - m2) / ml);
   gy0 = Math.floor((B[1] - m2) / ml);
@@ -270,7 +270,6 @@ export function repaint(
     const ya = Math.min(clip[i + 1], clip[i + 3]) - r;
     const yb = Math.max(clip[i + 1], clip[i + 3]) + r;
     mark(xa - ml, ya - ml, xb + ml, yb + ml, ml, 1);
-    mark(xa - mo, ya - mo, xb + mo, yb + mo, ml, 2);
   }
   clipTo(ctx, clip, clipLen);
   clipTo(band, clip, clipLen);
@@ -288,13 +287,20 @@ export function repaint(
     const by = g.nodeY[g.segB[s]];
     const xb = Math.max(ax, bx);
     const yb = Math.max(ay, by);
-    for (let x = Math.min(ax, bx); x < xb + ml; x += ml)
-      for (let y = Math.min(ay, by); y < yb + ml; y += ml)
-        if (cell(Math.min(x, xb), Math.min(y, yb), ml) & 1) picked[s] = 1;
+    let near = false;
+    for (let x = Math.min(ax, bx); x < xb + ml && !near; x += ml)
+      for (let y = Math.min(ay, by); y < yb + ml && !near; y += ml)
+        near = (cell(Math.min(x, xb), Math.min(y, yb), ml) & 1) !== 0;
+    // the grid's cells are as wide as the widest tube's reach: the segment's own reach decides
+    if (near && reaches(clip, clipLen, s, g, ax, ay, bx, by, scale))
+      picked[s] = 1;
   }
   const lim = Math.min(limit, nS);
   indexUnder(g);
   const wall = WALL * scale;
+  // a bridge draws within its reach along the over tube and the over tube's half width (at
+  // most the widest's) of its crossing; its put-backs lie near it, within the old bound mo each
+  const across = (mw / 2) * (1 + WOBBLE) + wall + 1;
   for (let s = 0; s < lim; s++)
     if (!(g.segDeath[s] >= 0))
       for (
@@ -302,13 +308,28 @@ export function repaint(
         c >= 0 && !picked[s];
         c = g.overlayNext[c]
       ) {
-        if (cell(g.crossX[c], g.crossY[c], ml) & 2) picked[s] = 1;
+        const x = g.crossX[c];
+        const y = g.crossY[c];
+        const rc = bridgeReach(g, c, wall) + across;
+        // too far for it or any put-back to reach the clip: skip the put-back walk
+        if (!nearPoint(clip, clipLen, x, y, rc + 2 * mo)) continue;
+        if (nearPoint(clip, clipLen, x, y, rc)) picked[s] = 1;
         else
-          for (let i = putBack(g, c, s, wall) - 1; i >= 0; i--)
-            if (cell(g.crossX[again[i]], g.crossY[again[i]], ml) & 2) {
+          for (let i = putBack(g, c, s, wall) - 1; i >= 0; i--) {
+            const d = again[i];
+            if (
+              nearPoint(
+                clip,
+                clipLen,
+                g.crossX[d],
+                g.crossY[d],
+                bridgeReach(g, d, wall) + across,
+              )
+            ) {
               picked[s] = 1;
               break;
             }
+          }
       }
   // ascending, as a full redraw draws them; clears the flags
   let k = 0;
@@ -320,6 +341,61 @@ export function repaint(
   drawSegs(ctx, band, g, out, k, palette, scale);
   ctx.restore();
   band.restore();
+}
+
+/**
+ * Whether segment s's own drawing can reach a clip shape: its box grown by its reach, the halo's
+ * half width with round caps (outerHalf + 3 px, the widest stroke) and 1 px of antialiasing,
+ * meets a shape's box. Only own drawing: crossing overlays are matched on the grid's bit 2.
+ */
+function reaches(
+  clip: ArrayLike<number>,
+  n: number,
+  s: number,
+  g: Growth,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  scale: number,
+): boolean {
+  const e = (g.segWidth[s] / 2) * (1 + WOBBLE) + 3 * scale + 1;
+  const x0 = Math.min(ax, bx) - e;
+  const y0 = Math.min(ay, by) - e;
+  const x1 = Math.max(ax, bx) + e;
+  const y1 = Math.max(ay, by) + e;
+  for (let i = 0; i < n; i += 5) {
+    const r = clip[i + 4];
+    if (
+      Math.min(clip[i], clip[i + 2]) - r <= x1 &&
+      Math.max(clip[i], clip[i + 2]) + r >= x0 &&
+      Math.min(clip[i + 1], clip[i + 3]) - r <= y1 &&
+      Math.max(clip[i + 1], clip[i + 3]) + r >= y0
+    )
+      return true;
+  }
+  return false;
+}
+
+/** Whether (x, y) lies within `e` of a clip shape's box. */
+function nearPoint(
+  clip: ArrayLike<number>,
+  n: number,
+  x: number,
+  y: number,
+  e: number,
+): boolean {
+  for (let i = 0; i < n; i += 5) {
+    const r = clip[i + 4] + e;
+    if (
+      x >= Math.min(clip[i], clip[i + 2]) - r &&
+      x <= Math.max(clip[i], clip[i + 2]) + r &&
+      y >= Math.min(clip[i + 1], clip[i + 3]) - r &&
+      y <= Math.max(clip[i + 1], clip[i + 3]) + r
+    )
+      return true;
+  }
+  return false;
 }
 
 /** [x0, y0, x1, y1] round a death clip's shapes. */
@@ -432,7 +508,7 @@ function crossSin(g: Growth, c: number): number {
 }
 
 /** Half-length of crossing c's bridge along the over hypha. */
-function bridgeReach(g: Growth, c: number, wall: number): number {
+export function bridgeReach(g: Growth, c: number, wall: number): number {
   return (g.segWidth[g.crossUnder[c]] / 2 + 2 * wall) / crossSin(g, c) + wall;
 }
 
