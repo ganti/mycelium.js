@@ -74,7 +74,7 @@ describe('panel F structure', () => {
     expect(shown(row(p, 'spread'))).toBe(true);
     const grid = g.querySelector('.grid') as HTMLElement;
     expect(grid.role).toBe('group');
-    expect(grid.ariaLabel).toBe('Start and Toward');
+    expect(grid.ariaLabel).toBe('Start and Toward, next: Start');
     const names = [...grid.querySelectorAll('button')].map((b) => b.ariaLabel);
     expect(names[6]).toBe('bottom left, Start');
     expect(names[2]).toBe('top right, Toward');
@@ -644,11 +644,15 @@ describe('Start/Toward grid', () => {
   it('click order in toward: Start, then Toward, then Start again', () => {
     const e = ev();
     const p = createPanel(v(), e, 0);
+    const grid = p.el.querySelector('.grid') as HTMLElement;
     cell(p, 0, 1).click();
     expect(e.change).toHaveBeenLastCalledWith('from', [0, 0.5], true);
+    expect(grid.ariaLabel).toBe('Start and Toward, next: Toward');
     p.refresh(v({ from: [0, 0.5] }));
+    expect(grid.ariaLabel).toBe('Start and Toward, next: Toward');
     cell(p, 1, 0).click();
     expect(e.change).toHaveBeenLastCalledWith('to', [0.5, 0], true);
+    expect(grid.ariaLabel).toBe('Start and Toward, next: Start');
     p.refresh(v({ from: [0, 0.5], to: [0.5, 0] }));
     cell(p, 2, 2).click();
     expect(e.change).toHaveBeenLastCalledWith('from', [1, 1], true);
@@ -662,16 +666,21 @@ describe('Start/Toward grid', () => {
   it('radial and inward clicks', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 0);
+    const grid = p.el.querySelector('.grid') as HTMLElement;
+    expect(grid.ariaLabel).toBe('Start and Toward, next: Start');
     cell(p, 0, 0).click();
     cell(p, 2, 2).click();
     expect(e.change.mock.calls.map((c) => c[0])).toEqual(['from', 'from']);
+    expect(grid.ariaLabel).toBe('Start and Toward, next: Start');
     e.change.mockClear();
     p.refresh(v({ grows: 'inward' }));
+    expect(grid.ariaLabel).toBe('Start and Toward, next: Toward');
     cell(p, 0, 0).click();
     cell(p, 2, 2).click();
     expect(e.change.mock.calls.map((c) => c[0])).toEqual(['to', 'to']);
     e.change.mockClear();
     p.refresh(v({ grows: 'inward', targets: 'random' }));
+    expect(grid.ariaLabel).toBe('New random targets');
     cell(p, 0, 0).click();
     expect(e.newSeed).toHaveBeenCalledOnce();
     expect(e.change).not.toHaveBeenCalled();

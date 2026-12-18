@@ -661,6 +661,15 @@ export function createPanel(
       if (!same(pos('from'), c)) emit('to', c, true);
       next = 'start';
     }
+    labelGrid();
+  };
+  // the group name says what a click sets: the cells are not radios
+  const labelGrid = () => {
+    const to = mode === 'toward' ? next === 'target' : mode === 'inward';
+    grid.ariaLabel =
+      mode === 'inward' && lastV.targets === 'random'
+        ? 'New random targets'
+        : `Start and Toward, next: ${to ? 'Toward' : 'Start'}`;
   };
   for (const y of POS)
     for (const x of POS) {
@@ -726,6 +735,7 @@ export function createPanel(
     const from = pos('from');
     const to = pos('to');
     const random = mode === 'inward' && v.targets === 'random';
+    labelGrid();
     for (const [b, c] of cells) {
       const s = mode !== 'inward' && same(from, c);
       const t =
