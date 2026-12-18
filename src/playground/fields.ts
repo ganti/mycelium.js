@@ -524,6 +524,12 @@ export const themeLabel = (name: string): string =>
 export const kept = (k: string): boolean =>
   k === 'seed' || k === 'music' || k === 'daw' || k.startsWith('daw.');
 
+/** Undo of Reset all: the settings from before, the seed and music keys from now. */
+export const undone = (before: Values, now: Values): Values => ({
+  ...Object.fromEntries(Object.entries(now).filter(([k]) => kept(k))),
+  ...Object.fromEntries(Object.entries(before).filter(([k]) => !kept(k))),
+});
+
 export function overriddenBy(key: string, v: Values): string[] {
   const by: Record<string, string[]> = {
     growth: ['tipSpeed'],

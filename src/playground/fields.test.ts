@@ -12,6 +12,7 @@ import {
   tierFor,
   toModulate,
   toOptions,
+  undone,
   zoomAt,
 } from './fields';
 import { EXTRA } from './themes';
@@ -329,5 +330,27 @@ describe('sidebar F field table', () => {
     for (const f of FIELDS) expect(f.help).not.toMatch(/centre/);
     for (const f of FIELDS.filter((f) => f.key.startsWith('mod.')))
       expect(f.help).not.toMatch(/Drift/);
+  });
+});
+
+describe('undone', () => {
+  it('brings the settings back but keeps the seed and music keys of now', () => {
+    const before = {
+      seed: 1,
+      growth: 0.2,
+      'colors.tip': '#ffffff',
+      zoom: 2,
+      daw: '1',
+      'daw.v': 'a',
+    };
+    const now = { seed: 5, 'daw.v': 'b', music: '1' };
+    expect(undone(before, now)).toEqual({
+      seed: 5,
+      'daw.v': 'b',
+      music: '1',
+      growth: 0.2,
+      'colors.tip': '#ffffff',
+      zoom: 2,
+    });
   });
 });

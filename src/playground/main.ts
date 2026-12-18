@@ -21,6 +21,7 @@ import {
   kept,
   needsRecreate,
   toOptions,
+  undone,
   type Value,
   type Values,
   zoomAt,
@@ -127,7 +128,7 @@ const panel = createPanel(v, {
   },
   undo() {
     if (!undoV) return;
-    v = undoV;
+    v = undone(undoV, v);
     undoV = null;
     start();
     panel.refresh(v);
