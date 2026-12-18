@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random';
 import { createGrowth, type Growth, type GrowthParams } from './growth';
-import { assertGraph, base, run } from './test-utils';
+import { assertGraph, base, emptyShare, run } from './test-utils';
+import { createTransport, type Transport } from './transport';
 
 const SEEDS = [1, 2, 3];
 const inward: GrowthParams = {
@@ -119,4 +120,108 @@ describe('inward growth', () => {
       expect(g.segA.some((a, s) => a === n && g.segDeath[s] < 0)).toBe(true);
     }
   }, 60000);
+});
+
+const STEP = 1 / 60;
+
+/** Grown live (as radial.test.ts). */
+function grown(params: GrowthParams, seed: number) {
+  const g = createGrowth(params, createRandom(seed));
+  const tr = createTransport(
+    g,
+    { density: 0.5, scale: 1, radial: 0 },
+    createRandom(seed ^ 0x9e3779b9),
+  );
+  for (let s = 0; s < 60 * 300 && !g.done; s++) {
+    g.step(STEP);
+    tr.step(STEP);
+  }
+  return { g, tr };
+}
+
+/** Roots where a burst's transients enter within 1 s. */
+function entered(g: Growth, tr: Transport) {
+  const roots = new Set<number>();
+  tr.burst(1);
+  for (let s = 0; s < 60; s++) {
+    g.step(STEP);
+    tr.step(STEP);
+    for (let i = tr.regulars(); i < tr.count; i++) {
+      const a = g.segA[tr.seg[i]];
+      if (a < g.roots && tr.t[i] < 0.05) roots.add(a);
+    }
+  }
+  return roots;
+}
+
+describe('inward transport', () => {
+  it('transients enter everywhere', () => {
+    for (const seed of SEEDS) {
+      const { g, tr } = grown(inward, seed);
+      expect(entered(g, tr).size).toBeGreaterThanOrEqual(5);
+    }
+  }, 60000);
+
+  it('sinks at roots', () => {
+    for (const seed of SEEDS) {
+      const { g, tr } = grown(inward, seed);
+      const arrived = new Set<number>();
+      tr.onRoute = (node, _from, _next, bound) => {
+        if (node < g.roots && bound < 0) arrived.add(node);
+      };
+      const was = new Uint8Array(tr.sink.length);
+      let sunk = 0;
+      const at = new Set<number>();
+      for (let s = 0; s < 60 * 30; s++) {
+        arrived.clear();
+        was.set(tr.sink);
+        g.step(STEP);
+        tr.step(STEP);
+        // sunk on arrival: a new sink at a root reached this step
+        for (let i = 0; i < tr.count; i++) {
+          if (!tr.sink[i] || was[i]) continue;
+          const sg = tr.seg[i];
+          const node = tr.t[i] < 0.5 ? g.segA[sg] : g.segB[sg];
+          if (!arrived.has(node)) continue;
+          sunk++;
+          at.add(node);
+        }
+      }
+      expect(sunk).toBeGreaterThan(20);
+      expect(at.size).toBeGreaterThanOrEqual(3);
+    }
+  }, 60000);
+
+  it('steady state', () => {
+    for (const seed of SEEDS) {
+      const { g, tr } = grown(inward, seed);
+      let fill = 0;
+      let empty = 0;
+      for (let s = 1; s <= 60 * 60; s++) {
+        g.step(STEP);
+        tr.step(STEP);
+        if (s <= 60 * 40 || s % 120 !== 0) continue;
+        fill += tr.regulars() / tr.baseCount / 10;
+        empty += emptyShare(g, tr) / 10;
+      }
+      expect(fill).toBeGreaterThanOrEqual(0.95);
+      expect(fill).toBeLessThanOrEqual(1.05);
+      expect(empty).toBeLessThanOrEqual(0.02);
+    }
+  }, 60000);
+
+  it('renewal', () => {
+    const g = createGrowth({ ...inward, renewal: 1 }, createRandom(1));
+    const tr = createTransport(
+      g,
+      { density: 0.5, scale: 1, radial: 0 },
+      createRandom(1 ^ 0x9e3779b9),
+    );
+    for (let i = 0; i < 60 * 3000 && g.compactions < 2; i++) {
+      g.step(STEP);
+      tr.step(STEP);
+    }
+    expect(g.compactions).toBeGreaterThanOrEqual(2);
+    expect(entered(g, tr).size).toBe(6);
+  }, 120000);
 });

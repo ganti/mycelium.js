@@ -223,7 +223,7 @@ export function createTransport(
   // the per-segment index: nuclei sorted by t within each segment, rebuilt each step before crowd()
   let segFirst = new Int32Array(1024);
   let segCount = new Int32Array(1024);
-  // per segment, per graph change: next in its hypha from B, tree path into A; -1 none, -2 node 0
+  // per segment, per graph change: next in its hypha from B, tree path into A; -1 none, -2 a start node
   let segNext = new Int32Array(1024);
   let segPrev = new Int32Array(1024);
   let segL = new Float64Array(1024); // segLen, fixed until the segment count changes
@@ -244,7 +244,7 @@ export function createTransport(
   const dwell = new Float32Array(MAX_NUCLEI); // s within DWELL_W widths of its hypha's dead end
   let divAcc = 0; // fractional divisions owed
   let overAcc = 0; // fractional over-target sinks owed
-  const entrySegs: number[] = []; // first segments of the start tips (segA = the root node 0)
+  const entrySegs: number[] = []; // first segments of the start tips (segA = a start node)
   const trunkSegs: number[] = []; // root-hypha segments starting within TRUNK_PX of the start
   let trunkN = 0; // segments scanned for trunkSegs
   const boost = new Float32Array(MAX_NUCLEI); // strongest front boost this step
@@ -304,7 +304,7 @@ export function createTransport(
   let cb = 1; // bound of the moving nucleus
   let cNoAdopt = 0; // noAdopt of the moving nucleus
   let cFell = false; // the move passed a turnaround
-  let cRoot = false; // the move reached the root node
+  let cRoot = false; // the move reached a start node
   let fellBack = false; // junctionChoice took a segment against the bound
   let px = 0;
   let py = 0;
@@ -736,7 +736,7 @@ export function createTransport(
       dist -= remain;
       ct = cd > 0 ? 1 : 0;
       const node = cd > 0 ? g.segB[cs] : g.segA[cs];
-      if (node === 0) cRoot = true;
+      if (node < g.roots) cRoot = true;
       const rb = cb;
       const from = cs;
       if (!junctionChoice(node, from)) {
@@ -1777,14 +1777,14 @@ export function createTransport(
     }
   }
 
-  /** Links of s: next (its hypha from B; -1 at a tip/fusion end), prev (tree path; -2 node 0). */
+  /** Links of s: next (its hypha from B; -1 at a tip/fusion end), prev (tree path; -2 a start node). */
   function link(s: number) {
     const { segA, segB, segHypha, segFusion, nodeSegs } = g;
     const a = segA[s];
     const b = segB[s];
     const h = segHypha[s];
-    let next = b === 0 ? -2 : -1;
-    let prev = a === 0 ? -2 : -1;
+    let next = b < g.roots ? -2 : -1;
+    let prev = a < g.roots ? -2 : -1;
     const atB = nodeSegs[b];
     for (let k = 0; k < atB.length && next === -1; k++)
       if (segA[atB[k]] === b && segHypha[atB[k]] === h) next = atB[k];
@@ -2097,7 +2097,7 @@ export function createTransport(
   /** Transients: a front adds round(40·s) to `extra`; 2W past the deepest node, decays over 2 s. */
   function transients(dt: number) {
     for (; rootN < g.segA.length; rootN++)
-      if (g.hyphaParentSeg[g.segHypha[rootN]] < 0 && g.segA[rootN] === 0)
+      if (g.hyphaParentSeg[g.segHypha[rootN]] < 0 && g.segA[rootN] < g.roots)
         entrySegs.push(rootN);
     for (; trunkN < g.segA.length; trunkN++)
       if (
