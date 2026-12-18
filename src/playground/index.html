@@ -113,14 +113,29 @@
       #mpanel .phone-acts svg { width: 32px; height: 32px; }
       .phone #mpanel .bar .ib, .phone #mp-main, .phone #stats { display: none; }
       @media (pointer: coarse) { #mpanel .bar .ib { width: 40px; height: 40px; } #mpanel .bar { height: 44px; } }
-      /* Regrow and Reset all: a boxed pair over the tabs; green and warning-orange on hover */
-      .actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 16px 16px; }
+      /* Regrow, Random and Reset: boxed over the tabs; green, a rainbow and warning-orange on hover */
+      .actions { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 2px 16px 16px; }
       .actions .act {
         justify-content: center; height: 32px; border: 1px solid var(--line); background: var(--field);
         color: var(--text-1); font-weight: 500; transition: background-color 0.12s, border-color 0.12s, color 0.12s;
       }
       #mpanel .actions .grow:hover { background: #1f5130; border-color: #2f7a48; color: #fff; }
-      #mpanel .actions .act:not(.grow):hover:not(:disabled) { background: rgb(240 181 74 / 0.16); border-color: var(--warn); color: var(--warn); }
+      /* a drifting rainbow, dark enough for white text, while the die rolls */
+      #mpanel .actions .rand:hover {
+        border-color: transparent; color: #fff; animation: rainbow 2s linear infinite;
+        background: linear-gradient(90deg, #a8323f, #a86a1f, #2f7a46, #2a6ea0, #6a44a8, #a8323f) 0 0 / 200% 100%;
+      }
+      #mpanel .actions .rand svg { width: 19px; height: 19px; }
+      #mpanel .actions .rand:hover svg { animation: roll 3s ease-in-out infinite; }
+      /* Regrow's sprout draws itself, stem first; Reset's arrow winds back one turn */
+      #mpanel .actions .grow:hover path { stroke-dasharray: 1; animation: sprout 0.7s ease-out; }
+      @keyframes sprout { from { stroke-dashoffset: 1; } }
+      #mpanel .actions .act:not(.grow, .rand):hover:not(:disabled) svg { animation: rewind 0.6s ease-in-out; }
+      @keyframes rewind { to { transform: rotate(-360deg); } }
+      @keyframes rainbow { to { background-position: -200% 0; } }
+      /* a turn one way, a pause, a turn back, a pause */
+      @keyframes roll { 15%, 50% { transform: rotate(360deg); } 0%, 65%, 100% { transform: rotate(0); } }
+      #mpanel .actions .act:not(.grow, .rand):hover:not(:disabled) { background: rgb(240 181 74 / 0.16); border-color: var(--warn); color: var(--warn); }
       /* folder tabs: a baseline under every cell but the active tab, which opens into the groups */
       .tabs { flex: none; display: grid; grid-template-columns: 8px repeat(3, 1fr) 8px; }
       .tabs::before, .tabs::after { content: ''; border-bottom: 1px solid var(--line-2); }
@@ -178,7 +193,7 @@
       #mpanel .row.range .st { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       #mpanel [data-key='drift'] { margin-bottom: 8px; }
       #mpanel .row > .strip { justify-self: stretch; }
-      #mpanel .row:not(.range) > input[type='range'], #mpanel .row > .grid, #mpanel .row > .xy, #mpanel .row > .place,
+      #mpanel .row:not(.range) > input[type='range'], #mpanel .row > .xy,
       #mpanel .row > .over, #mpanel .row > .strip, #mpanel .row > .hlp { grid-column: 1 / -1; }
       #mpanel .lblc { display: flex; align-items: center; gap: 6px; min-width: 0; }
       #mpanel .lbl {
@@ -286,38 +301,32 @@
       .seg input { position: absolute; margin: 0; opacity: 0; pointer-events: none; }
       .seg label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-      /* positions: 3x3 map on Simple/Advanced, x/y sliders on Expert */
+      /* Start and Toward: one 3x3 map with an arrow overlay on Simple/Advanced, x/y sliders on Expert */
+      #mpanel .row.pick { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+      #mpanel :is(.row.pick, .row.grows) > * { grid-column: 1 / -1; }
       .grid {
-        display: grid; grid-template: repeat(3, 26px) / repeat(3, 36px); width: max-content;
-        border: 1px solid var(--line-2); border-radius: 8px;
+        position: relative; display: grid; grid-template: repeat(3, 34px) / repeat(3, 48px); width: max-content;
+        border: 1px solid var(--line-2); border-radius: 8px; user-select: none;
         background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat,
           linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat, var(--field);
       }
-      .grid label { display: grid; place-items: center; border-radius: 6px; cursor: pointer; }
-      .grid input {
-        width: 5px; height: 5px; margin: 0; border-radius: 50%; appearance: none;
-        background: var(--text-3); cursor: pointer; transition: background-color 0.12s;
+      .grid button { display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+      .grid button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+      .grid i { width: 5px; height: 5px; border-radius: 50%; background: var(--text-3); transition: background-color 0.12s; }
+      .grid button:hover i { background: var(--text-1); }
+      .grid .start i {
+        width: 10px; height: 10px; background: var(--acc);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 22%, transparent), 0 0 12px var(--acc);
       }
-      .grid label:hover input:not(:checked) { background: var(--text-1); }
-      .grid input:checked {
-        width: 10px; height: 10px; background: var(--text-1);
-        box-shadow: 0 0 0 4px rgb(243 240 234 / 0.14), 0 0 10px rgb(243 240 234 / 0.35);
-      }
-      [data-key='to'] .grid input:checked { width: 12px; height: 12px; border: 2px solid var(--text-1); background: none; }
-      .grid input:focus-visible { outline: none; }
-      .grid label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
-      .place { color: var(--text-3); font-size: 11px; line-height: 14px; }
+      .grid .to i { width: 12px; height: 12px; border: 2px solid var(--acc); background: none; }
+      #mpanel .grid svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+      .grid svg path, .grid svg circle { fill: none; stroke: var(--acc); stroke-linecap: round; }
+      .grid svg circle { stroke-width: 2; }
+      .grid svg marker path { fill: var(--acc); stroke: none; }
+      #mpanel .seg.sub { justify-self: stretch; margin-top: 12px; }
+      #mpanel .row.grows > .seg.sub > * { min-height: 22px; font-size: 11px; }
       .xy { display: grid; grid-template-columns: auto 1fr auto 1fr; align-items: center; gap: 0 8px; }
       .xy > span { color: var(--text-3); font-size: 11px; }
-      #mpanel[data-tier='2'] .pos > .grid, #mpanel[data-tier='2'] .pos > .place,
-      #mpanel:not([data-tier='2']) .pos > .xy, #mpanel:not([data-tier='2']) .pos > .val { display: none; }
-      #mpanel:not([data-tier='2']) .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
-      /* radial hides Toward: four columns keep Start at half width, centred */
-      #mpanel:not([data-tier='2']) .pair:has(> [hidden]) { grid-template-columns: repeat(4, 1fr); }
-      #mpanel:not([data-tier='2']) .pair:has(> [hidden]) > :first-child { grid-column: 2 / 4; }
-      /* radial: the Start grid alone, no label, no caption */
-      #mpanel:not([data-tier='2']) .row.alone > :is(.lblc, .place, .reset) { display: none; }
-      #mpanel .row.alone > .grid { justify-self: center; }
 
       /* color swatches */
       .strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
@@ -384,7 +393,10 @@
 
       /* footer: the music line, then Get embed code */
       .mline { flex: none; margin: 0 16px; padding: 8px 0 6px; border-top: 1px solid var(--line); }
-      #mpanel .mline .pick { width: 100%; justify-content: center; color: var(--text-2); }
+      #mpanel button.pick {
+        width: 100%; justify-content: center; height: 32px; margin-top: 8px; border: 1px solid var(--line);
+        background: var(--field); color: var(--text-1);
+      }
       .mstatus { margin: 4px 0; color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
       .mstatus.err { color: var(--warn); }
       .player { display: grid; gap: 2px; user-select: none; }
@@ -409,13 +421,15 @@
         #mpanel { left: 8px; width: auto; }
       }
       @media (prefers-reduced-motion: reduce) {
-        .marker, .shake { animation: none; }
+        .marker, .shake, #mpanel .actions .rand:hover, #mpanel .actions :hover :is(svg, path) { animation: none; }
         #mpanel * { transition: none; }
       }
       /* embed button and dialog */
+      /* an edge-to-edge line sets the footer apart; the open last group keeps a gap above it */
+      #mpanel details[data-group='modulation'][open] { padding-bottom: 14px; }
       #mpanel .act.embed {
-        flex: none; justify-content: center; height: 32px; margin: 2px 16px 14px; border: 1px solid var(--line);
-        background: var(--field); color: var(--text-1); font-weight: 500;
+        flex: none; justify-content: center; height: 40px; border-top: 1px solid var(--line);
+        border-radius: 0 0 13px 13px; color: var(--text-2);
       }
       #embed {
         width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0;

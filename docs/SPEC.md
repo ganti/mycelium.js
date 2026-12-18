@@ -56,7 +56,7 @@ The videos show red-stained hyphae (wall and cytoplasm) with green or cyan nucle
 
 ## 5. Nuclei and transport
 
-- **Count:** 0.2·`density` nuclei per px of living hypha (at most 4000). Nuclei are kept 5 w away from growing tips.
+- **Count:** `density` × the full count, 0.2 nuclei per px of living hypha (÷ scale) up to 15000, so density still spans its whole range on networks past the cap. Nuclei are kept 5 w away from growing tips.
 - **Look:** an ellipse with aspect 3.8 / 5.4 and a soft edge, its short axis at most 0.6 w, the long axis along the tube with ±8° wobble.
 - **Beads (77 %):** a conveyor. Each living hypha carries a row of evenly spaced slots (2–3 interleaved lanes in wide tubes) that drifts outward at 11 px/s on the trunk and 8 px/s × a keyed 0.7–1.3 on side hyphae. A bead jitters about its slot (±0.25 slot spacing). Rows refill by division into a free neighbour slot, by entry at the start node and across each bud node; a row's end bead fades out at a dead end or hands over at a fusion. Rows stop dividing at 85 % fill, so tubes almost never run empty.
 - **Runners (23 %):** they stream and dart through the tube both ways at up to 480 px/s, squeeze past beads and each other, settle into a free slot when they slow below 30 px/s, and beads leave their slots at random while runners are short. While the network grows, divisions add runners that feed the front.

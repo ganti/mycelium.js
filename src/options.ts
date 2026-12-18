@@ -2,9 +2,13 @@ export const NUCLEUS_VARIANTS = 12;
 
 export type Vec2 = [number, number];
 export type ThemeName = 'cyan' | 'green';
+export type Grows = 'toward' | 'radial' | 'inward';
+export type Targets = 'one' | 'random';
 
 export interface MyceliumOptions {
   seed?: number;
+  grows?: Grows;
+  targets?: Targets;
   from?: Vec2;
   to?: Vec2;
   spread?: number;
@@ -73,6 +77,8 @@ export interface Palette {
 
 export interface ResolvedOptions {
   seed: number;
+  grows: Grows;
+  targets: Targets;
   from: Vec2;
   to: Vec2;
   spread: number;
@@ -248,14 +254,25 @@ export function resolveOptions(
   const scale = scaleIn > 0 ? Math.min(4, Math.max(0.25, scaleIn)) : 1;
   const theme: ThemeName = i.theme === 'green' ? 'green' : 'cyan';
   const colors = i.colors;
+  const spread = num(i.spread, 0.35, 0, 1);
+  const grows: Grows =
+    i.grows === 'inward'
+      ? 'inward'
+      : i.grows === 'radial' || spread >= 1
+        ? 'radial'
+        : 'toward';
+  const targets: Targets =
+    grows === 'inward' && i.targets === 'random' ? 'random' : 'one';
   return {
     seed:
       (typeof i.seed === 'number' && Number.isFinite(i.seed)
         ? i.seed
         : fallbackSeed) >>> 0,
+    grows,
+    targets,
     from: vec(i.from, [0.5, 1]),
-    to: vec(i.to, [0.5, 0]),
-    spread: num(i.spread, 0.35, 0, 1),
+    to: vec(i.to, grows === 'inward' ? [0.5, 0.5] : [0.5, 0]),
+    spread: grows === 'radial' ? 1 : spread,
     tips: Math.round(num(i.tips, 3, 1, 12)),
     growth,
     branching,

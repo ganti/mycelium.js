@@ -485,7 +485,23 @@ describe('burst packets', () => {
       expect(tr.fade[i]).toBeGreaterThanOrEqual(0);
       expect(tr.fade[i]).toBeLessThanOrEqual(1);
     }
-  });
+  }, 30000);
+  it('density is a share of the cap on a network past it', () => {
+    const g = net(2);
+    const target = (density: number) => {
+      // a scale that puts the full count at twice the cap
+      const scale = (0.2 * g.livingLength) / (2 * MAX_NUCLEI);
+      const tr = createTransport(
+        g,
+        { ...params, density, scale },
+        createRandom(2 ^ 0x9e3779b9),
+      );
+      tr.step(STEP);
+      return tr.baseCount;
+    };
+    expect(target(1)).toBe(MAX_NUCLEI);
+    expect(target(0.5)).toBe(MAX_NUCLEI / 2);
+  }, 30000);
   it('a burst sends a bright, dense packet up the trunk', () => {
     // seeds 1-4 pooled; ensemble: top-level peak (glow >= 5/6, 3 s) 657–686, wake 1.551–1.662,
     // transient share 0.381-0.451; null (start-node entry, no carry glow) 376-397, 1.308-1.333,

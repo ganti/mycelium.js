@@ -39,7 +39,8 @@ describe('music section', () => {
     const s = createMusicSection(on);
     expect(s.el.tagName).toBe('DIV');
     expect(s.el.classList.contains('mline')).toBe(true);
-    const pick = s.el.querySelector('.pick') as HTMLButtonElement;
+    expect(s.el.hidden).toBe(true);
+    const pick = s.pick as HTMLButtonElement;
     expect(shown(pick)).toBe(true);
     expect(pick.textContent).toBe('Pick a track');
     expect(shown(s.el.querySelector('.player'))).toBe(false);
@@ -51,7 +52,8 @@ describe('music section', () => {
     const on = ev();
     const s = createMusicSection(on);
     s.setTrack({ title: 'Mycel', artist: 'Mason Watrous' });
-    expect(shown(s.el.querySelector('.pick'))).toBe(false);
+    expect(shown(s.pick)).toBe(false);
+    expect(s.el.hidden).toBe(false);
     expect(shown(s.el.querySelector('.player'))).toBe(true);
     expect(s.el.querySelector('.mtitle')?.textContent).toBe('Mycel');
     (s.el.querySelector('.np') as HTMLButtonElement).click();
@@ -63,7 +65,7 @@ describe('music section', () => {
     ).click();
     expect(on.stop).toHaveBeenCalledOnce();
     s.setTrack(null);
-    expect(shown(s.el.querySelector('.pick'))).toBe(true);
+    expect(shown(s.pick)).toBe(true);
     expect(shown(s.el.querySelector('.player'))).toBe(false);
   });
 
