@@ -21,6 +21,8 @@ export interface PanelEvents {
   undo(): void;
   newSeed(): void;
   regrow(): void;
+  /** New seed, theme, tips and growth direction. */
+  random(): void;
   burst(): void;
   gate(key: 'pulse' | 'flash'): void;
   openDaw(): void;
@@ -37,7 +39,7 @@ export interface Panel {
   setDriven(keys: readonly string[]): void;
   /** Called every animation frame with the live readout. */
   meter(state: ModulationState): void;
-  /** Puts the music line right above Get embed code, and pick atop Modulation. */
+  /** Puts the music line right above Get embed code, and pick at the end of Modulation. */
   setFooter(el: HTMLElement, pick: HTMLElement): void;
 }
 
@@ -54,7 +56,7 @@ const PLACE_X = ['left', 'center', 'right'];
 // The one icon set: 16px box, stroked in currentColor (stroke styles in index.html).
 export const ICONS = {
   regrow:
-    '<path d="M8 14V8M8 8C8 5.2 6.2 3.5 3 3.5c0 2.8 1.8 4.5 5 4.5ZM8 10c0-3.3 1.8-5.5 5-5.5 0 3.3-1.8 5.5-5 5.5Z"/>',
+    '<path pathLength="1" d="M8 14V8M8 8C8 5.2 6.2 3.5 3 3.5c0 2.8 1.8 4.5 5 4.5ZM8 10c0-3.3 1.8-5.5 5-5.5 0 3.3-1.8 5.5-5 5.5Z"/>',
   pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>',
   play: '<path d="M5 3.2v9.6L12.5 8Z" fill="currentColor"/>',
   burst:
@@ -62,7 +64,7 @@ export const ICONS = {
   panel:
     '<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M10 2.75v10.5"/>',
   info: '<circle cx="8" cy="8" r="6.25"/><path d="M8 7.25V11"/><circle cx="8" cy="5" r=".8" fill="currentColor" stroke="none"/>',
-  reset: '<path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2L3 6.5M3 3v3.5h3.5"/>',
+  reset: '<path d="M3 8a5 5 0 1 0 1.46-3.54M6.96 4.46h-2.5v-2.5"/>',
   die: '<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><g fill="currentColor" stroke="none"><circle cx="5.5" cy="5.5" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="10.5" cy="10.5" r="1"/></g>',
   chevron: '<path d="M4 6l4 4 4-4"/>',
   ext: '<path d="M6.5 3.5h6v6M12.5 3.5 4 12"/>',
@@ -127,8 +129,8 @@ const defText = (f: Field, unit: string) =>
       : `${f.def}${unit && ` ${unit}`}`;
 const foot = (f: Field, unit: string) =>
   f.kind === 'range' && f.def === undefined && f.group !== 'modulation'
-    ? `Default auto (from ${f.key === 'tipSpeed' ? 'Growth speed' : 'Branching'}) · Applies live; back to auto regrows the picture`
-    : `Default ${defText(f, unit)} · ${f.live ? 'Applies live' : 'Changing this regrows the picture'}`;
+    ? `Default: follows ${f.key === 'tipSpeed' ? 'Growth speed' : 'Branching'}`
+    : `Default ${defText(f, unit)}${f.live ? '' : ' · Changing it regrows the picture'}`;
 const LOCKOUT = 1.5; // s, the library's burst lockout
 const BURST_TITLE = 'Burst (B)';
 const ZOOMS = [1, 1.5, 2, 3, 4, 6, 8]; // − / + steps
@@ -209,7 +211,6 @@ export function createPanel(
       type: 'button',
       className: 'lbl',
       textContent: name,
-      title: 'What is this?',
     });
     btn.setAttribute('aria-expanded', 'false');
     btn.setAttribute('aria-controls', id);
@@ -251,9 +252,7 @@ export function createPanel(
       max: String(f.max),
       step: String(f.step),
       ariaLabel: label,
-      title: f.key.startsWith('mod.')
-        ? 'Double-click: let it move by itself'
-        : 'Double-click: back to the default',
+      title: 'Double-click to reset',
     });
     el.ondblclick = () => emit(f.key, undefined, true);
     el.oninput = () => {
@@ -548,7 +547,7 @@ export function createPanel(
     'help-background',
     'Background',
     bgField.help,
-    'Default from theme · Applies live',
+    'Default from theme',
   );
   const bgReset = h(
     'button',
@@ -583,8 +582,8 @@ export function createPanel(
   const [cHead, cPop] = help(
     'help-colors',
     'Colors',
-    'Change single colors of the theme: thread, tip (their growing ends), nucleus (the dots streaming inside; bursts use it too) and glow (where threads join or cross). The rest follow the theme; picking a theme resets them.',
-    'Default from theme · Applies live',
+    'Change single colors of the theme: the threads, their growing tips, the dots streaming inside, and the glow where threads join. Picking a theme resets them.',
+    'Default from theme',
   );
   const colorsRow = h(
     'div',
@@ -619,8 +618,6 @@ export function createPanel(
       put('spread', m === 'radial' ? 1 : lastSpread);
     },
   );
-  gSeg.title =
-    'Radial grows out from Start in every direction; toward grows from Start toward a target point; inward grows from random spots on the edge in toward the target. Changing this regrows the picture.';
   const growsEl = h('div', { className: 'row select grows' }, gSeg);
   growsEl.dataset.key = 'grows';
 
@@ -888,8 +885,8 @@ export function createPanel(
   const [zHead, zPop] = help(
     'help-zoom',
     'Zoom',
-    'Magnifies the picture, 1× to 8×, without changing what grows. You can also scroll on the picture to zoom toward the cursor, and click it to pick the point the zoom centres on.',
-    'Default 1× · Applies live',
+    'Magnifies the picture, 1× to 8×. You can also scroll on the picture to zoom, and click it to pick the point the zoom centers on.',
+    'Default 1×',
   );
   const zoomRow = h('div', { className: 'row zoomrow' }, zHead, chip, zPop);
   zoomRow.dataset.key = 'zoom';
@@ -897,7 +894,7 @@ export function createPanel(
     h('span', {
       className: 'dot',
       hidden: true,
-      title: 'Has changed settings',
+      title: 'Settings changed here',
     }),
   );
   const tabs = TIERS.map((name, i) =>
@@ -929,11 +926,11 @@ export function createPanel(
   const body = h('div', { className: 'body', role: 'tabpanel' });
   let undoT: ReturnType<typeof setTimeout> | undefined;
   let atDefault = true;
-  const resetTxt = h('span', { textContent: 'Reset all' });
+  const resetTxt = h('span', { textContent: 'Reset' });
   const disarm = () => {
     clearTimeout(undoT);
     undoT = undefined;
-    resetTxt.textContent = 'Reset all';
+    resetTxt.textContent = 'Reset';
     resetAll.disabled = atDefault;
   };
   const resetAll = h(
@@ -950,26 +947,35 @@ export function createPanel(
     icon('reset'),
     resetTxt,
   );
-  resetAll.title =
-    'Back to the default settings (keeps the seed and the music)';
+  resetAll.title = 'Back to the default settings';
   const regrow = h(
     'button',
     {
       type: 'button',
       className: 'act grow',
-      title: 'Grow a new mycelium: new seed and starting tips',
+      title: 'Grow again with a new seed',
       onclick: () => on.regrow(),
     },
     icon('regrow'),
     'Regrow',
+  );
+  const random = h(
+    'button',
+    {
+      type: 'button',
+      className: 'act rand',
+      title: 'Surprise me: a new seed, theme and shape',
+      onclick: () => on.random(),
+    },
+    icon('die'),
+    'Random',
   );
   const embed = h(
     'button',
     {
       type: 'button',
       className: 'act embed',
-      title:
-        'Get the code to put this mycelium, with every setting, on your website',
+      title: 'Put this mycelium on your website',
       onclick: () => on.embed(),
     },
     icon('code'),
@@ -978,7 +984,7 @@ export function createPanel(
   const main = h(
     'div',
     { id: 'mp-main' },
-    h('div', { className: 'actions' }, regrow, resetAll),
+    h('div', { className: 'actions' }, regrow, random, resetAll),
     tablist,
     body,
     embed,
@@ -1015,7 +1021,7 @@ export function createPanel(
     h(
       'div',
       { className: 'phone-acts' },
-      ib('die', 'New seed', () => on.newSeed()),
+      ib('die', 'Random', () => on.random()),
       ib('firework', 'Burst', () => on.burst()),
     ),
   );
@@ -1193,8 +1199,7 @@ export function createPanel(
       embed.before(el);
       groupEls
         .find((g) => g.el.dataset.group === 'modulation')
-        ?.el.querySelector('summary')
-        ?.after(pick);
+        ?.el.append(pick);
     },
   };
   api.refresh(v0);

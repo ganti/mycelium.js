@@ -85,7 +85,7 @@ export const FIELDS: Field[] = [
   {
     key: 'theme',
     label: 'Theme',
-    help: 'The color palette for the whole picture. Picking a theme also clears any single colors you changed.',
+    help: 'The colors of the whole picture. Picking a theme also resets single colors you changed.',
     tier: 0,
     group: 'look',
     kind: 'select',
@@ -93,35 +93,20 @@ export const FIELDS: Field[] = [
     choices: THEME_NAMES,
     def: 'cyan',
   },
-  color(
-    'hypha',
-    1,
-    'Thread color',
-    'The color of the hyphae, the threads the fungus grows.',
-  ),
+  color('hypha', 1, 'Thread color', 'The color of the threads (the hyphae).'),
   color('tip', 1, 'Tip color', 'The color of the growing ends of the threads.'),
   color(
     'nucleus',
     1,
     'Nucleus color',
-    'The color of the nuclei, the dots that stream inside the threads. Bursts use it too.',
+    'The color of the dots streaming inside the threads (the nuclei) and of bursts.',
   ),
-  color(
-    'glow',
-    1,
-    'Join color',
-    'The color of the glow where two threads join or cross.',
-  ),
-  color(
-    'background',
-    0,
-    'Background color',
-    'The background behind the picture.',
-  ),
+  color('glow', 1, 'Join color', 'The color of the glow where threads join.'),
+  color('background', 0, 'Background color', 'The color behind the mycelium.'),
   range(
     'fps',
     'Frame rate cap (fps)',
-    'How often per second the picture is redrawn, 10 to 60. Lower saves battery; the mycelium grows at the same speed either way.',
+    'How often per second the picture is drawn, 10 to 60. Lower saves battery; the growth speed stays the same.',
     2,
     'look',
     true,
@@ -133,7 +118,7 @@ export const FIELDS: Field[] = [
   {
     key: 'from',
     label: 'Start',
-    help: 'Where the mycelium begins. x runs from 0 (left) to 1 (right), y from 0 (bottom) to 1 (top). In code and in the URL, y counts from the top. Not used when Grows is inward.',
+    help: 'Where the mycelium begins: x from 0 (left) to 1 (right), y from 0 (bottom) to 1 (top). Not used when it grows inward.',
     tier: 0,
     group: 'shape',
     section: 'Shape',
@@ -144,7 +129,7 @@ export const FIELDS: Field[] = [
   {
     key: 'to',
     label: 'Toward',
-    help: 'The point the growth heads for, like a fungus heading for food. Toward and Inward: the threads stop once they get near it. Same axes as Start. Not used when Grows is radial.',
+    help: 'The point the threads head for, like a fungus heading for food. They stop once they get close. Not used when it grows radial.',
     tier: 0,
     group: 'shape',
     section: 'Shape',
@@ -156,7 +141,7 @@ export const FIELDS: Field[] = [
     range(
       'spread',
       'Spread',
-      'How far the threads may stray from the straight path to Toward. Low keeps a narrow stream, high fans out wide, and 1 grows in every direction (radial; with Inward, the threads wander freely).',
+      'How far the threads stray from the straight path. Low keeps a narrow stream, high fans out wide, and 1 grows in every direction.',
       0,
       'shape',
       false,
@@ -182,7 +167,7 @@ export const FIELDS: Field[] = [
   {
     key: 'targets',
     label: 'Targets',
-    help: 'Inward only: one shared target, or a random target per thread.',
+    help: 'Inward only: all threads head for one point, or each for its own random point.',
     tier: 0,
     group: 'shape',
     section: 'Shape',
@@ -194,7 +179,7 @@ export const FIELDS: Field[] = [
     range(
       'tips',
       'Starting tips',
-      'How many threads set off, from the start or, with Inward, from the edge, 1 to 12. More fill the space faster and more evenly.',
+      'How many threads set off, 1 to 12. More fill the space faster.',
       0,
       'shape',
       false,
@@ -209,7 +194,7 @@ export const FIELDS: Field[] = [
     range(
       'growth',
       'Growth speed',
-      'How fast the threads grow, from a slow creep (0) to fast (1). The nuclei inside speed up and slow down with it; the shape stays the same.',
+      'How fast the threads grow, from a slow creep (0) to fast (1).',
       0,
       'shape',
       true,
@@ -224,7 +209,7 @@ export const FIELDS: Field[] = [
     range(
       'tipSpeed',
       'Tip speed (px/s)',
-      'The growth speed, set exactly in pixels per second. Overrides Growth speed.',
+      'The growth speed in pixels per second. Overrides Growth speed.',
       2,
       'shape',
       true,
@@ -238,7 +223,7 @@ export const FIELDS: Field[] = [
     range(
       'branching',
       'Branching',
-      'How bushy the mycelium gets: higher splits off side branches more often and at wider angles. 0 grows no side branches.',
+      'How bushy the mycelium gets. 0 grows no side branches.',
       0,
       'shape',
       true,
@@ -253,7 +238,7 @@ export const FIELDS: Field[] = [
     range(
       'branchSpacing',
       'Branch spacing (px)',
-      'The distance between side branches along a thread, in pixels. Smaller is bushier. Overrides Branching.',
+      'The distance between side branches, in pixels. Smaller is bushier. Overrides Branching.',
       2,
       'shape',
       true,
@@ -267,7 +252,7 @@ export const FIELDS: Field[] = [
     range(
       'branchAngle',
       'Branch angle (deg)',
-      'The angle side branches leave their thread at, 30 to 90 degrees; 90 is straight out to the side. Overrides Branching.',
+      'The angle side branches grow out at, 30 to 90 degrees; 90 is straight out to the side. Overrides Branching.',
       2,
       'shape',
       true,
@@ -281,7 +266,7 @@ export const FIELDS: Field[] = [
     range(
       'fusion',
       'Joins',
-      'What a growing thread does when it meets another: at 0 it always crosses over, at 1 it always joins it, closing a loop as real fungi do. Joins glow.',
+      'What a thread does when it meets another: cross over (0) or join it and close a loop (1), as real fungi do. Joins glow.',
       1,
       'shape',
       false, // live it only changes meetings still to come, so a grown picture barely shows it
@@ -296,7 +281,7 @@ export const FIELDS: Field[] = [
     range(
       'renewal',
       'Renewal',
-      'How fast old side branches die off and new ones grow into the gap, as in a living fungus. 0 keeps everything. The main threads from the start never die, and with Branching at 0 nothing does.',
+      'How fast old side branches die and new ones grow in their place, as in a living fungus. 0 keeps everything.',
       1,
       'shape',
       true,
@@ -310,7 +295,7 @@ export const FIELDS: Field[] = [
   {
     key: 'seed',
     label: 'Seed',
-    help: 'The number all the random choices come from: the same seed always grows the same mycelium, another seed a different one. The dice and Regrow pick a new one.',
+    help: 'The number behind all the random choices: the same seed always grows the same mycelium. Regrow and Random pick a new one.',
     tier: 0,
     group: 'shape',
     section: 'Seed & scale',
@@ -321,7 +306,7 @@ export const FIELDS: Field[] = [
     range(
       'scale',
       'Scale',
-      'Makes the whole mycelium bigger or smaller (thread lengths, widths and speeds), 0.25 to 4. Unlike Zoom, it grows a new, coarser or finer network instead of magnifying this one.',
+      'Makes the whole mycelium bigger or smaller, 0.25 to 4. Unlike Zoom, it grows a new network instead of magnifying this one.',
       2,
       'shape',
       false,
@@ -335,7 +320,7 @@ export const FIELDS: Field[] = [
   range(
     'drift',
     'Drift',
-    'Wander: the sliders below that you have not set drift slowly by themselves (all but Hue), so the picture keeps changing. Still: they stay at rest (Glow and Swell at 0, the others in the middle).',
+    'Wander: the sliders below that you have not touched drift slowly by themselves, so the picture keeps changing. Still: they stay at rest.',
     0,
     'modulation',
     true,
@@ -344,37 +329,28 @@ export const FIELDS: Field[] = [
     1,
     0,
   ),
-  cv(
-    'flow',
-    'Flow',
-    'How fast the nuclei stream through the threads, from a third of normal speed (0) to one and a half times (1).',
-    0.15,
-  ),
+  cv('flow', 'Flow', 'How fast the nuclei stream through the threads.', 0.15),
   cv(
     'glow',
     'Glow',
-    'Makes the nuclei shine: 0 is their normal look, 1 full glow. Each nucleus reacts a little differently. (Not the Join color in Look.)',
+    'Makes the nuclei shine, from their normal look (0) to full glow (1).',
   ),
   cv(
     'hue',
     'Hue',
-    'Hue is the kind of color: red, orange, purple. This turns the colors of everything that moves (nuclei, tips, glows, flashes) around the color wheel, up to 40° either way; 0.5 leaves them as they are.',
+    'Shifts the colors of everything that moves around the color wheel; 0.5 leaves them as they are.',
     0.5,
   ),
-  cv(
-    'swell',
-    'Swell',
-    'Makes the nuclei bigger and rounder: 0 is their normal size, 1 up to a quarter bigger. Each nucleus reacts a little differently.',
-  ),
+  cv('swell', 'Swell', 'Makes the nuclei bigger and rounder.'),
   cv(
     'cluster',
     'Cluster',
-    'How the slower nuclei sit along a thread: evenly spaced at 0, bunched into groups at 1.',
+    'Spaces the nuclei evenly (0) or bunches them into groups (1).',
   ),
   range(
     'density',
     'Density',
-    'How many nuclei, the glowing dots carried inside the threads, there are. Low gives a sparse trickle, high a busy, crowded stream.',
+    'How many nuclei stream through the threads, from a sparse trickle to a busy crowd.',
     1,
     'modulation',
     true,
@@ -386,7 +362,7 @@ export const FIELDS: Field[] = [
   range(
     'autoBursts',
     'Auto bursts',
-    'On: now and then a burst fires by itself, but not within 10 s of one you trigger. Off: bursts come only from the Burst button, the B key or the music.',
+    'On: a burst fires by itself now and then. Off: bursts come only from the Burst button, the B key or the music.',
     0,
     'modulation',
     true,

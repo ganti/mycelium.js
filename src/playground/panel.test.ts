@@ -10,6 +10,7 @@ const ev = () => ({
   undo: vi.fn(),
   newSeed: vi.fn(),
   regrow: vi.fn(),
+  random: vi.fn(),
   burst: vi.fn(),
   gate: vi.fn(),
   openDaw: vi.fn(),
@@ -186,7 +187,7 @@ describe('panel F rows', () => {
     const note = p.el.querySelector('#help-growth') as HTMLElement;
     expect(note.hidden).toBe(false);
     expect(note.textContent).toContain('How fast the threads grow');
-    expect(note.textContent).toContain('Applies live');
+    expect(note.textContent).toContain('Default 0.1');
     expect(help(p, 'growth').getAttribute('aria-expanded')).toBe('true');
     help(p, 'branching').click();
     expect(note.hidden).toBe(true);
@@ -284,7 +285,7 @@ describe('panel', () => {
     vi.useFakeTimers();
     const e = ev();
     const p = createPanel({ seed: 1, growth: 0.2 }, e);
-    const r = p.el.querySelectorAll('.actions button')[1] as HTMLButtonElement;
+    const r = p.el.querySelectorAll('.actions button')[2] as HTMLButtonElement;
     r.click();
     expect(e.resetAll).toHaveBeenCalledOnce();
     p.armUndo();
@@ -296,7 +297,7 @@ describe('panel', () => {
     expect(e.resetAll).toHaveBeenCalledOnce();
     p.armUndo();
     vi.advanceTimersByTime(6000);
-    expect(r.textContent).toBe('Reset all');
+    expect(r.textContent).toBe('Reset');
     expect(r.disabled).toBe(true);
     vi.useRealTimers();
   });
@@ -313,7 +314,7 @@ describe('panel', () => {
     expect(ds.map((d) => d.open)).toEqual([true, false, false]);
     expect(new Set(ds.map((d) => d.name))).toEqual(new Set(['mp-group']));
   });
-  it('setFooter puts the music line above Get embed code, pick atop Modulation', () => {
+  it('setFooter puts the music line above Get embed code, pick at the end of Modulation', () => {
     const p = createPanel({ seed: 1 }, ev(), 2);
     const el = document.createElement('div');
     const pick = document.createElement('button');
@@ -321,10 +322,8 @@ describe('panel', () => {
     const next = el.nextElementSibling as HTMLElement;
     expect(next.tagName).toBe('BUTTON');
     expect(next.textContent).toBe('Get the mycelium.js embed code');
-    const mod = p.el.querySelector(
-      'details[data-group="modulation"] > summary',
-    );
-    expect(mod?.nextElementSibling).toBe(pick);
+    const mod = p.el.querySelector('details[data-group="modulation"]');
+    expect(mod?.lastElementChild).toBe(pick);
   });
   it('the open group stays open across tiers', () => {
     const p = createPanel({ seed: 1 }, ev(), 2);
@@ -384,10 +383,10 @@ describe('panel', () => {
         ?.getAttribute('aria-describedby'),
     ).toBe(id);
     expect(row(p, 'spread').textContent).toContain(
-      'Changing this regrows the picture',
+      'Changing it regrows the picture',
     );
     expect(row(p, 'tipSpeed').textContent).toContain(
-      'Default auto (from Growth speed) · Applies live; back to auto regrows the picture',
+      'Default: follows Growth speed',
     );
   });
   it('notes an overriding field', () => {
@@ -488,17 +487,23 @@ describe('panel', () => {
     c.dispatchEvent(new Event('input'));
     expect(e.change).toHaveBeenCalledWith('colors.hypha', c.value, true);
   });
-  it('the header has the wordmark and the toggle; Regrow and Reset all sit over the tabs', () => {
+  it('the header has the wordmark and the toggle; Regrow, Random and Reset all sit over the tabs', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 2);
     expect(p.el.querySelectorAll('header button').length).toBe(1);
     const acts = [...p.el.querySelectorAll('.actions button')];
-    expect(acts.map((b) => b.textContent)).toEqual(['Regrow', 'Reset all']);
+    expect(acts.map((b) => b.textContent)).toEqual([
+      'Regrow',
+      'Random',
+      'Reset',
+    ]);
     expect(p.el.querySelector('.actions')?.nextElementSibling).toBe(
       p.el.querySelector('.tabs'),
     );
     (acts[0] as HTMLButtonElement).click();
     expect(e.regrow).toHaveBeenCalledOnce();
+    (acts[1] as HTMLButtonElement).click();
+    expect(e.random).toHaveBeenCalledOnce();
     const a = p.el.querySelector('a.wm') as HTMLAnchorElement;
     expect(a.href).toBe('https://github.com/ganti/mycelium.js');
     expect(a.target).toBe('_blank');
@@ -506,10 +511,10 @@ describe('panel', () => {
       'This playground is not made for mobile devices. You can watch the mycelium here, but to play around you need a bigger screen.',
     );
     const phone = [...p.el.querySelectorAll('.phone-acts button')];
-    expect(phone.map((b) => b.ariaLabel)).toEqual(['New seed', 'Burst']);
+    expect(phone.map((b) => b.ariaLabel)).toEqual(['Random', 'Burst']);
     (phone[0] as HTMLButtonElement).click();
     (phone[1] as HTMLButtonElement).click();
-    expect(e.newSeed).toHaveBeenCalledOnce();
+    expect(e.random).toHaveBeenCalledTimes(2);
     expect(e.burst).toHaveBeenCalledOnce();
   });
   it('zoom row sits in Look, steps, resets, and shows the value', () => {
@@ -536,7 +541,7 @@ describe('panel', () => {
     expect(p.tier).toBe(0);
     list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     expect(p.tier).toBe(2);
-    const r = p.el.querySelectorAll('.actions button')[1] as HTMLButtonElement;
+    const r = p.el.querySelectorAll('.actions button')[2] as HTMLButtonElement;
     expect(r.disabled).toBe(true);
     p.refresh({ seed: 1, growth: 0.2 });
     expect(r.disabled).toBe(false);

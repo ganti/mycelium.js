@@ -113,14 +113,29 @@
       #mpanel .phone-acts svg { width: 32px; height: 32px; }
       .phone #mpanel .bar .ib, .phone #mp-main, .phone #stats { display: none; }
       @media (pointer: coarse) { #mpanel .bar .ib { width: 40px; height: 40px; } #mpanel .bar { height: 44px; } }
-      /* Regrow and Reset all: a boxed pair over the tabs; green and warning-orange on hover */
-      .actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 16px 16px; }
+      /* Regrow, Random and Reset: boxed over the tabs; green, a rainbow and warning-orange on hover */
+      .actions { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 2px 16px 16px; }
       .actions .act {
         justify-content: center; height: 32px; border: 1px solid var(--line); background: var(--field);
         color: var(--text-1); font-weight: 500; transition: background-color 0.12s, border-color 0.12s, color 0.12s;
       }
       #mpanel .actions .grow:hover { background: #1f5130; border-color: #2f7a48; color: #fff; }
-      #mpanel .actions .act:not(.grow):hover:not(:disabled) { background: rgb(240 181 74 / 0.16); border-color: var(--warn); color: var(--warn); }
+      /* a drifting rainbow, dark enough for white text, while the die rolls */
+      #mpanel .actions .rand:hover {
+        border-color: transparent; color: #fff; animation: rainbow 2s linear infinite;
+        background: linear-gradient(90deg, #a8323f, #a86a1f, #2f7a46, #2a6ea0, #6a44a8, #a8323f) 0 0 / 200% 100%;
+      }
+      #mpanel .actions .rand svg { width: 19px; height: 19px; }
+      #mpanel .actions .rand:hover svg { animation: roll 3s ease-in-out infinite; }
+      /* Regrow's sprout draws itself, stem first; Reset's arrow winds back one turn */
+      #mpanel .actions .grow:hover path { stroke-dasharray: 1; animation: sprout 0.7s ease-out; }
+      @keyframes sprout { from { stroke-dashoffset: 1; } }
+      #mpanel .actions .act:not(.grow, .rand):hover:not(:disabled) svg { animation: rewind 0.6s ease-in-out; }
+      @keyframes rewind { to { transform: rotate(-360deg); } }
+      @keyframes rainbow { to { background-position: -200% 0; } }
+      /* a turn one way, a pause, a turn back, a pause */
+      @keyframes roll { 15%, 50% { transform: rotate(360deg); } 0%, 65%, 100% { transform: rotate(0); } }
+      #mpanel .actions .act:not(.grow, .rand):hover:not(:disabled) { background: rgb(240 181 74 / 0.16); border-color: var(--warn); color: var(--warn); }
       /* folder tabs: a baseline under every cell but the active tab, which opens into the groups */
       .tabs { flex: none; display: grid; grid-template-columns: 8px repeat(3, 1fr) 8px; }
       .tabs::before, .tabs::after { content: ''; border-bottom: 1px solid var(--line-2); }
@@ -378,7 +393,10 @@
 
       /* footer: the music line, then Get embed code */
       .mline { flex: none; margin: 0 16px; padding: 8px 0 6px; border-top: 1px solid var(--line); }
-      #mpanel button.pick { width: 100%; justify-content: center; color: var(--text-2); }
+      #mpanel button.pick {
+        width: 100%; justify-content: center; height: 32px; margin-top: 8px; border: 1px solid var(--line);
+        background: var(--field); color: var(--text-1);
+      }
       .mstatus { margin: 4px 0; color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
       .mstatus.err { color: var(--warn); }
       .player { display: grid; gap: 2px; user-select: none; }
@@ -403,13 +421,14 @@
         #mpanel { left: 8px; width: auto; }
       }
       @media (prefers-reduced-motion: reduce) {
-        .marker, .shake { animation: none; }
+        .marker, .shake, #mpanel .actions .rand:hover, #mpanel .actions :hover :is(svg, path) { animation: none; }
         #mpanel * { transition: none; }
       }
       /* embed button and dialog */
-      /* a gap, then an edge-to-edge line: the footer is apart from the groups */
+      /* an edge-to-edge line sets the footer apart; the open last group keeps a gap above it */
+      #mpanel details[data-group='modulation'][open] { padding-bottom: 14px; }
       #mpanel .act.embed {
-        flex: none; justify-content: center; height: 40px; margin-top: 12px; border-top: 1px solid var(--line);
+        flex: none; justify-content: center; height: 40px; border-top: 1px solid var(--line);
         border-radius: 0 0 13px 13px; color: var(--text-2);
       }
       #embed {

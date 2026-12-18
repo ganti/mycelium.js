@@ -116,6 +116,35 @@ function change(key: string, value: Value | undefined, final: boolean) {
   writeHash();
 }
 
+/** Random seed, theme, tips and growth: radial from the centre, corner to opposite corner, or inward. */
+function randomize() {
+  const r = Math.random;
+  v.seed = Math.floor(r() * 2 ** 32);
+  v.tips = 5 + Math.floor(r() * 5);
+  v.theme = THEME_NAMES[Math.floor(r() * THEME_NAMES.length)];
+  for (const k of Object.keys(v)) if (k.startsWith('colors.')) delete v[k];
+  delete v.from;
+  delete v.to;
+  delete v.spread;
+  delete v.grows;
+  delete v.targets;
+  const mode = Math.floor(r() * 3);
+  if (mode === 1) {
+    const x = Math.round(r());
+    const y = Math.round(r());
+    v.from = [x, y];
+    v.to = [1 - x, 1 - y];
+    v.spread = 0.35; // the panel's toward preset
+  } else if (mode === 2) {
+    v.grows = 'inward';
+    if (r() < 0.5) v.targets = 'random';
+    v.to = [0.5, 0.5];
+  }
+  start();
+  panel.refresh(v);
+  say('Something different');
+}
+
 const panel = createPanel(v, {
   change,
   resetAll() {
@@ -136,28 +165,11 @@ const panel = createPanel(v, {
   },
   newSeed() {
     v.seed = Math.floor(Math.random() * 2 ** 32);
-    // phones have no settings, so the dice varies the theme and shape too: radial from the centre or corner to opposite corner
-    if (phone) {
-      v.tips = 5 + Math.floor(Math.random() * 5);
-      v.theme = THEME_NAMES[Math.floor(Math.random() * THEME_NAMES.length)];
-      for (const k of Object.keys(v)) if (k.startsWith('colors.')) delete v[k];
-      delete v.from;
-      delete v.to;
-      delete v.spread;
-      delete v.grows;
-      delete v.targets;
-      if (Math.random() < 0.5) {
-        const x = Math.round(Math.random());
-        const y = Math.round(Math.random());
-        v.from = [x, y];
-        v.to = [1 - x, 1 - y];
-        v.spread = 0.35; // the panel's toward preset
-      }
-    }
     start();
     panel.refresh(v);
     say('Regrown with a new seed');
   },
+  random: randomize,
   regrow() {
     v.seed = Math.floor(Math.random() * 2 ** 32);
     start();
