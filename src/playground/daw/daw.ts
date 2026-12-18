@@ -40,6 +40,7 @@ export interface DawDeps {
   tracks: Track[];
   pickTrack(t: Track | File): void;
   onBack(): void;
+  onReady(): void;
 }
 export interface DawTrack {
   title: string;
@@ -55,6 +56,7 @@ export interface Daw {
   hide(): void;
   refresh(): void;
   setTrack(t: DawTrack | null): void;
+  ready(): boolean;
   previewSlot: HTMLElement;
 }
 
@@ -94,15 +96,6 @@ const linkName = (u: string): [string, string] => {
 
 const DEFS =
   '<svg width="0" height="0" style="position:absolute"><defs><radialGradient id="plug" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#f4f5f6"/><stop offset="0.5" stop-color="#9aa0a6"/><stop offset="1" stop-color="#4b5056"/></radialGradient><linearGradient id="cyl" x1="0" x2="1"><stop offset="0" stop-color="#cdbb86"/><stop offset="0.35" stop-color="#fff4d2"/><stop offset="0.65" stop-color="#f6e7ba"/><stop offset="1" stop-color="#c4b07a"/></linearGradient><linearGradient id="drumshade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.75"/><stop offset="0.3" stop-color="#000" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.12"/><stop offset="0.7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.75"/></linearGradient><linearGradient id="glass" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.25" stop-color="#fff" stop-opacity="0.22"/><stop offset="0.4" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="dwin"><rect x="7" y="7" width="52" height="118"/></clipPath></defs></svg>';
-
-type Pt = { x: number; y: number };
-
-/** A bent arrow from the hint text `s` up to the track list at `e`, arriving from the right; null without room. */
-export function pickCurve(s: Pt, e: Pt): string | null {
-  const dx = s.x - e.x;
-  if (dx < 40 || s.y - e.y < 40) return null;
-  return `M${s.x} ${s.y} C${s.x} ${(s.y + e.y) / 2} ${e.x + dx / 2} ${e.y} ${e.x} ${e.y} M${e.x + 50} ${e.y - 36} L${e.x} ${e.y} L${e.x + 50} ${e.y + 36}`;
-}
 
 export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   const { audio } = deps;
@@ -973,7 +966,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     el.className = 'tracklist';
     el.setAttribute('role', 'listbox');
     const cur = audio.currentSrc;
-    el.innerHTML = `<p class="tlhead">Pick a track or open an MP3 file<small>Esc goes back to the mycelium</small></p>${deps.tracks
+    el.innerHTML = `<p class="tlhead">Pick a track or open an MP3 file</p>${deps.tracks
       .map((t, k) => {
         const [artist, title] = splitName(t.name);
         const sel = cur !== '' && new URL(t.url, location.href).href === cur;
@@ -988,28 +981,24 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     libBtn.setAttribute('aria-expanded', 'true');
     const firstOpt = el.querySelector('[role=option]');
     if (picking && firstOpt) {
-      const text = document.createElement('p');
-      text.className = 'picktext';
-      text.setAttribute('aria-hidden', 'true');
-      text.textContent = 'Pick a track to start';
-      text.style.left = `${scrollX + innerWidth / 2}px`;
-      text.style.top = `${scrollY + innerHeight / 2}px`;
-      root.append(text);
-      hintEls = [text];
-      const tr = text.getBoundingClientRect();
       const lr = el.getBoundingClientRect();
       const or = firstOpt.getBoundingClientRect();
-      const d = pickCurve(
-        { x: tr.left + tr.width / 2 + scrollX, y: tr.top + scrollY - 14 },
-        { x: lr.right + scrollX + 14, y: or.top + or.height / 2 + scrollY },
-      );
-      if (d) {
-        root.insertAdjacentHTML(
-          'beforeend',
-          `<svg class="pickcurve" aria-hidden="true"><path d="${d}"/></svg>`,
-        );
-        hintEls.push(root.lastElementChild as Element);
-      }
+      const pick = document.createElement('p');
+      pick.className = 'tape pick';
+      pick.setAttribute('aria-hidden', 'true');
+      pick.textContent = '← Pick a track';
+      pick.style.left = `${lr.right + scrollX + 18}px`;
+      pick.style.top = `${or.top + or.height / 2 + scrollY}px`;
+      const esc = document.createElement('button');
+      esc.className = 'tape esc';
+      esc.tabIndex = -1;
+      esc.textContent = 'esc ↩ mycelium';
+      esc.onclick = () => {
+        closeList();
+        deps.onBack();
+      };
+      root.append(pick, esc);
+      hintEls = [pick, esc];
     }
     for (const b of el.querySelectorAll<HTMLButtonElement>('[role=option]')) {
       const img = b.querySelector('img') as HTMLImageElement;
@@ -1146,13 +1135,16 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     if (waiting && (A || status === 'error')) {
       waiting = false;
       root.classList.remove('loading');
-      // the blur fades for 0.6 s; play starts 0.5 s after
-      unblur = setTimeout(() => {
-        root.classList.remove('picking');
+      if (A) {
+        deps.onReady();
+        // the blur fades for 0.6 s; play starts 0.5 s after
         unblur = setTimeout(() => {
-          if (A && audio.paused) audio.play().catch(() => {});
-        }, 1100);
-      }, 300);
+          root.classList.remove('picking');
+          unblur = setTimeout(() => {
+            if (!root.hidden && audio.paused) audio.play().catch(() => {});
+          }, 1100);
+        }, 300);
+      } else picking = true;
     }
     if (root.hidden) return;
     if (key() !== built) buildUI();
@@ -1209,6 +1201,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
         })
         .join('');
     },
+    ready: () => !picking && !waiting,
     previewSlot,
   };
 }

@@ -346,6 +346,7 @@ const daw = createDaw(dawEl, {
     pick(t);
   },
   onBack: () => setView('mycelium'),
+  onReady: () => {},
 });
 
 // The same #app moves between full screen and the preview, so the mycelium and the music run on.

@@ -11,7 +11,7 @@ import {
   normalizeConfig,
   type Trigger,
 } from '../../audio/index';
-import { createDaw, pickCurve } from './daw';
+import { createDaw } from './daw';
 import { drawLane } from './draw';
 import { createFront } from './front';
 import { beatsText, gapText, RULES, SIGNALS, swapOutput } from './model';
@@ -95,6 +95,7 @@ function setup(duration = N * DT, ready = true) {
     detach: vi.fn(),
   } as MusicHandle;
   const onBack = vi.fn();
+  const onReady = vi.fn();
   const setConfig = vi.fn((c: MusicConfig) => {
     cfg = normalizeConfig(c);
   });
@@ -110,13 +111,23 @@ function setup(duration = N * DT, ready = true) {
     tracks: [{ name: 'A - One.mp3', url: '/a.mp3' }],
     pickTrack: vi.fn(),
     onBack,
+    onReady,
   });
   daw.show();
   const analysed = () => {
     a = { ...analysis(), duration };
     daw.refresh();
   };
-  return { root, daw, audio, setConfig, onBack, analysed };
+  return {
+    root,
+    daw,
+    audio,
+    setConfig,
+    onBack,
+    onReady,
+    handle,
+    analysed,
+  };
 }
 
 const using = (triggers: Trigger[]) => {
@@ -575,62 +586,90 @@ describe('createDaw', () => {
     expect(last.getAttribute('role')).toBeNull();
   });
 
-  it('no track: blurred, the list stays open, Esc goes back; a track spins until analysed, then lifts and plays', () => {
-    const { root, daw, onBack, audio, analysed } = setup(N * DT, false);
+  it('no track: the list and both tapes; a track loads in the player, then onReady, the DAW lifts and plays', () => {
+    const { root, daw, onReady, audio, analysed } = setup(N * DT, false);
     expect(root.classList.contains('picking')).toBe(true);
-    expect(root.querySelector('.title')?.textContent).toBe('');
-    expect(
-      (root.querySelector('.coverbtn img') as HTMLImageElement).hidden,
-    ).toBe(false);
+    expect(daw.ready()).toBe(false);
     (root.querySelector('.coverbtn') as HTMLElement).click();
-    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    expect(document.querySelector('.tracklist')).not.toBeNull();
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(onBack).toHaveBeenCalledOnce();
-    expect(document.querySelector('.tracklist')).toBeNull();
+    expect(document.querySelector('.tape.pick')?.textContent).toBe(
+      '← Pick a track',
+    );
+    expect(
+      document.querySelector('.tape.pick')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect(document.querySelector('.tape.esc')?.textContent).toBe(
+      'esc ↩ mycelium',
+    );
+    expect(document.querySelector('.tlhead')?.textContent).toBe(
+      'Pick a track or open an MP3 file',
+    );
     vi.useFakeTimers();
     const play = vi.spyOn(audio, 'play');
+    (document.querySelector('.tracklist [role=option]') as HTMLElement).click();
     daw.setTrack({ title: 'One' });
+    expect(document.querySelector('.tape')).toBeNull(); // the pick closed the list
     expect(root.classList.contains('loading')).toBe(true);
-    vi.advanceTimersByTime(5000);
-    expect(root.classList.contains('picking')).toBe(true);
+    expect(daw.ready()).toBe(false);
     daw.setTrack({ title: 'One', artist: 'A' }); // the tags arrive: no restart
     analysed();
+    expect(onReady).toHaveBeenCalledOnce();
+    expect(daw.ready()).toBe(true);
     expect(root.classList.contains('loading')).toBe(false);
     vi.advanceTimersByTime(300);
     expect(root.classList.contains('picking')).toBe(false);
-    vi.advanceTimersByTime(1000);
-    expect(play).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(1100);
     expect(play).toHaveBeenCalledOnce();
+    daw.setTrack(null);
+    expect(daw.ready()).toBe(false);
     vi.useRealTimers();
   });
 
-  it('picking: a hint in the middle of the page goes with the list', () => {
-    const { root } = setup(N * DT, false);
+  it('the yellow tape and Esc both go back; the tapes go with the list', () => {
+    const { root, onBack } = setup(N * DT, false);
     (root.querySelector('.coverbtn') as HTMLElement).click();
-    const hint = document.querySelector('.picktext');
-    expect(hint?.textContent).toBe('Pick a track to start');
-    expect(hint?.getAttribute('aria-hidden')).toBe('true');
+    (document.querySelector('.tape.esc') as HTMLElement).click();
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(document.querySelector('.tracklist')).toBeNull();
+    expect(document.querySelector('.tape')).toBeNull();
+    (root.querySelector('.coverbtn') as HTMLElement).click();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(document.querySelector('.picktext')).toBeNull();
-    expect(document.querySelector('.pickcurve')).toBeNull();
+    expect(onBack).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('.tape')).toBeNull();
   });
 
-  it('pickCurve bends from the hint up to the list and ends in an arrowhead there', () => {
-    const d = pickCurve({ x: 700, y: 450 }, { x: 410, y: 130 }) as string;
-    expect(d.startsWith('M700 450 C')).toBe(true);
-    expect(d).toContain(' 410 130 M460 94 L410 130 L460 166');
-    expect(pickCurve({ x: 420, y: 450 }, { x: 410, y: 130 })).toBeNull();
-    expect(pickCurve({ x: 700, y: 140 }, { x: 410, y: 130 })).toBeNull();
+  it('a load error on the first pick keeps the pick screen and never calls onReady', () => {
+    const { root, daw, onReady, handle } = setup(N * DT, false);
+    daw.setTrack({ title: 'One' });
+    daw.refresh();
+    const onStatus = vi.mocked(handle.onStatus).mock.calls[0][0];
+    onStatus('error', 'boom');
+    expect(root.classList.contains('picking')).toBe(true);
+    expect(root.classList.contains('loading')).toBe(false);
+    expect(onReady).not.toHaveBeenCalled();
+    expect(daw.ready()).toBe(false);
+    expect(root.querySelector('.dstatus .msg')?.textContent).toContain('boom');
+    (root.querySelector('.coverbtn') as HTMLElement).click();
+    expect(document.querySelector('.tape.pick')).not.toBeNull();
   });
 
-  it('with a track, the list opens without the arrow', () => {
+  it('leaving while it loads: no play once the analysis lands with the DAW hidden', () => {
+    const { daw, audio, analysed } = setup(N * DT, false);
+    vi.useFakeTimers();
+    const play = vi.spyOn(audio, 'play');
+    daw.setTrack({ title: 'One' });
+    daw.hide();
+    analysed();
+    vi.advanceTimersByTime(5000);
+    expect(play).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('with a track, the list opens without the tapes', () => {
     const { root, daw } = setup();
     daw.setTrack({ title: 'One' });
     (root.querySelector('.coverbtn') as HTMLElement).click();
     expect(document.querySelector('.tracklist')).not.toBeNull();
-    expect(document.querySelector('.picktext')).toBeNull();
+    expect(document.querySelector('.tape')).toBeNull();
   });
 
   it('ctrl-wheel zoom stays within 2 s and the whole track', () => {
