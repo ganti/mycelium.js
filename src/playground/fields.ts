@@ -224,7 +224,7 @@ export const FIELDS: Field[] = [
     range(
       'instant',
       'Instant branches',
-      'Grow: the threads grow out before your eyes, at Growth speed. Instant: they are all there the moment the page opens, and Growth speed and Tip speed rest (they still set how fast branches regrow with Renewal).',
+      'Grow: the threads grow out before your eyes, at Growth speed. Instant: they are all there the moment the page opens, and Growth speed and Tip speed are hidden (with Renewal they stay, as they set how fast branches regrow).',
       2,
       'shape',
       false,

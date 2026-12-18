@@ -95,6 +95,8 @@ function change(key: string, value: Value | undefined, final: boolean) {
   else v[key] = value;
   if (key === 'theme')
     for (const k of Object.keys(v)) if (k.startsWith('colors.')) delete v[k];
+  // Instant nuclei belongs to instant branches: back to growing, it starts over at flow in
+  if (key === 'instant' && value === undefined) delete v.instantNuclei;
   if (key === 'zoom') {
     // back at 1× the focus goes too (same rule as the wheel)
     if (!(typeof v.zoom === 'number' && v.zoom > 1)) {

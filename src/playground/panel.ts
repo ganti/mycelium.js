@@ -502,13 +502,6 @@ export function createPanel(
         by = overriddenBy(f.key, v);
         const names = by.map(nameOf);
         el.classList.toggle('overridden', by.length > 0);
-        // instant branches need no growth speed, unless renewal regrows branches
-        const rest =
-          (f.key === 'growth' || f.key === 'tipSpeed') &&
-          v.instant === 1 &&
-          !(Number(v.renewal) > 0);
-        el.classList.toggle('rest', rest);
-        for (const i of el.querySelectorAll('input')) i.disabled = rest;
         over.hidden = by.length === 0;
         overTxt.textContent = `Overridden by ${names.join(' / ')} · `;
         clear.ariaLabel = `Clear ${names.join(' and ')}`;
@@ -1225,6 +1218,10 @@ export function createPanel(
         ((r.f.key === 'from' || r.f.key === 'to') && tier < 2) ||
         (mode === 'inward' && r.f.key === 'from') ||
         (r.f.key === 'instantNuclei' && lastV.instant !== 1) ||
+        // instant branches need no growth speed, unless renewal regrows branches
+        ((r.f.key === 'growth' || r.f.key === 'tipSpeed') &&
+          lastV.instant === 1 &&
+          !(Number(lastV.renewal) > 0)) ||
         (radial &&
           (r.f.key === 'to' || (r.f.key === 'spread' && !dragSpread))) ||
         ((r.f.key === 'backgroundPattern' || r.f.key === 'backgroundMotion') &&

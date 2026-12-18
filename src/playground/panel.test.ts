@@ -134,20 +134,16 @@ describe('panel F structure', () => {
     pick('still');
     expect(e.change).toHaveBeenLastCalledWith('drift', undefined, true);
   });
-  it('Instant branches rest the speed rows and show Instant nuclei', () => {
+  it('Instant branches hide the speed rows and show Instant nuclei', () => {
     const p = createPanel({ seed: 1 }, ev(), 2);
-    const speed = () =>
-      (row(p, 'growth').querySelector('input') as HTMLInputElement).disabled;
-    expect(speed()).toBe(false);
-    expect(row(p, 'instantNuclei').hidden).toBe(true);
+    const hidden = (k: string) => row(p, k).hidden;
+    expect([hidden('growth'), hidden('tipSpeed')]).toEqual([false, false]);
+    expect(hidden('instantNuclei')).toBe(true);
     p.refresh({ seed: 1, instant: 1 });
-    expect(speed()).toBe(true);
-    expect(
-      (row(p, 'tipSpeed').querySelector('input') as HTMLInputElement).disabled,
-    ).toBe(true);
-    expect(row(p, 'instantNuclei').hidden).toBe(false);
+    expect([hidden('growth'), hidden('tipSpeed')]).toEqual([true, true]);
+    expect(hidden('instantNuclei')).toBe(false);
     p.refresh({ seed: 1, instant: 1, renewal: 0.3 }); // regrowth still grows
-    expect(speed()).toBe(false);
+    expect([hidden('growth'), hidden('tipSpeed')]).toEqual([false, false]);
   });
   it('Instant branches: instant sets it, grow clears it', () => {
     const e = ev();
