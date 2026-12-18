@@ -34,25 +34,26 @@ function fakeMedia() {
 }
 
 describe('music section', () => {
-  it('without a track the header opens the DAW instead of the group', () => {
+  it('without a track the line is one Pick a track button that opens the DAW', () => {
     const on = ev();
     const s = createMusicSection(on);
-    const sum = s.el.querySelector('summary') as HTMLElement;
-    sum.click();
+    expect(s.el.tagName).toBe('DIV');
+    expect(s.el.classList.contains('mline')).toBe(true);
+    const pick = s.el.querySelector('.pick') as HTMLButtonElement;
+    expect(shown(pick)).toBe(true);
+    expect(pick.textContent).toBe('Pick a track');
+    expect(shown(s.el.querySelector('.player'))).toBe(false);
+    pick.click();
     expect(on.openDaw).toHaveBeenCalledOnce();
-    expect(s.el.open).toBe(false);
-    expect(shown(s.el.querySelector('.mhint'))).toBe(true);
   });
 
-  it('a track opens the group; the header then folds it; the card opens the DAW', () => {
+  it('a track shows the player; the card opens the DAW; stop and back', () => {
     const on = ev();
     const s = createMusicSection(on);
     s.setTrack({ title: 'Mycel', artist: 'Mason Watrous' });
-    expect(s.el.open).toBe(true);
-    expect(s.el.querySelector('.np')?.textContent).toContain('Mycel');
-    expect(s.el.querySelector('.mhint')?.hasAttribute('hidden')).toBe(true);
-    (s.el.querySelector('summary') as HTMLElement).click();
-    expect(on.openDaw).not.toHaveBeenCalled();
+    expect(shown(s.el.querySelector('.pick'))).toBe(false);
+    expect(shown(s.el.querySelector('.player'))).toBe(true);
+    expect(s.el.querySelector('.mtitle')?.textContent).toBe('Mycel');
     (s.el.querySelector('.np') as HTMLButtonElement).click();
     expect(on.openDaw).toHaveBeenCalledOnce();
     (
@@ -62,7 +63,8 @@ describe('music section', () => {
     ).click();
     expect(on.stop).toHaveBeenCalledOnce();
     s.setTrack(null);
-    expect(s.el.open).toBe(false);
+    expect(shown(s.el.querySelector('.pick'))).toBe(true);
+    expect(shown(s.el.querySelector('.player'))).toBe(false);
   });
 
   it('bind: the button toggles play/pause and the seek range sets currentTime', () => {

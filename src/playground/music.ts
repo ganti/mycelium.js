@@ -13,8 +13,8 @@ export function sidebarModulate(
 }
 
 export interface MusicSection {
-  /** The Music group: a <details> outside the panel's one-open rule. */
-  el: HTMLDetailsElement;
+  /** The music line over Get embed code: Pick a track, or the player. */
+  el: HTMLElement;
   setTrack(t: { title: string; artist?: string; cover?: string } | null): void;
   setStatus(s: 'idle' | 'loading' | 'ready' | 'error', msg?: string): void;
   bind(audio: HTMLMediaElement): void;
@@ -29,7 +29,6 @@ export function createMusicSection(on: {
   stop(): void;
   openDaw(): void;
 }): MusicSection {
-  let loaded = false;
   const status = h('p', { className: 'mstatus', hidden: true });
   const cover = h('img', { className: 'cover', alt: '' });
   const title = h('span', { className: 'mtitle' });
@@ -72,40 +71,25 @@ export function createMusicSection(on: {
     },
     icon('close'),
   );
-  const hint = h('span', { className: 'mhint' }, 'Pick a track', icon('ext'));
-  const el = h(
-    'details',
-    { className: 'music empty' },
-    h(
-      'summary',
-      {},
-      h('span', { textContent: 'Music' }),
-      hint,
-      icon('chevron'),
-    ),
-    status,
-    h(
-      'div',
-      { className: 'player' },
-      card,
-      h('div', { className: 'transport' }, play, seek, time, stop),
-    ),
+  const pick = h(
+    'button',
+    { type: 'button', className: 'act pick', onclick: () => on.openDaw() },
+    icon('note'),
+    'Pick a track',
   );
-  // Without a track the header is a way into the DAW, not a fold.
-  (el.firstChild as HTMLElement).onclick = (e) => {
-    if (loaded) return;
-    e.preventDefault();
-    on.openDaw();
-  };
+  const player = h(
+    'div',
+    { className: 'player', hidden: true },
+    card,
+    h('div', { className: 'transport' }, play, seek, time, stop),
+  );
+  const el = h('div', { className: 'mline' }, pick, status, player);
 
   return {
     el,
     setTrack(t) {
-      if (t && !loaded) el.open = true;
-      loaded = !!t;
-      if (!t) el.open = false;
-      el.classList.toggle('empty', !t);
-      hint.hidden = !!t;
+      pick.hidden = !!t;
+      player.hidden = !t;
       title.textContent = t?.title ?? '';
       artist.textContent = t?.artist ?? '';
       artist.hidden = !t?.artist;

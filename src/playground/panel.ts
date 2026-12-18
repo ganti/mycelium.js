@@ -35,8 +35,8 @@ export interface Panel {
   setDriven(keys: readonly string[]): void;
   /** Called every animation frame with the live readout. */
   meter(state: ModulationState): void;
-  /** Adds a group after the others, outside their one-open rule. */
-  addGroup(el: HTMLElement): void;
+  /** Puts the music line right above Get embed code. */
+  setFooter(el: HTMLElement): void;
 }
 
 const GROUPS = [
@@ -775,7 +775,7 @@ export function createPanel(
       onclick: () => on.embed(),
     },
     icon('code'),
-    'Embed on your website',
+    'Get embed code',
   );
   const main = h(
     'div',
@@ -974,8 +974,8 @@ export function createPanel(
       resetAll.disabled = atDefault && !undoT;
       layout();
     },
-    addGroup(el) {
-      body.append(el);
+    setFooter(el) {
+      embed.before(el);
     },
   };
   api.refresh(v0);

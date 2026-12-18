@@ -314,7 +314,7 @@ const section = createMusicSection({
   openDaw,
 });
 section.bind(audio);
-panel.addGroup(section.el);
+panel.setFooter(section.el);
 
 // Edits land in the link at once; the recompile runs at most once per frame while a knob is dragged.
 let configFrame = 0;

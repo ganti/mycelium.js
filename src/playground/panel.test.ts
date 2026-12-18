@@ -222,11 +222,13 @@ describe('panel', () => {
     expect(ds.map((d) => d.open)).toEqual([true, false, false]);
     expect(new Set(ds.map((d) => d.name))).toEqual(new Set(['mp-group']));
   });
-  it('addGroup puts a group after Modulation', () => {
+  it('setFooter puts the music line right above Get embed code', () => {
     const p = createPanel({ seed: 1 }, ev(), 2);
-    const g = document.createElement('details');
-    p.addGroup(g);
-    expect(g.previousElementSibling?.textContent).toMatch(/^Modulation/);
+    const el = document.createElement('div');
+    p.setFooter(el);
+    const next = el.nextElementSibling as HTMLElement;
+    expect(next.tagName).toBe('BUTTON');
+    expect(next.textContent).toBe('Get embed code');
   });
   it('the open group stays open across tiers', () => {
     const p = createPanel({ seed: 1 }, ev(), 2);
@@ -472,7 +474,7 @@ describe('panel', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 0);
     [...p.el.querySelectorAll('button')]
-      .find((b) => b.textContent === 'Embed on your website')
+      .find((b) => b.textContent === 'Get embed code')
       ?.click();
     expect(e.embed).toHaveBeenCalledOnce();
     p.el.remove();
