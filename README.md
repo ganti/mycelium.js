@@ -1,4 +1,5 @@
 # mycelium.js
+[![Check](https://github.com/ganti/mycelium.js/actions/workflows/check.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/check.yml)
 
 [![DeployPlayground](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/DeployPlayground.yml)
 [![Publish](https://github.com/ganti/mycelium.js/actions/workflows/publish.yml/badge.svg)](https://github.com/ganti/mycelium.js/actions/workflows/publish.yml)
