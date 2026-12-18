@@ -168,8 +168,54 @@ describe('growth', () => {
     }
   });
 
+  it('going under changes no shape, only which tube is on top', () => {
+    const p = { ...base, width: 1200, height: 800, fusion: 0.5, spread: 0.7 };
+    let swapped = 0;
+    let downs = 0;
+    let total = 0;
+    for (const seed of [1, 5, 17]) {
+      const over = run({ ...p, under: 0 }, seed);
+      const half = run(p, seed);
+      const all = run({ ...p, under: 1 }, seed);
+      for (const g of [half, all]) {
+        for (const k of [
+          'nodeX',
+          'nodeY',
+          'segA',
+          'segB',
+          'segWidth',
+          'fusionNode',
+          'crossKey',
+          'crossX',
+          'crossY',
+        ] as const)
+          expect(g[k]).toEqual(over[k]);
+      }
+      for (let c = 0; c < all.crossOver.length; c++) {
+        const o = over.crossOver[c];
+        const u = over.crossUnder[c];
+        if (all.crossOver[c] === o) {
+          expect(all.crossUnder[c]).toBe(u);
+          continue;
+        }
+        // swapped: the tube that went over now lies under (a split may have moved either to its tail)
+        swapped++;
+        expect(all.segHypha[all.crossUnder[c]]).toBe(over.segHypha[o]);
+        expect(all.segHypha[all.crossOver[c]]).toBe(over.segHypha[u]);
+      }
+      half.crossDown.forEach((d) => {
+        downs += d;
+      });
+      total += half.crossDown.length;
+    }
+    expect(swapped).toBeGreaterThan(5);
+    // a fair coin: about half the crossings go under
+    expect(downs / total).toBeGreaterThan(0.4);
+    expect(downs / total).toBeLessThan(0.6);
+  });
+
   it('records crossings', () => {
-    const g = run({ ...base, fusion: 0, spread: 0.7 }, 5);
+    const g = run({ ...base, fusion: 0, spread: 0.7, under: 0 }, 5);
     expect(g.crossOver.length).toBeGreaterThan(0);
     const dist = (s: number, x: number, y: number) => {
       const ax = g.nodeX[g.segA[s]];
