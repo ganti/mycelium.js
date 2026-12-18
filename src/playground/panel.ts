@@ -957,6 +957,10 @@ export function createPanel(
     },
     refresh(v) {
       lastV = v;
+      root.style.setProperty(
+        '--acc',
+        `color-mix(in oklch, ${pickerColor('colors.tip', v)} 75%, white)`,
+      );
       if (!dragSpread && typeof v.spread === 'number' && v.spread < 1)
         lastSpread = v.spread;
       else if (Object.keys(v).every(kept)) lastSpread = 0.35; // Reset all

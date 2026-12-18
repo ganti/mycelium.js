@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { NEUTRAL_STATE } from '../sim/modulation';
+import { pickerColor } from './fields';
 import { createPanel } from './panel';
 
 const ev = () => ({
@@ -86,6 +87,23 @@ describe('panel F structure', () => {
     ]);
     expect(p.el.querySelector('kbd')).toBeNull();
     expect(row(p, 'autoBursts')).toBeNull();
+  });
+  it('Modulation order: triggers, Drift, the CVs, Density', () => {
+    const p = createPanel({ seed: 1 }, ev(), 2);
+    const m = p.el.querySelectorAll('details')[2];
+    expect(
+      [...m.querySelectorAll(':scope > .row')].map(
+        (r) => (r as HTMLElement).dataset.key,
+      ),
+    ).toEqual([
+      'drift',
+      'mod.flow',
+      'mod.glow',
+      'mod.hue',
+      'mod.swell',
+      'mod.cluster',
+      'density',
+    ]);
   });
   it('Drift is a still / wander switch', () => {
     const e = ev();
@@ -181,6 +199,18 @@ describe('panel F rows', () => {
       expect(document.activeElement).not.toBe(i);
     }
     p.el.remove();
+  });
+});
+
+describe('panel accent', () => {
+  it('takes the accent from the theme tip color; a set tip color wins', () => {
+    const p = createPanel({ seed: 1, theme: 'green' }, ev(), 0);
+    const acc = () => p.el.style.getPropertyValue('--acc');
+    expect(acc()).toBe(
+      `color-mix(in oklch, ${pickerColor('colors.tip', { seed: 1, theme: 'green' })} 75%, white)`,
+    );
+    p.refresh({ seed: 1, theme: 'green', 'colors.tip': '#123456' });
+    expect(acc()).toBe('color-mix(in oklch, #123456 75%, white)');
   });
 });
 
