@@ -156,7 +156,7 @@ describe('panel F structure', () => {
       false,
     );
   });
-  it('Background: a second line in Colors, Plain · Humus · Cellar, its colors, a reset', () => {
+  it('Background: colors under Colors, then Background style and Background motion', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 1);
     const look = p.el.querySelector('details[data-group=look]') as HTMLElement;
@@ -164,15 +164,19 @@ describe('panel F structure', () => {
       [...look.querySelectorAll(':scope > [data-key]')]
         .filter((x) => shown(x as HTMLElement))
         .map((x) => (x as HTMLElement).dataset.key),
-    ).toEqual(['zoom', 'theme', 'colors', 'groundMotion']);
-    const r = row(p, 'background');
-    expect(r.closest('[data-key=colors]')).not.toBeNull();
-    const reset = r.querySelector('.reset') as HTMLButtonElement;
-    expect(reset.hidden).toBe(true);
+    ).toEqual(['zoom', 'theme', 'colors', 'ground', 'groundMotion']);
+    const strip = row(p, 'background');
+    expect(strip.closest('[data-key=colors]')).not.toBeNull();
     const inputs = () =>
-      [...r.querySelectorAll('input[type=color]')] as HTMLInputElement[];
-    // Classic's ground: four colors, deep to light; editing one sends the whole list
+      [...strip.querySelectorAll('input[type=color]')] as HTMLInputElement[];
+    const caps = () =>
+      [...strip.querySelectorAll('.cap')]
+        .filter((c) => !(c as HTMLElement).hidden)
+        .map((c) => c.textContent);
+    // Classic's ground: four colors, deep to light, captioned like the colors
     expect(inputs().map((c) => c.value)).toEqual(BASE.cyan.background);
+    expect(caps()).toEqual(['bg 1', 'bg 2', 'bg 3', 'bg 4']);
+    expect(inputs()[1].ariaLabel).toBe('background 2');
     const c = inputs()[0];
     c.value = '#102010';
     c.dispatchEvent(new Event('input'));
@@ -181,14 +185,16 @@ describe('panel F structure', () => {
       ['#102010', ...BASE.cyan.background.slice(1)].join(','),
       true,
     );
-    // Plain: one color, and Motion goes
+    // Plain: one color named bg, and Background motion goes
     radio(p, 'input[name=ground][value=plain]').dispatchEvent(
       new Event('change'),
     );
     expect(e.change).toHaveBeenLastCalledWith('ground', 'plain', true);
     p.refresh({ seed: 1, ground: 'plain' });
     expect(inputs().map((x) => x.value)).toEqual([BASE.cyan.background[0]]);
+    expect(caps()).toEqual(['bg']); // set: the caption is its reset
     expect(shown(row(p, 'groundMotion'))).toBe(false);
+    const reset = row(p, 'ground').querySelector('.reset') as HTMLButtonElement;
     expect(reset.hidden).toBe(false);
     reset.click();
     expect(e.change).toHaveBeenCalledWith('ground', undefined, true);
@@ -199,6 +205,17 @@ describe('panel F structure', () => {
     );
     p.refresh({ seed: 1 });
     expect(shown(row(p, 'groundMotion'))).toBe(true);
+  });
+  it('Background motion reads none at 0', () => {
+    const p = createPanel({ seed: 1, groundMotion: 0 }, ev(), 1);
+    const n = row(p, 'groundMotion').querySelector('.val') as HTMLInputElement;
+    expect(n.value).toBe('');
+    expect(n.placeholder).toBe('none');
+    expect(
+      row(p, 'groundMotion')
+        .querySelector('input[type=range]')
+        ?.getAttribute('aria-valuetext'),
+    ).toBe('none');
   });
   it('a ground keeps 2–4 colors: + adds the last again, × removes one', () => {
     const e = ev();
