@@ -181,6 +181,7 @@ export function createFront(ctx: FrontCtx): Front {
   let countAt = -1;
   let countDone = false;
   let countedFor: Analysis | null = null;
+  let openedFor: Analysis | null = null;
   let cells: Element[][] = [];
   let bpmBox: Element | null = null;
   const written = new Float64Array(6);
@@ -313,6 +314,15 @@ export function createFront(ctx: FrontCtx): Front {
     written.fill(NaN);
     const devs = ctx.devs();
     const a = ctx.analysis();
+    if (a && a !== openedFor) {
+      const top = [...ORDER, ...BANDS]
+        .map((id) => devs.find((d) => d.t.source === id))
+        .find(Boolean);
+      if (top) {
+        open = top.i;
+        openedFor = a;
+      }
+    }
     lane.colors = { ...ctx.colors, ...BAND_COL };
     const specs: LaneRef[] = [];
     const tmod = (d: Dev, depth: number) => {

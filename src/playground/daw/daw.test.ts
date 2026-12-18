@@ -1131,13 +1131,49 @@ describe('front', () => {
     ).toEqual(['Attack', 'Release', 'Out min', 'Out max']);
   });
 
-  it('every trigger starts folded: a one-line module without knobs', () => {
+  it('the others start folded: one line without knobs', () => {
     const { root } = setup();
-    expect(opened(root)).toEqual([]);
+    expect(opened(root)).toEqual([0]);
     const m = root.querySelector('.front .tmod[data-i="2"]') as HTMLElement;
     expect(m.querySelectorAll('.knob').length).toBe(0);
     expect(m.querySelector('.vert')?.textContent).toBe('CV');
     expect(m.querySelector('.pick')).not.toBeNull();
+  });
+
+  const beatsEvery = {
+    source: 'beats',
+    rule: 'every',
+    output: 'burst',
+    every: 4,
+    offset: 0,
+  } as const;
+  it('the topmost trigger in the list opens when the analysis arrives', () => {
+    const s = setup(N * DT, false);
+    s.setConfig({ ...DEFAULT_CONFIG, triggers: [cv, beatsEvery] });
+    s.daw.refresh();
+    expect(opened(s.root)).toEqual([]);
+    s.analysed();
+    expect(opened(s.root)).toEqual([1]);
+  });
+  it('folding it sticks across a view switch until the next track', () => {
+    const s = setup();
+    (
+      s.root.querySelector('.front .tmod[data-i="0"] .tname') as HTMLElement
+    ).click();
+    expect(opened(s.root)).toEqual([]);
+    s.daw.hide();
+    s.daw.show();
+    expect(opened(s.root)).toEqual([]);
+    s.analysed();
+    expect(opened(s.root)).toEqual([0]);
+  });
+  it('with no trigger at load, the first one added opens', () => {
+    const s = setup(N * DT, false);
+    s.setConfig({ ...DEFAULT_CONFIG, triggers: [] });
+    s.analysed();
+    s.setConfig({ ...DEFAULT_CONFIG, triggers: [cv] });
+    s.daw.refresh();
+    expect(opened(s.root)).toEqual([0]);
   });
 
   it('one trigger open at a time; its header folds it again', () => {
@@ -1157,7 +1193,7 @@ describe('front', () => {
   it('the dropdown, × and knobs do not open or fold a trigger', () => {
     const { root } = setup();
     pick(root, 1);
-    expect(opened(root)).toEqual([]);
+    expect(opened(root)).toEqual([0]);
     openT(root, 2);
     const knob = root.querySelector(
       '.front .tmod[data-i="2"] .knob',
