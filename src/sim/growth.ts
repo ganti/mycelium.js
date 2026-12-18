@@ -855,7 +855,7 @@ export function createGrowth(
     const h = t.hypha;
     // inward trunks come from separate roots, so they join like branches of one tree
     if (
-      (g.hyphaOrder[h] < 1 && !inward) ||
+      (g.hyphaOrder[h] < 1 && !(inward && p.fusion > 0)) ||
       g.hyphaLength[h] < FUSE_MIN * t.width
     )
       return false;
@@ -874,7 +874,8 @@ export function createGrowth(
     const end =
       g.hyphaLength[h] + Math.hypot(x - g.nodeX[t.node], y - g.nodeY[t.node]);
     if (!clear(host, pos, J) || !clear(h, end, J)) return false;
-    if (host !== g.segHypha[g.hyphaParentSeg[h]]) return true;
+    const ps = g.hyphaParentSeg[h];
+    if (ps < 0 || host !== g.segHypha[ps]) return true;
     return Math.abs(pos - budPos[h]) >= FUSE_MIN * t.width;
   }
 

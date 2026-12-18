@@ -611,8 +611,7 @@ export function createPanel(
       else if (m === 'inward') {
         put('to', [0.5, 0.5]);
         put('tips', 12); // from every side: more tips fill the frame
-      }
-      else {
+      } else {
         put('from', [0, 1]);
         put('to', [1, 0]);
       }

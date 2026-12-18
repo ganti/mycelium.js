@@ -96,8 +96,18 @@ describe('inward growth', () => {
     expect(inwards / all).toBeGreaterThanOrEqual(0.9);
   });
 
+  it('without joins, tips stop in a ragged ring', () => {
+    for (const seed of SEEDS) {
+      const g = run({ ...inward, fusion: 0 }, seed);
+      const d = trunks(g).map(([, end]) => toDist(g, end));
+      for (const x of d)
+        expect(x).toBeGreaterThanOrEqual(INWARD_FLOOR - SEG_STEP);
+      expect(Math.max(...d)).toBeGreaterThan(1.5 * Math.min(...d));
+    }
+  });
+
   it('threads end by joining, not loose', () => {
-    // as built before seeking: about 12 loose ends a picture; toward has none
+    // without seeking (fusion 0) a picture has about 13–16; toward has none
     let inw = 0;
     let rnd = 0;
     for (const seed of TEN) {
