@@ -717,13 +717,14 @@ describe('Start/Toward grid', () => {
     expect(arrows(p)).toHaveLength(3);
     expect(p.el.querySelectorAll('.grid svg g circle')).toHaveLength(3);
   });
-  it('Grows presets: inward heads for the centre; toward and radial leave it', () => {
+  it('Grows presets: inward heads for the centre with 12 tips; toward and radial leave it', () => {
     const e = ev();
     const p = createPanel(v({ spread: 0.6 }), e, 0);
     pick(p, 'input[name=grows][value=inward]');
     expect(e.change.mock.calls).toEqual([
       ['grows', 'inward', true],
       ['to', [0.5, 0.5], true],
+      ['tips', 12, true],
       ['spread', 0.6, true],
     ]);
     for (const m of ['toward', 'radial']) {

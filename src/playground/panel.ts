@@ -608,7 +608,10 @@ export function createPanel(
       else
         for (const k of ['grows', 'targets']) if (k in lastV) put(k, undefined);
       if (m === 'radial') put('from', [0.5, 0.5]);
-      else if (m === 'inward') put('to', [0.5, 0.5]);
+      else if (m === 'inward') {
+        put('to', [0.5, 0.5]);
+        put('tips', 12); // from every side: more tips fill the frame
+      }
       else {
         put('from', [0, 1]);
         put('to', [1, 0]);
