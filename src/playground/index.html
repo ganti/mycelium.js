@@ -113,23 +113,43 @@
       #mpanel .phone-acts svg { width: 32px; height: 32px; }
       .phone #mpanel .bar .ib, .phone #mp-main, .phone #stats { display: none; }
       @media (pointer: coarse) { #mpanel .bar .ib { width: 40px; height: 40px; } .bar { height: 44px; } }
-      .tabs { margin: 4px 16px 12px; flex: none; }
+      /* Regrow and Reset all: a boxed pair over the tabs; green and warning-orange on hover */
+      .actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 16px 16px; }
+      .actions .act {
+        justify-content: center; height: 32px; border: 1px solid var(--line); background: var(--field);
+        color: var(--text-1); font-weight: 500; transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+      }
+      .actions .grow:hover { background: #1f5130; border-color: #2f7a48; color: #fff; }
+      .actions .act:not(.grow):hover:not(:disabled) { background: rgb(240 140 40 / 0.18); border-color: #d9822b; color: #ffb366; }
+      /* folder tabs: a baseline under every cell but the active tab, which opens into the groups */
+      .tabs { flex: none; display: grid; grid-template-columns: 8px repeat(3, 1fr) 8px; }
+      .tabs::before, .tabs::after { content: ''; border-bottom: 1px solid var(--line-2); }
+      .tabs > * {
+        height: 34px; padding: 0; border: 0; border-bottom: 1px solid var(--line-2); background: none;
+        color: var(--text-3); font: 500 12px/1 var(--font); cursor: pointer; transition: color 0.12s;
+      }
+      .tabs > :hover { color: var(--text-1); }
+      .tabs > [aria-selected='true'] { border: 1px solid var(--line-2); border-bottom-color: transparent; border-radius: 9px 9px 0 0; color: var(--text-1); }
       #mpanel .body {
         min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 16px;
-        border-top: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.15) transparent;
+        scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.15) transparent;
       }
 
       /* groups */
       details + details { border-top: 1px solid var(--line); }
+      details[open] { padding-bottom: 8px; }
+      /* chevron first, like a file tree; the rows line up under the title text */
       summary {
-        position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; height: 36px;
+        position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; height: 44px;
         margin: 0 -16px; padding: 0 16px; list-style: none; cursor: pointer; background: var(--surface-solid);
-        color: var(--text-3); font: 600 11px/1 var(--font); letter-spacing: 0.08em; text-transform: uppercase;
+        color: var(--text-2); font: 600 15px/1 var(--font);
       }
       summary::-webkit-details-marker { display: none; }
-      summary:hover { color: var(--text-2); }
+      summary:hover { color: var(--text-1); }
       summary > span:first-child { flex: 1; }
-      #mpanel summary > svg { width: 12px; height: 12px; }
+      summary > svg:last-child { order: -1; }
+      #mpanel summary > svg { width: 14px; height: 14px; color: var(--text-3); }
+      #mpanel details > :not(summary) { margin-left: 22px; }
       summary > svg { transition: rotate 0.15s; }
       details:not([open]) > summary > svg { rotate: -90deg; }
 
@@ -228,13 +248,12 @@
         background: var(--raise); color: var(--text-1);
         box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.06);
       }
-      .tabs > * { min-height: 28px; }
       .seg input { position: absolute; margin: 0; opacity: 0; pointer-events: none; }
       .seg label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
       /* positions: 3x3 map on Simple/Advanced, x/y sliders on Expert */
       .grid {
-        display: grid; grid-template: repeat(3, 26px) / repeat(3, 40px); width: max-content;
+        display: grid; grid-template: repeat(3, 26px) / repeat(3, 38px); width: max-content;
         border: 1px solid var(--line-2); border-radius: 8px;
         background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat,
           linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat, var(--field);
@@ -258,6 +277,9 @@
       #mpanel[data-tier='2'] .pos > .grid, #mpanel[data-tier='2'] .pos > .place,
       #mpanel:not([data-tier='2']) .pos > .xy, #mpanel:not([data-tier='2']) .pos > .val { display: none; }
       #mpanel:not([data-tier='2']) .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
+      /* radial hides Toward: four columns keep Start at half width, centred */
+      #mpanel:not([data-tier='2']) .pair:has(> [hidden]) { grid-template-columns: repeat(4, 1fr); }
+      #mpanel:not([data-tier='2']) .pair:has(> [hidden]) > :first-child { grid-column: 2 / 4; }
 
       /* color swatches */
       .strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
@@ -292,7 +314,6 @@
         content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: var(--a, 0);
         background: var(--text-1); box-shadow: 0 0 6px var(--text-1);
       }
-      .row > .autostatus { grid-column: 1 / -1; color: var(--text-3); font: 11px/1 var(--mono); }
       .lockring { position: relative; }
       .lockring::after {
         content: ''; position: absolute; border-radius: 50%; pointer-events: none;
@@ -304,7 +325,6 @@
       @keyframes shake { 25% { translate: -3px 0; } 50% { translate: 3px 0; } 75% { translate: -2px 0; } }
 
       /* bottom actions: under a line, outside the scroll */
-      .actions { flex: none; display: flex; justify-content: space-between; padding: 8px; border-top: 1px solid var(--line); }
       .act {
         display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px;
         border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer;
@@ -314,9 +334,9 @@
       .zoomrow > .zoom { grid-column: 2 / -1; }
 
       /* music group: without a track the header leads into the DAW */
-      .mhint { display: flex; align-items: center; gap: 4px; color: var(--text-2); letter-spacing: 0.02em; text-transform: none; font-weight: 500; }
+      .mhint { display: flex; align-items: center; gap: 4px; color: var(--text-3); font-size: 12px; font-weight: 500; }
       #mpanel .mhint svg { width: 12px; height: 12px; }
-      .music.empty > summary > svg:last-child { display: none; }
+      .music.empty > summary > svg:last-child { visibility: hidden; }
       .music.empty > summary:hover .mhint { color: var(--text-1); }
       .mstatus { margin: 4px 0; color: var(--text-3); font-size: 12px; }
       .mstatus.err { color: var(--warn); }

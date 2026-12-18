@@ -107,21 +107,16 @@ const split = (label: string): [string, string] => {
 const dropDef = (f: Field, x: Value): Value | undefined =>
   JSON.stringify(x) === JSON.stringify(f.def) ? undefined : x;
 const byField = (k: string) => FIELDS.find((f) => f.key === k) as Field;
-const isSwitch = (f: Field) => f.key === 'drift' || f.key === 'autoBursts';
 const nameOf = (k: string) =>
   split(FIELDS.find((f) => f.key === k)?.label ?? k)[0];
 const defText = (f: Field, unit: string) =>
-  isSwitch(f)
-    ? f.def
-      ? 'on'
-      : 'off'
-    : f.def === undefined
-      ? f.kind === 'number'
-        ? 'random'
-        : 'auto'
-      : Array.isArray(f.def)
-        ? posText(f.def)
-        : `${f.def}${unit && ` ${unit}`}`;
+  f.def === undefined
+    ? f.kind === 'number'
+      ? 'random'
+      : 'auto'
+    : Array.isArray(f.def)
+      ? posText(f.def)
+      : `${f.def}${unit && ` ${unit}`}`;
 const foot = (f: Field, unit: string) =>
   f.kind === 'range' && f.def === undefined && f.group !== 'modulation'
     ? `Default auto (from ${f.key === 'tipSpeed' ? 'Speed' : 'Branching'}) · Applies live; back to auto regrows the picture`
@@ -274,18 +269,7 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     let described: HTMLElement[];
     let sync: (v: Values) => void;
 
-    if (isSwitch(f)) {
-      const [g, radios] = seg(`seg-${f.key}`, name, ['on', 'off'], (c) =>
-        emit(f.key, dropDef(f, c === 'on' ? 1 : 0), true),
-      );
-      ctl = [g];
-      described = [g];
-      sync = (v) => {
-        radios[0].checked = cur(v) !== 0;
-        radios[1].checked = cur(v) === 0;
-        if (f.key === 'autoBursts') autoOn = cur(v) !== 0;
-      };
-    } else if (f.kind === 'range') {
+    if (f.kind === 'range') {
       const s = slider(f, name, () => Number(s.value));
       if (f.group === 'modulation') {
         meters.push({ cv: f.key.slice(4) as keyof ModulationState, s, el });
@@ -533,9 +517,9 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     };
   }
 
+  // zoom and focus: the zoom row and the picture; drift and auto bursts: link and embed only
   for (const f of FIELDS)
-    if (f.group !== 'view')
-      // zoom and focus: the zoom row and the picture
+    if (f.group !== 'view' && f.key !== 'drift' && f.key !== 'autoBursts')
       rows.push(f.kind === 'color' ? makeSwatch(f) : makeRow(f));
   const byKey = (k: string) =>
     rows.find((r) => r.f.key === k)?.el as HTMLElement;
@@ -590,7 +574,6 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
   );
   growsEl.dataset.key = 'grows';
 
-  let autoOn = true;
   // Gates: the Burst button shows the lockout ring (--lock on the root, 1 = just fired).
   let lock = 0;
   const pressBurst = (b: HTMLElement) => {
@@ -638,13 +621,11 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     'One-off effects. Burst sends a bright wave of nuclei out from the start. Pulse bunches the nuclei together for a moment; Flash lights a few random joins. Keys: B, P and F (not while typing in a field).',
     'Each press is one hit · The lamps show the live level',
   );
-  const status = h('span', { className: 'autostatus' });
   const triggerRow = h(
     'div',
     { className: 'row gates' },
     lblc('Trigger', tInfo),
     h('div', { className: 'gatebar' }, ...gates),
-    status,
     tPop,
   );
   document.addEventListener('keydown', (e) => {
@@ -735,7 +716,7 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
   );
   const tablist = h(
     'div',
-    { role: 'tablist', className: 'seg tabs', ariaLabel: 'Settings level' },
+    { role: 'tablist', className: 'tabs', ariaLabel: 'Settings level' },
     ...tabs,
   );
   tablist.onkeydown = (e) => {
@@ -755,32 +736,18 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     icon('reset'),
     'Reset all',
   );
-  const actions = h(
-    'div',
-    { className: 'actions' },
-    h(
-      'button',
-      {
-        type: 'button',
-        className: 'act',
-        title: 'Regrow (same seed)',
-        onclick: () => on.regrow(),
-      },
-      icon('regrow'),
-      'Regrow',
-    ),
-    h(
-      'button',
-      {
-        type: 'button',
-        className: 'act',
-        title: 'Grow a new mycelium, keep the settings',
-        onclick: () => on.newSeed(),
-      },
-      icon('die'),
-      'New seed',
-    ),
-    resetAll,
+  resetAll.title =
+    'Back to the default settings (keeps the seed and the music)';
+  const regrow = h(
+    'button',
+    {
+      type: 'button',
+      className: 'act grow',
+      title: 'Grow a new mycelium: new seed and starting tips',
+      onclick: () => on.regrow(),
+    },
+    icon('regrow'),
+    'Regrow',
   );
   const embed = h(
     'button',
@@ -794,7 +761,14 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     icon('code'),
     'Embed on your website',
   );
-  const main = h('div', { id: 'mp-main' }, tablist, body, actions, embed);
+  const main = h(
+    'div',
+    { id: 'mp-main' },
+    h('div', { className: 'actions' }, regrow, resetAll),
+    tablist,
+    body,
+    embed,
+  );
   root.append(
     h(
       'header',
@@ -839,7 +813,7 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
   }
   setOpen(!(typeof innerWidth === 'number' && innerWidth < 600));
 
-  const groupEls: { el: HTMLElement; rows: HTMLElement[] }[] = [];
+  const groupEls: { el: HTMLDetailsElement; rows: HTMLElement[] }[] = [];
   for (const [g, title] of GROUPS) {
     // one shared name: opening a group closes the others
     const d = h(
@@ -848,6 +822,10 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
       h('summary', {}, h('span', { textContent: title }), icon('chevron')),
     );
     const mine: HTMLElement[] = [];
+    if (g === 'modulation') {
+      d.append(triggerRow);
+      mine.push(triggerRow);
+    }
     for (const f of FIELDS) {
       if (f.group !== g || f.kind === 'color' || f.key === 'to') continue;
       const e = byKey(f.key);
@@ -863,10 +841,6 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
     if (g === 'look') {
       d.append(zoomRow);
       mine.push(zoomRow);
-    }
-    if (g === 'modulation') {
-      d.append(triggerRow);
-      mine.push(triggerRow);
     }
     body.append(d);
     groupEls.push({ el: d, rows: mine });
@@ -893,8 +867,14 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
       return tier;
     },
     setTier(t) {
+      // the open group stays open and where it was on screen; one the new tier hides falls back to Look
+      const open = groupEls.find((g) => g.el.open)?.el;
+      const top = open?.getBoundingClientRect().top ?? 0;
       tier = t;
       layout();
+      if (!open) return;
+      if (open.hidden) groupEls[0].el.open = true;
+      else body.scrollTop += open.getBoundingClientRect().top - top;
     },
     meter(st) {
       for (let i = 0; i < meters.length; i++) {
@@ -911,13 +891,6 @@ export function createPanel(v0: Values, on: PanelEvents, tier0: Tier): Panel {
       lock = st.burstLock;
       put(0, root, '--lock', lock / LOCKOUT);
       put(1, lamps[0], '--a', st.burst);
-      // shown only while auto bursts are on
-      const s = !autoOn
-        ? ''
-        : lock > 0
-          ? `auto · next in ${lock.toFixed(1)} s`
-          : 'auto · ready';
-      if (status.textContent !== s) status.textContent = s;
       put(2, lamps[1], '--a', st.pulse);
       put(3, lamps[2], '--a', st.flash);
     },

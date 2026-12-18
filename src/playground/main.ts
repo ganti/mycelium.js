@@ -146,8 +146,8 @@ const panel = createPanel(
       say('Regrown with a new seed');
     },
     regrow() {
-      m.regrow();
-      say('Regrown');
+      v.tips = 5 + Math.floor(Math.random() * 5); // as the phone dice
+      this.newSeed();
     },
     burst() {
       m.burst();

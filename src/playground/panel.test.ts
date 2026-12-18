@@ -50,6 +50,20 @@ describe('panel', () => {
     p.addGroup(g);
     expect(g.previousElementSibling?.textContent).toMatch(/^Modulation/);
   });
+  it('the open group stays open across tiers; a hidden one falls back to Look', () => {
+    const p = createPanel({ seed: 1 }, ev(), 2);
+    const ds = [...p.el.querySelectorAll('details')];
+    const only = (i: number) => {
+      for (const [j, d] of ds.entries()) d.open = i === j;
+    };
+    only(1);
+    p.setTier(0);
+    expect(ds.map((d) => d.open)).toEqual([false, true, false, false]);
+    p.setTier(2);
+    only(2); // Nuclei: hidden on Simple
+    p.setTier(0);
+    expect(ds[0].open).toBe(true);
+  });
   it('expert shows tipSpeed as auto', () => {
     const p = createPanel({ seed: 1 }, ev(), 0);
     p.setTier(2);
@@ -141,19 +155,18 @@ describe('panel', () => {
       ['spread', undefined, true],
     ]);
   });
-  it('a switch stores only what differs from its default', () => {
-    const e = ev();
-    const p = createPanel({ seed: 1 }, e, 0);
-    const sw = (k: string, c: string) =>
-      radio(p, `input[name=seg-${k}][value=${c}]`).dispatchEvent(
-        new Event('change'),
-      );
-    sw('autoBursts', 'on');
-    expect(e.change).toHaveBeenLastCalledWith('autoBursts', 1, true);
-    sw('drift', 'on');
-    expect(e.change).toHaveBeenLastCalledWith('drift', 1, true);
-    sw('drift', 'off');
-    expect(e.change).toHaveBeenLastCalledWith('drift', undefined, true);
+  it('drift and auto bursts have no row; Trigger tops Modulation', () => {
+    const p = createPanel({ seed: 1 }, ev(), 2);
+    expect(row(p, 'drift')).toBeNull();
+    expect(row(p, 'autoBursts')).toBeNull();
+    const d = p.el.querySelectorAll('details')[3];
+    expect(d.children[1].classList.contains('gates')).toBe(true);
+  });
+  it('simple Shape shows Starting tips and ends with the seed', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
+    expect(shown(row(p, 'tips'))).toBe(true);
+    const d = p.el.querySelectorAll('details')[1];
+    expect(d.lastElementChild?.getAttribute('data-key')).toBe('seed');
   });
   it('toward restores the last spread below 1', () => {
     const e = ev();
@@ -208,20 +221,17 @@ describe('panel', () => {
     c.dispatchEvent(new Event('input'));
     expect(e.change).toHaveBeenCalledWith('colors.hypha', c.value, true);
   });
-  it('the header has the wordmark and the toggle; Regrow sits at the bottom', () => {
+  it('the header has the wordmark and the toggle; Regrow and Reset all sit over the tabs', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 2);
     expect(p.el.querySelectorAll('header button').length).toBe(1);
     const acts = [...p.el.querySelectorAll('.actions button')];
-    expect(acts.map((b) => b.textContent)).toEqual([
-      'Regrow',
-      'New seed',
-      'Reset all',
-    ]);
+    expect(acts.map((b) => b.textContent)).toEqual(['Regrow', 'Reset all']);
+    expect(p.el.querySelector('.actions')?.nextElementSibling).toBe(
+      p.el.querySelector('.tabs'),
+    );
     (acts[0] as HTMLButtonElement).click();
     expect(e.regrow).toHaveBeenCalledOnce();
-    (acts[1] as HTMLButtonElement).click();
-    expect(e.newSeed).toHaveBeenCalledOnce();
     const a = p.el.querySelector('a.wm') as HTMLAnchorElement;
     expect(a.href).toBe('https://github.com/ganti/mycelium.js');
     expect(a.target).toBe('_blank');
@@ -232,7 +242,7 @@ describe('panel', () => {
     expect(phone.map((b) => b.ariaLabel)).toEqual(['New seed', 'Burst']);
     (phone[0] as HTMLButtonElement).click();
     (phone[1] as HTMLButtonElement).click();
-    expect(e.newSeed).toHaveBeenCalledTimes(2);
+    expect(e.newSeed).toHaveBeenCalledOnce();
     expect(e.burst).toHaveBeenCalledOnce();
   });
   it('zoom row sits in Look, steps, resets, and shows the value', () => {
@@ -259,7 +269,7 @@ describe('panel', () => {
     expect(p.tier).toBe(0);
     list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     expect(p.tier).toBe(2);
-    const r = p.el.querySelectorAll('.actions button')[2] as HTMLButtonElement;
+    const r = p.el.querySelectorAll('.actions button')[1] as HTMLButtonElement;
     expect(r.disabled).toBe(true);
     p.refresh({ seed: 1, growth: 0.2 });
     expect(r.disabled).toBe(false);
@@ -327,20 +337,12 @@ describe('panel', () => {
     p.meter({ ...NEUTRAL_STATE });
     expect(p.el.style.getPropertyValue('--lock')).toBe('0');
   });
-  it('a burst lights the burst lamp; the status line follows the lock', () => {
-    const p = createPanel({ seed: 1, autoBursts: 1 }, ev(), 0);
+  it('a burst lights the burst lamp', () => {
+    const p = createPanel({ seed: 1 }, ev(), 0);
     p.meter({ ...NEUTRAL_STATE, burst: 0.8 });
     expect(p.el.querySelector('.gate .lamp')?.getAttribute('style')).toContain(
       '0.8',
     );
-    const status = () => p.el.querySelector('.autostatus')?.textContent;
-    p.meter({ ...NEUTRAL_STATE, burstLock: 2 });
-    expect(status()).toBe('auto · next in 2.0 s');
-    p.meter({ ...NEUTRAL_STATE });
-    expect(status()).toBe('auto · ready');
-    const q = createPanel({ seed: 1, autoBursts: 0 }, ev(), 0);
-    q.meter({ ...NEUTRAL_STATE, burstLock: 2 });
-    expect(q.el.querySelector('.autostatus')?.textContent).toBe('');
   });
   it('an unset CV follows the readout; a pinned one does not', () => {
     const p = createPanel({ seed: 1, 'mod.glow': 0.2 }, ev(), 0);

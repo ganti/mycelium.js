@@ -65,7 +65,7 @@ const cv = (k: string, label: string, help: string, def = 0): Field =>
   range(
     `mod.${k}`,
     label,
-    `${help} Drag to hold it at a value; left alone, it moves by itself (with Drift or the music) and the hollow knob shows where it is.`,
+    `${help} Drag to hold it at a value; left alone, it moves by itself (with the music) and the hollow knob shows where it is.`,
     0,
     'modulation',
     true,
@@ -125,15 +125,6 @@ export const FIELDS: Field[] = [
     40,
   ),
   {
-    key: 'seed',
-    label: 'Seed',
-    help: 'The number all the random choices come from: the same seed always grows the same mycelium, another seed a different one. The dice picks a random seed.',
-    tier: 0,
-    group: 'shape',
-    kind: 'number',
-    live: false,
-  },
-  {
     key: 'from',
     label: 'Start',
     help: 'Where the mycelium begins. x runs from 0 (left) to 1 (right), y from 0 (bottom) to 1 (top). In code and in the URL, y counts from the top.',
@@ -169,7 +160,7 @@ export const FIELDS: Field[] = [
     'tips',
     'Starting tips',
     'How many threads set off from the start, 1 to 12. More fill the space faster and more evenly.',
-    1,
+    0,
     'shape',
     false,
     1,
@@ -219,7 +210,7 @@ export const FIELDS: Field[] = [
     'What a growing thread does when it meets another: at 0 it always crosses over, at 1 it always joins it, closing a loop as real fungi do. Joins glow.',
     1,
     'shape',
-    true,
+    false, // live it only changes meetings still to come, so a grown picture barely shows it
     0,
     1,
     0.01,
@@ -288,6 +279,15 @@ export const FIELDS: Field[] = [
     'How fast the nuclei stream through the threads, from a third of normal speed (0) to one and a half times (1).',
     0.15,
   ),
+  {
+    key: 'seed',
+    label: 'Seed',
+    help: 'The number all the random choices come from: the same seed always grows the same mycelium, another seed a different one. The dice picks a random seed.',
+    tier: 0,
+    group: 'shape',
+    kind: 'number',
+    live: false,
+  },
   cv(
     'glow',
     'Glow',
@@ -296,7 +296,7 @@ export const FIELDS: Field[] = [
   cv(
     'hue',
     'Hue',
-    'Hue is the kind of color: red, orange, purple. This turns the colors of everything that moves (nuclei, tips, glows, flashes) around the color wheel, up to 40° either way; 0.5 leaves them as they are. Drift never moves it.',
+    'Hue is the kind of color: red, orange, purple. This turns the colors of everything that moves (nuclei, tips, glows, flashes) around the color wheel, up to 40° either way; 0.5 leaves them as they are.',
     0.5,
   ),
   cv(
