@@ -107,11 +107,11 @@ export const FIELDS: Field[] = [
     'Nucleus color',
     'The color of the dots streaming inside the threads (the nuclei) and of bursts.',
   ),
-  color('glow', 1, 'Join color', 'The color of the glow where threads join.'),
+  color('join', 1, 'Join color', 'The color of the glow where threads join.'),
   color('background', 1, 'Background color', 'Behind the mycelium.'),
   // the background pattern of 2–4 colors; one color is plain, none transparent
   {
-    key: 'ground',
+    key: 'backgroundPattern',
     label: 'Background',
     help: '',
     tier: 1,
@@ -122,7 +122,7 @@ export const FIELDS: Field[] = [
     def: 'glow',
   },
   range(
-    'groundMotion',
+    'backgroundMotion',
     'Background motion',
     'How fast the background drifts: none (0) holds it still, 5 is a slow touch, 20 races.',
     1,
@@ -324,7 +324,7 @@ export const FIELDS: Field[] = [
   ),
   withSection(
     range(
-      'fusion',
+      'joins',
       'Joins',
       'What a thread does when it meets another: cross over it (0) or join it and close a loop (1). Joins glow.',
       1,
@@ -462,7 +462,7 @@ const COLOR_KEYS: ColorKey[] = [
   'border',
   'tip',
   'nucleus',
-  'glow',
+  'join',
   'background',
 ];
 
@@ -497,7 +497,10 @@ export function toOptions(v: Values): MyceliumOptions {
   const e = EXTRA[t];
   o.theme = e ? 'cyan' : t;
   o.colors = { ...(e ?? {}), ...set, background: backgroundOf(v) };
-  o.ground = v.ground === 'lamp' || v.ground === 'trails' ? v.ground : 'glow';
+  o.backgroundPattern =
+    v.backgroundPattern === 'lamp' || v.backgroundPattern === 'trails'
+      ? v.backgroundPattern
+      : 'glow';
   return o as MyceliumOptions;
 }
 

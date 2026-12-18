@@ -130,9 +130,10 @@ function randomize() {
   v.theme = THEME_NAMES[Math.floor(r() * THEME_NAMES.length)];
   for (const k of Object.keys(v)) if (k.startsWith('colors.')) delete v[k];
   // and one of the background patterns; the theme brings its own background colors
-  const patterns = FIELDS.find((f) => f.key === 'ground')?.choices ?? [];
-  v.ground = patterns[Math.floor(r() * patterns.length)];
-  if (v.ground === 'glow') delete v.ground; // the default stays out of the link
+  const patterns =
+    FIELDS.find((f) => f.key === 'backgroundPattern')?.choices ?? [];
+  v.backgroundPattern = patterns[Math.floor(r() * patterns.length)];
+  if (v.backgroundPattern === 'glow') delete v.backgroundPattern; // the default stays out of the link
   delete v.from;
   delete v.to;
   delete v.spread;

@@ -28,7 +28,7 @@ import { createTransport, type Transport } from './sim/transport';
 
 // .js extensions on public types: node16 consumers resolve the emitted .d.ts imports literally.
 export type {
-  GroundMode,
+  BackgroundPattern,
   Grows,
   LiveOptions,
   MyceliumOptions,

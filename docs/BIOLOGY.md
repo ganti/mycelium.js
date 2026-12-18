@@ -35,7 +35,7 @@ From Roper, Simonin et al., *Nuclear dynamics in a fungal chimera* (PNAS 2013), 
 | Tip-only growth, subapical lateral branching | Already in v1. |
 | Apical dominance | Branch order: deeper orders bud less (`0.5 ** order`). |
 | Leading hyphae avoid each other (negative autotropism) | Order-0 tips steer away from nearby hyphae and never fuse, which gives parallel runners. |
-| Branches home toward older hyphae and fuse in the interior (positive autotropism) | Branches of order ≥ 1, once past a minimum length, steer toward a nearby unrelated hypha ahead and fuse on contact (`fusion` probability). |
+| Branches home toward older hyphae and fuse in the interior (positive autotropism) | Branches of order ≥ 1, once past a minimum length, steer toward a nearby unrelated hypha ahead and fuse on contact (`joins` probability). |
 | Contacts also cross over | Crossings, drawn `glow` or `layered`. |
 | Septa with pores, nuclei pass | Septa are not drawn. Nuclei pass freely. |
 | Pressure-driven flow toward tips, transient reversals | Per-tube flow direction, outbound-biased, re-rolled every 10–30 s. Nuclei mostly adopt their tube's flow. |

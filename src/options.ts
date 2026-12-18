@@ -6,7 +6,7 @@ export type Vec2 = [number, number];
 export type ThemeName = 'cyan' | 'green';
 export type Grows = 'toward' | 'radial' | 'inward';
 export type Targets = 'one' | 'random';
-export type { GroundMode } from './render/ground.js';
+export type { GroundMode as BackgroundPattern } from './render/ground.js';
 
 export interface MyceliumOptions {
   seed?: number;
@@ -21,7 +21,7 @@ export interface MyceliumOptions {
   tipSpeed?: number;
   branchSpacing?: number;
   branchAngle?: number;
-  fusion?: number;
+  joins?: number;
   density?: number;
   /** 0–1, how fast old side hyphae fade out and the space regrows (0 = off). */
   renewal?: number;
@@ -42,16 +42,17 @@ export interface MyceliumOptions {
     hypha?: string;
     tip?: string;
     nucleus?: string;
-    glow?: string;
+    /** The glow where threads join. */
+    join?: string;
     /** The dark edge the tube walls fade into, and their faint halo (default black). */
     border?: string;
     /** 1–4 colors: one is a plain background ('transparent' for none), 2–4 a moving ground, deepest first. */
     background?: string[];
   };
   /** How 2–4 background colors are laid out (default 'glow'). */
-  ground?: GroundMode;
-  /** How fast the ground drifts, 0 (still) to 20. */
-  groundMotion?: number;
+  backgroundPattern?: GroundMode;
+  /** How fast the background drifts, 0 (still) to 20. */
+  backgroundMotion?: number;
 }
 
 export type LiveOptions = Pick<
@@ -61,7 +62,7 @@ export type LiveOptions = Pick<
   | 'tipSpeed'
   | 'branchSpacing'
   | 'branchAngle'
-  | 'fusion'
+  | 'joins'
   | 'density'
   | 'renewal'
   | 'fps'
@@ -71,8 +72,8 @@ export type LiveOptions = Pick<
   | 'colors'
   | 'zoom'
   | 'focus'
-  | 'ground'
-  | 'groundMotion'
+  | 'backgroundPattern'
+  | 'backgroundMotion'
 >;
 
 export interface Palette {
@@ -130,7 +131,7 @@ export const LIVE_KEYS = [
   'tipSpeed',
   'branchSpacing',
   'branchAngle',
-  'fusion',
+  'joins',
   'density',
   'renewal',
   'fps',
@@ -140,8 +141,8 @@ export const LIVE_KEYS = [
   'colors',
   'zoom',
   'focus',
-  'ground',
-  'groundMotion',
+  'backgroundPattern',
+  'backgroundMotion',
 ] as const;
 
 const THEMES: Record<
@@ -250,7 +251,7 @@ function buildPalette(
   const hyphaBody = hypha ? srgb(hypha, 35, '#000') : '#3a0610';
   const hyphaRim = hypha ?? '#a50f30';
   const background = colorList(c.background) ?? [...t.background];
-  const glow = c.glow || undefined;
+  const glow = c.join || undefined;
   return {
     hyphaRim,
     ...tubeShades(hyphaBody, hyphaRim, c.border || '#000'),
@@ -320,7 +321,7 @@ export function resolveOptions(
     branchSpacing:
       num(i.branchSpacing, Math.min(1e9, 60 * branching ** -1.47), 4) * scale,
     branchAngle: num(i.branchAngle, 55 + 25 * branching, 30, 90),
-    fusion: num(i.fusion, 0.5, 0, 1),
+    fusion: num(i.joins, 0.5, 0, 1),
     density: num(i.density, 0.5, 0, 1),
     renewal: num(i.renewal, 0, 0, 1),
     fps: num(i.fps, 30, 10, 60),
@@ -332,8 +333,11 @@ export function resolveOptions(
     scale,
     zoom: num(i.zoom, 1, 1, 8),
     focus: vec(i.focus, [0.5, 0.5]),
-    ground: i.ground === 'lamp' || i.ground === 'trails' ? i.ground : 'glow',
-    groundMotion: num(i.groundMotion, 5, 0, 20),
+    ground:
+      i.backgroundPattern === 'lamp' || i.backgroundPattern === 'trails'
+        ? i.backgroundPattern
+        : 'glow',
+    groundMotion: num(i.backgroundMotion, 5, 0, 20),
     palette: buildPalette(theme, colors),
     input: i,
   };

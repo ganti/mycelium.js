@@ -181,8 +181,8 @@ describe('panel F structure', () => {
       'theme',
       'colors',
       'background',
-      'ground',
-      'groundMotion',
+      'backgroundPattern',
+      'backgroundMotion',
     ]);
     expect(row(p, 'colors').querySelector('button.lbl')?.textContent).toBe(
       'Mycelium colors',
@@ -257,18 +257,24 @@ describe('panel F structure', () => {
     );
     // the pattern
     p.refresh({ seed: 1 });
-    radio(p, 'input[name=ground][value=lamp]').dispatchEvent(
+    radio(p, 'input[name=backgroundPattern][value=lamp]').dispatchEvent(
       new Event('change'),
     );
-    expect(e.change).toHaveBeenLastCalledWith('ground', 'lamp', true);
+    expect(e.change).toHaveBeenLastCalledWith(
+      'backgroundPattern',
+      'lamp',
+      true,
+    );
   });
   it('Background motion reads none at 0', () => {
-    const p = createPanel({ seed: 1, groundMotion: 0 }, ev(), 1);
-    const n = row(p, 'groundMotion').querySelector('.val') as HTMLInputElement;
+    const p = createPanel({ seed: 1, backgroundMotion: 0 }, ev(), 1);
+    const n = row(p, 'backgroundMotion').querySelector(
+      '.val',
+    ) as HTMLInputElement;
     expect(n.value).toBe('');
     expect(n.placeholder).toBe('none');
     expect(
-      row(p, 'groundMotion')
+      row(p, 'backgroundMotion')
         .querySelector('input[type=range]')
         ?.getAttribute('aria-valuetext'),
     ).toBe('none');
@@ -562,13 +568,13 @@ describe('panel', () => {
   });
   it('shows edited when a color is set; grid emits library y', () => {
     const e = ev();
-    const p = createPanel({ seed: 1, 'colors.glow': '#ff8800' }, e, 0);
+    const p = createPanel({ seed: 1, 'colors.join': '#ff8800' }, e, 0);
     expect(shown(row(p, 'theme').querySelector('.edited'))).toBe(true);
     cell(p, 0, 0).click();
     expect(e.change).toHaveBeenLastCalledWith('from', [0, 0], true);
   });
   it('only the theme row shows edited; themes read as words', () => {
-    const p = createPanel({ seed: 1, 'colors.glow': '#ff8800' }, ev(), 1);
+    const p = createPanel({ seed: 1, 'colors.join': '#ff8800' }, ev(), 1);
     expect(shown(row(p, 'tips').querySelector('.edited'))).toBe(false);
     const o = row(p, 'theme').querySelector(
       'option[value=amber_bone]',

@@ -1,5 +1,5 @@
 export type ColorKey =
-  'hypha' | 'border' | 'tip' | 'nucleus' | 'glow' | 'background';
+  'hypha' | 'border' | 'tip' | 'nucleus' | 'join' | 'background';
 /** Four colors and the background: 1–4 colors, deepest first (2–4 are a moving ground). */
 export type Palette5 = Record<
   Exclude<ColorKey, 'background' | 'border'>,
@@ -20,13 +20,13 @@ const p = (
   hypha: string,
   tip: string,
   nucleus: string,
-  glow: string,
+  join: string,
   background: string[],
 ): Palette5 => ({
   hypha,
   tip,
   nucleus,
-  glow,
+  join,
   background,
 });
 

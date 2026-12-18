@@ -106,16 +106,17 @@ It returns a handle; keep it (`const music = attachMusic(…)`) to use it. `musi
 
 ### Growth
 
-| Option          | Type    | Range    | Default           | Live | What it does                                                                                                                                      |
-| --------------- | ------- | -------- | ----------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `instant`       | boolean |          | `false`           | no   | `true` shows the threads fully grown at once, and the dots flow in from the start. It costs a short pause on load, about 0.1 s on a large screen. |
-| `growth`        | number  | 0–1      | `0.5`             | yes  | How fast the threads grow, from a slow creep (0) to fast (1).                                                                                     |
-| `tipSpeed`      | number  | 4 and up | from `growth`: 90 | yes  | The growth speed in pixels per second (at `scale` 1). Overrides `growth`.                                                                         |
-| `branching`     | number  | 0–1      | `0.35`            | yes  | How bushy it gets, from no side branches (0) to many (1).                                                                                         |
-| `branchSpacing` | number  | 4 and up | from `branching`  | yes  | Pixels between side branches (at `scale` 1); smaller is bushier. Overrides `branching`.                                                           |
-| `branchAngle`   | number  | 30–90    | from `branching`  | yes  | The angle side branches grow out at, in degrees; 90 is straight out to the side. Overrides `branching`.                                           |
-| `fusion`        | number  | 0–1      | `0.5`             | yes  | What a thread does when it meets another: cross over it (0) or join it and close a loop (1). Joins glow. Changes only meetings to come.           |
-| `renewal`       | number  | 0–1      | `0`               | yes  | How fast old side branches fade away and grow back, as in a living fungus. 0 keeps everything.                                                    |
+| Option          | Type    | Range    | Default           | Live | What it does                                                                                                                                          |
+| --------------- | ------- | -------- | ----------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instant`       | boolean |          | `false`           | no   | `true` shows the threads fully grown at once, instead of growing out before your eyes. It costs a short pause on load, about 0.1 s on a large screen. |
+| `instantNuclei` | boolean |          | `false`           | no   | With `instant`: `true` puts the dots in place at once too. `false` lets them stream out from the start, filling the threads within about 10 seconds.  |
+| `growth`        | number  | 0–1      | `0.5`             | yes  | How fast the threads grow, from a slow creep (0) to fast (1).                                                                                         |
+| `tipSpeed`      | number  | 4 and up | from `growth`: 90 | yes  | The growth speed in pixels per second (at `scale` 1). Overrides `growth`.                                                                             |
+| `branching`     | number  | 0–1      | `0.35`            | yes  | How bushy it gets, from no side branches (0) to many (1).                                                                                             |
+| `branchSpacing` | number  | 4 and up | from `branching`  | yes  | Pixels between side branches (at `scale` 1); smaller is bushier. Overrides `branching`.                                                               |
+| `branchAngle`   | number  | 30–90    | from `branching`  | yes  | The angle side branches grow out at, in degrees; 90 is straight out to the side. Overrides `branching`.                                               |
+| `joins`         | number  | 0–1      | `0.5`             | yes  | What a thread does when it meets another: cross over it (0) or join it and close a loop (1). Joins glow. Changes only meetings to come.               |
+| `renewal`       | number  | 0–1      | `0`               | yes  | How fast old side branches fade away and grow back, as in a living fungus. 0 keeps everything.                                                        |
 
 ### Dots and motion
 
@@ -128,14 +129,14 @@ It returns a handle; keep it (`const music = attachMusic(…)`) to use it. `musi
 
 ### Look
 
-| Option         | Type                           | Range    | Default      | Live | What it does                                                                                                                                                      |
-| -------------- | ------------------------------ | -------- | ------------ | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `theme`        | `'cyan'`, `'green'`            |          | `'cyan'`     | yes  | The color of the dots and the background. The threads stay red unless you set `colors`.                                                                           |
-| `colors`       | object                         |          | from `theme` | yes  | Your own colors, see [Your own theme](#your-own-theme).                                                                                                           |
-| `ground`       | `'glow'`, `'lamp'`, `'trails'` |          | `'glow'`     | yes  | The pattern a background of 2–4 colors makes: `'glow'` a wide, softly drifting light; `'lamp'` a pool of light over dark grime; `'trails'` faint dark root paths. |
-| `groundMotion` | number                         | 0–20     | `5`          | yes  | How fast that background drifts: 0 holds it still, 5 is slow, 20 races.                                                                                           |
-| `zoom`         | number                         | 1–8      | `1`          | yes  | Magnifies the picture and keeps it sharp.                                                                                                                         |
-| `focus`        | `[x, y]`                       | 0–1 each | `[0.5, 0.5]` | yes  | The point the zoom centres on, counted like `from`. Near the edges the view stops at the edge.                                                                    |
+| Option              | Type                           | Range    | Default      | Live | What it does                                                                                                                                                      |
+| ------------------- | ------------------------------ | -------- | ------------ | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `theme`             | `'cyan'`, `'green'`            |          | `'cyan'`     | yes  | The color of the dots and the background. The threads stay red unless you set `colors`.                                                                           |
+| `colors`            | object                         |          | from `theme` | yes  | Your own colors, see [Your own theme](#your-own-theme).                                                                                                           |
+| `backgroundPattern` | `'glow'`, `'lamp'`, `'trails'` |          | `'glow'`     | yes  | The pattern a background of 2–4 colors makes: `'glow'` a wide, softly drifting light; `'lamp'` a pool of light over dark grime; `'trails'` faint dark root paths. |
+| `backgroundMotion`  | number                         | 0–20     | `5`          | yes  | How fast that background drifts: 0 holds it still, 5 is slow, 20 races.                                                                                           |
+| `zoom`              | number                         | 1–8      | `1`          | yes  | Magnifies the picture and keeps it sharp.                                                                                                                         |
+| `focus`             | `[x, y]`                       | 0–1 each | `[0.5, 0.5]` | yes  | The point the zoom centres on, counted like `from`. Near the edges the view stops at the edge.                                                                    |
 
 Values outside a range are clamped to it, and values of the wrong type fall back to the default. A `seed` is wrapped into its range; a `scale` of 0 or less means 1.
 
@@ -150,13 +151,13 @@ createMycelium(document.getElementById('hero'), {
     border: '#000000', // the dark outline of each thread and its faint halo
     tip: '#ff7a1a', // the growing ends
     nucleus: '#ffe0b0', // the dots streaming through, and bursts
-    glow: '#ffb04a', // the glow where threads join
+    join: '#ffb04a', // the glow where threads join
     background: ['#0a0605', '#2a1410', '#3f1f14'], // behind it all
   },
 });
 ```
 
-`background` is a list of 1 to 4 colors. One color is a plain background; `['transparent']` lets your page show through, which suits dark pages (the glows add light, so they fade out on light ones). Two to four colors, darkest first, make a background that drifts slowly behind the network (see `ground`). The other colors should be opaque. `border` is black unless you set it; on a light page, pick something close to your background.
+`background` is a list of 1 to 4 colors. One color is a plain background; `['transparent']` lets your page show through, which suits dark pages (the glows add light, so they fade out on light ones). Two to four colors, darkest first, make a background that drifts slowly behind the network (see `backgroundPattern`). The other colors should be opaque. `border` is black unless you set it; on a light page, pick something close to your background.
 
 ## API
 

@@ -306,7 +306,7 @@ export function createPanel(
         min: String(f.min),
         max: String(f.max),
         step: String(f.step),
-        placeholder: f.key === 'groundMotion' ? 'none' : 'auto',
+        placeholder: f.key === 'backgroundMotion' ? 'none' : 'auto',
         ariaLabel: `${name} value`,
       });
       let shown = '';
@@ -357,7 +357,7 @@ export function createPanel(
         const x = cur(v) as number | undefined;
         shown = x === undefined ? '' : String(x);
         // Background motion at 0 reads "none", its placeholder
-        if (f.key === 'groundMotion' && x === 0) shown = '';
+        if (f.key === 'backgroundMotion' && x === 0) shown = '';
         n.value = shown;
         s.value = String(x ?? f.min);
         fill(s);
@@ -365,7 +365,7 @@ export function createPanel(
           'aria-valuetext',
           x === undefined
             ? 'auto'
-            : f.key === 'groundMotion' && x === 0
+            : f.key === 'backgroundMotion' && x === 0
               ? 'none'
               : `${x}${unit && ` ${unit}`}`,
         );
@@ -539,7 +539,7 @@ export function createPanel(
       f.key !== 'autoBursts' &&
       f.key !== 'grows' &&
       f.key !== 'targets' &&
-      f.key !== 'ground' &&
+      f.key !== 'backgroundPattern' &&
       f.key !== 'colors.background'
     )
       rows.push(f.kind === 'color' ? makeSwatch(f) : makeRow(f));
@@ -665,7 +665,7 @@ export function createPanel(
   rows.push({ f: bgField, el: bgColorsRow, sync: syncBg });
 
   // Background pattern: how 2–4 colors are laid out and move
-  const groundField = byField('ground');
+  const groundField = byField('backgroundPattern');
   const [styleHead, styleNote] = help(
     'help-ground',
     'Background pattern',
@@ -673,10 +673,10 @@ export function createPanel(
     'Default Glow',
   );
   const [bgSeg, bgRadios] = seg(
-    'ground',
+    'backgroundPattern',
     'Background pattern',
     ['glow', 'lamp', 'trails'],
-    (m) => emit('ground', m === 'glow' ? undefined : m, true),
+    (m) => emit('backgroundPattern', m === 'glow' ? undefined : m, true),
     ['Glow', 'Lamp', 'Trails'],
   );
   const styleRow = h(
@@ -686,12 +686,13 @@ export function createPanel(
     bgSeg,
     styleNote,
   );
-  styleRow.dataset.key = 'ground';
+  styleRow.dataset.key = 'backgroundPattern';
   rows.push({
     f: groundField,
     el: styleRow,
     sync(v) {
-      for (const r of bgRadios) r.checked = r.value === (v.ground ?? 'glow');
+      for (const r of bgRadios)
+        r.checked = r.value === (v.backgroundPattern ?? 'glow');
     },
   });
 
@@ -1179,8 +1180,8 @@ export function createPanel(
         f.key === 'autoBursts' ||
         f.key === 'grows' ||
         f.key === 'targets' ||
-        f.key === 'ground' ||
-        f.key === 'groundMotion'
+        f.key === 'backgroundPattern' ||
+        f.key === 'backgroundMotion'
       )
         continue;
       const e = byKey(f.key);
@@ -1200,7 +1201,7 @@ export function createPanel(
       mine.push(e);
       if (f.key === 'theme') {
         // everything about the background follows the color pickers
-        const motion = byKey('groundMotion');
+        const motion = byKey('backgroundMotion');
         d.append(colorsRow, bgColorsRow, styleRow, motion);
         mine.push(colorsRow, bgColorsRow, styleRow, motion);
       }
@@ -1218,7 +1219,7 @@ export function createPanel(
         (mode === 'inward' && r.f.key === 'from') ||
         (radial &&
           (r.f.key === 'to' || (r.f.key === 'spread' && !dragSpread))) ||
-        ((r.f.key === 'ground' || r.f.key === 'groundMotion') &&
+        ((r.f.key === 'backgroundPattern' || r.f.key === 'backgroundMotion') &&
           bgColors(lastV).length < 2);
     tSeg.hidden = mode !== 'inward';
     colorsRow.hidden = swatches.every((e) => e.hidden);

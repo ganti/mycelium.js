@@ -168,13 +168,17 @@ describe('options', () => {
       groundMotion: 5,
     });
     expect(
-      resolveOptions({ ground: 'lamp', groundMotion: 99 }, 1),
+      resolveOptions({ backgroundPattern: 'lamp', backgroundMotion: 99 }, 1),
     ).toMatchObject({
       ground: 'lamp',
       groundMotion: 20,
     });
-    expect(resolveOptions({ ground: 'bogus' as never }, 1).ground).toBe('glow');
-    expect(resolveOptions({ ground: 'trails' }, 1).ground).toBe('trails');
+    expect(
+      resolveOptions({ backgroundPattern: 'bogus' as never }, 1).ground,
+    ).toBe('glow');
+    expect(resolveOptions({ backgroundPattern: 'trails' }, 1).ground).toBe(
+      'trails',
+    );
   });
   it('floors tipSpeed and branchSpacing at one segment (4 px) before scale', () => {
     for (const v of [0, -10, 3])
@@ -225,16 +229,16 @@ describe('options', () => {
       background: ['#060805', '#141a0f', '#202918'],
     });
   });
-  it('derives 4 opaque glow shades from colors.glow', () => {
-    const g = resolveOptions({ colors: { glow: '#3080ff' } }, 1).palette.glow;
+  it('derives 4 opaque glow shades from colors.join', () => {
+    const g = resolveOptions({ colors: { join: '#3080ff' } }, 1).palette.glow;
     expect(g).toHaveLength(4);
     expect(new Set(g).size).toBe(4);
     for (const s of g)
       expect(s).not.toMatch(/rgba|hsla|transparent|\/|#[0-9a-f]{8}\b/i);
     expect(g).not.toEqual(resolveOptions({}, 1).palette.glow);
   });
-  it('keeps the default glow when colors.glow is unset or empty', () => {
-    expect(resolveOptions({ colors: { glow: '' } }, 1).palette.glow).toEqual(
+  it('keeps the default glow when colors.join is unset or empty', () => {
+    expect(resolveOptions({ colors: { join: '' } }, 1).palette.glow).toEqual(
       resolveOptions({}, 1).palette.glow,
     );
   });

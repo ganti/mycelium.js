@@ -38,8 +38,8 @@ describe('toOptions', () => {
       seed: 7,
       theme: 'cyan',
       colors: { background: BASE.cyan.background },
-      ground: 'glow',
-      groundMotion: 5,
+      backgroundPattern: 'glow',
+      backgroundMotion: 5,
       fps: 40,
       from: [0.5, 0.5],
       to: [0.5, 0],
@@ -48,7 +48,7 @@ describe('toOptions', () => {
       scale: 1,
       growth: 0.1,
       branching: 0.3,
-      fusion: 0.5,
+      joins: 0.5,
       renewal: 0,
       density: 0.7,
       drift: false,
@@ -80,8 +80,8 @@ describe('toOptions', () => {
     const o = toOptions({ seed: 7, theme: exp });
     expect(o.theme).toBe('cyan');
     expect(o.colors).toEqual(EXTRA[exp]);
-    const p = toOptions({ seed: 7, theme: exp, 'colors.glow': '#123456' });
-    expect(p.colors).toEqual({ ...EXTRA[exp], glow: '#123456' });
+    const p = toOptions({ seed: 7, theme: exp, 'colors.join': '#123456' });
+    expect(p.colors).toEqual({ ...EXTRA[exp], join: '#123456' });
   });
   it('the background: the theme ground or the set colors; one is plain, none transparent', () => {
     const bg = (x: Values) => toOptions({ seed: 7, ...x }).colors?.background;
@@ -92,14 +92,16 @@ describe('toOptions', () => {
     ]);
     expect(bg({ 'colors.background': '#333333' })).toEqual(['#333333']);
     expect(bg({ 'colors.background': 'transparent' })).toEqual(['transparent']);
-    expect(toOptions({ seed: 7, ground: 'lamp' }).ground).toBe('lamp');
-    expect(toOptions({ seed: 7 }).ground).toBe('glow');
+    expect(
+      toOptions({ seed: 7, backgroundPattern: 'lamp' }).backgroundPattern,
+    ).toBe('lamp');
+    expect(toOptions({ seed: 7 }).backgroundPattern).toBe('glow');
   });
   it('reads a background list of 1–4 colors from the link', () => {
     const d = (s: string) =>
-      decodeHash(`seed=1&colors.background=${encodeURIComponent(s)}`)[
-        'colors.background'
-      ];
+      decodeHash(
+        `seed=1&colors.background=${encodeURIComponent(s)}`,
+      )['colors.background'];
     expect(d('#111111')).toBe('#111111');
     expect(d('#111111,#222222,#333333,#444444')).toBe(
       '#111111,#222222,#333333,#444444',
@@ -183,13 +185,13 @@ describe('hash', () => {
       from: [0.5, 1] as [number, number],
       zoom: 2,
       focus: [0.3, 0.6] as [number, number],
-      'colors.glow': '#ff8800',
+      'colors.join': '#ff8800',
     };
     const h = encodeHash(v);
     expect(decodeHash(h)).toEqual(v);
     expect(h).toContain('seed=48213');
     expect(h).toMatch(/from=0\.5(%2C|,)1/);
-    expect(h).toContain('colors.glow=%23ff8800');
+    expect(h).toContain('colors.join=%23ff8800');
   });
   it('rounds to 3 decimals', () => {
     expect(encodeHash({ seed: 1, growth: 0.07000000000000006 })).toContain(
@@ -340,15 +342,15 @@ describe('sidebar F field table', () => {
     expect(tierFor({})).toBe(0);
     expect(tierFor({ seed: 1 })).toBe(0); // the seed is always there
     expect(tierFor({ tipSpeed: 80 })).toBe(2);
-    expect(tierFor({ fusion: 0.2, zoom: 2 })).toBe(1);
+    expect(tierFor({ joins: 0.2, zoom: 2 })).toBe(1);
     // the background sits in the Colors palette, from Advanced
     expect(tierFor({ 'colors.background': '#ffffff' })).toBe(1);
-    expect(tierFor({ ground: 'plain' })).toBe(1);
+    expect(tierFor({ backgroundPattern: 'plain' })).toBe(1);
   });
   it('relabels the clashing names', () => {
-    expect(by('fusion')?.label).toBe('Joins');
+    expect(by('joins')?.label).toBe('Joins');
     expect(by('growth')?.label).toBe('Growth speed');
-    expect(by('colors.glow')?.label).toBe('Join color');
+    expect(by('colors.join')?.label).toBe('Join color');
     expect(by('colors.hypha')?.label).toBe('Thread color');
   });
   it('orders Growth in sections', () => {
@@ -368,7 +370,7 @@ describe('sidebar F field table', () => {
       ['branching', 'Branches'],
       ['branchSpacing', 'Branches'],
       ['branchAngle', 'Branches'],
-      ['fusion', 'Branches'],
+      ['joins', 'Branches'],
       ['renewal', 'Branches'],
       ['seed', 'Seed & scale'],
       ['scale', 'Seed & scale'],
