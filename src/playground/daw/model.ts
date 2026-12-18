@@ -104,7 +104,7 @@ export const beatsText = (v: number) =>
     ? `${v / 4} bar${v === 4 ? '' : 's'}`
     : `${v} beat${v === 1 ? '' : 's'}`;
 
-// key, label, min, max, step, format
+// key, label, min, max, step, format, mark interval
 export type Knob = [
   string,
   string,
@@ -112,6 +112,7 @@ export type Knob = [
   number,
   number,
   (v: number) => string,
+  marks?: number,
 ];
 export const RULES: Record<
   Rule,

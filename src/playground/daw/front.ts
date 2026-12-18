@@ -77,11 +77,36 @@ const grid = (depth: number) =>
 const screen = (depth: number, k: number, pulse = false) =>
   `<div class="lane" style="padding-right:${10 - 4 * depth}px"><div class="screen"><canvas data-l="${k}"></canvas>${pulse ? '<i class="hp" hidden></i>' : ''}<i class="ph"></i></div></div>`;
 
+/** Integer value after dragging u turns (up positive) from v0; each multiple of marks takes 3 travel units, others 1. */
+export function detentDrag(
+  v0: number,
+  u: number,
+  min: number,
+  max: number,
+  marks: number,
+): number {
+  const w = (v: number) => (v % marks === 0 ? 3 : 1);
+  let total = 0;
+  let before = 0;
+  const s = Math.max(min, Math.min(max, Math.round(v0)));
+  for (let v = min; v <= max; v++) {
+    if (v === s) before = total;
+    total += w(v);
+  }
+  const p = Math.max(0, before + w(s) / 2 + u * total);
+  let acc = 0;
+  for (let v = min; v < max; v++) {
+    acc += w(v);
+    if (p < acc) return v;
+  }
+  return max;
+}
+
 /** A drag-up/down knob in today's korg style. */
 export function knob(
   k: HTMLElement,
   label: string,
-  [min, max, step]: [number, number, number],
+  [min, max, step, marks]: [number, number, number, number?],
   fmt: (v: number) => string,
   get: () => number,
   put: (v: number) => void,
@@ -89,9 +114,13 @@ export function knob(
 ): () => void {
   k.classList.add('knob');
   k.title = `${label}: drag up or down (shift = fine)`;
+  const ticks: number[] = [];
+  if (marks)
+    for (let m = Math.ceil(min / marks) * marks; m <= max; m += marks)
+      ticks.push((m - min) / (max - min));
   const paint = () => {
     const v = get();
-    k.innerHTML = `${korg((v - min) / (max - min), size, true)}<span class="kl">${label}</span><span class="kv">${fmt(v)}</span>`;
+    k.innerHTML = `${korg((v - min) / (max - min), size, true, undefined, ticks)}<span class="kl">${label}</span><span class="kv">${fmt(v)}</span>`;
   };
   paint();
   k.addEventListener('pointerdown', (e) => {
@@ -101,9 +130,12 @@ export function knob(
     const y0 = e.clientY;
     const v0 = get();
     const mv = (ev: PointerEvent) => {
-      let v =
-        v0 + ((y0 - ev.clientY) / 150) * (max - min) * (ev.shiftKey ? 0.2 : 1);
-      v = Math.round(Math.max(min, Math.min(max, v)) / step) * step;
+      const u = ((y0 - ev.clientY) / 150) * (ev.shiftKey ? 0.2 : 1);
+      const v = marks
+        ? detentDrag(v0, u, min, max, marks)
+        : Math.round(
+            Math.max(min, Math.min(max, v0 + u * (max - min))) / step,
+          ) * step;
       if (v === get()) return;
       put(v);
       paint();
@@ -390,16 +422,16 @@ export function createFront(ctx: FrontCtx): Front {
       const P = () =>
         ctx.cfg().triggers[i] as unknown as Record<string, number>;
       if (row)
-        for (const [key, label, min, max, step, fmt] of RULES[d.t.rule].knobs(
-          sigById(d.t.source),
-        )) {
+        for (const [key, label, min, max, step, fmt, marks] of RULES[
+          d.t.rule
+        ].knobs(sigById(d.t.source))) {
           const k = document.createElement('div');
           if (key === 'omin') k.className = 'orange';
           paints.push(
             knob(
               k,
               label,
-              [min, max, step],
+              [min, max, step, marks],
               fmt,
               () => P()[key],
               (v) =>

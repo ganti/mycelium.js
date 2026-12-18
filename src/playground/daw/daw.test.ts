@@ -13,7 +13,7 @@ import {
 } from '../../audio/index';
 import { createDaw } from './daw';
 import { drawLane } from './draw';
-import { createFront } from './front';
+import { createFront, detentDrag, knob } from './front';
 import { beatsText, gapText, RULES, SIGNALS, swapOutput } from './model';
 import { createOutputs, drumStep, evenRows, padJack } from './outputs';
 
@@ -1904,5 +1904,53 @@ describe('BPM nixie tubes', () => {
     a = { ...A1 };
     front.live(1, false);
     expect(pos()).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe('knob catch', () => {
+  it('a small drag stays on a mark and pulls a neighbour onto it', () => {
+    expect(detentDrag(8, 0.02, 1, 32, 4)).toBe(8);
+    expect(detentDrag(7, 0.02, 1, 32, 4)).toBe(8);
+  });
+  it('a full turn spans the range', () => {
+    expect(detentDrag(1, 1, 1, 32, 4)).toBe(32);
+    expect(detentDrag(32, -1, 1, 32, 4)).toBe(1);
+  });
+  it('every value is reachable at the Shift rate, and a mark holds about 3× as long', () => {
+    const n = new Map<number, number>();
+    for (let u = 0; u <= 1; u += 0.2 / 1500) {
+      const v = detentDrag(1, u, 1, 32, 4);
+      n.set(v, (n.get(v) ?? 0) + 1);
+    }
+    expect(n.size).toBe(32);
+    const r = (n.get(8) ?? 0) / (n.get(7) ?? 1);
+    expect(r).toBeGreaterThan(2.5);
+    expect(r).toBeLessThan(3.5);
+  });
+  it('a value past the range starts from the nearer end', () => {
+    expect(detentDrag(64, -0.001, 1, 32, 4)).toBe(32);
+    expect(detentDrag(0, 0.001, 1, 32, 4)).toBe(1);
+  });
+  it('a knob with marks draws one per multiple; a plain knob none', () => {
+    const k = document.createElement('div');
+    knob(
+      k,
+      'Every',
+      [1, 32, 1, 4],
+      String,
+      () => 4,
+      () => {},
+    );
+    expect(k.querySelectorAll('.mk').length).toBe(8);
+    const p = document.createElement('div');
+    knob(
+      p,
+      'Lo',
+      [0, 1, 0.01],
+      String,
+      () => 0.5,
+      () => {},
+    );
+    expect(p.querySelectorAll('.mk').length).toBe(0);
   });
 });
