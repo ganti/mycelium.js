@@ -12,7 +12,7 @@ const frame = (mode: GroundMode, rgb: number[], seed: number, t: number) => {
 describe('ground', () => {
   it('stays inside the colors it is given, opaque', () => {
     const rgb = [10, 20, 30, 200, 120, 60];
-    for (const mode of ['glow', 'lamp'] as const) {
+    for (const mode of ['glow', 'lamp', 'trails'] as const) {
       const px = frame(mode, rgb, 1, 5);
       for (let i = 0; i < px.length; i += 4) {
         expect(px[i]).toBeGreaterThanOrEqual(10);
@@ -42,7 +42,7 @@ describe('ground', () => {
 
   it('a seed and a time always give the same ground; time and seed move it', () => {
     const rgb = [0, 0, 0, 255, 255, 255];
-    for (const mode of ['glow', 'lamp'] as const) {
+    for (const mode of ['glow', 'lamp', 'trails'] as const) {
       const a = frame(mode, rgb, 7, 12);
       expect(frame(mode, rgb, 7, 12)).toEqual(a);
       expect(frame(mode, rgb, 7, 30)).not.toEqual(a);

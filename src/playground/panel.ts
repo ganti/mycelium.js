@@ -662,15 +662,15 @@ export function createPanel(
   const [styleHead, styleNote] = help(
     'help-ground',
     'Background pattern',
-    'How 2–4 background colors are laid out, from deep to light. Glow is a soft, wide light drifting over the whole picture; Lamp is a small pool of light sliding over a dark, grimy ground. One color is a plain background, none a transparent one.',
+    'How 2–4 background colors are laid out, from deep to light. Glow is a soft, wide light drifting over the whole picture; Lamp is a small pool of light sliding over a dark, grimy ground; Trails are faint dark paths through the earth, like old roots, slowly shifting. One color is a plain background, none a transparent one.',
     'Default Glow',
   );
   const [bgSeg, bgRadios] = seg(
     'ground',
     'Background pattern',
-    ['glow', 'lamp'],
+    ['glow', 'lamp', 'trails'],
     (m) => emit('ground', m === 'glow' ? undefined : m, true),
-    ['Glow', 'Lamp'],
+    ['Glow', 'Lamp', 'Trails'],
   );
   const styleRow = h(
     'div',
@@ -1073,7 +1073,7 @@ export function createPanel(
     {
       type: 'button',
       className: 'act rand',
-      title: 'Surprise me: a new seed, theme and shape',
+      title: 'Surprise me: a new seed, theme, background and shape',
       onclick: () => on.random(),
     },
     icon('die'),

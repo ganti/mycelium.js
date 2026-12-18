@@ -324,7 +324,7 @@ export function resolveOptions(
     scale,
     zoom: num(i.zoom, 1, 1, 8),
     focus: vec(i.focus, [0.5, 0.5]),
-    ground: i.ground === 'lamp' ? 'lamp' : 'glow',
+    ground: i.ground === 'lamp' || i.ground === 'trails' ? i.ground : 'glow',
     groundMotion: num(i.groundMotion, 5, 0, 20),
     palette: buildPalette(theme, colors),
     input: i,

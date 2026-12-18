@@ -174,6 +174,7 @@ describe('options', () => {
       groundMotion: 20,
     });
     expect(resolveOptions({ ground: 'bogus' as never }, 1).ground).toBe('glow');
+    expect(resolveOptions({ ground: 'trails' }, 1).ground).toBe('trails');
   });
   it('floors tipSpeed and branchSpacing at one segment (4 px) before scale', () => {
     for (const v of [0, -10, 3])

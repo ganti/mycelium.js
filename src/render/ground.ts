@@ -1,10 +1,14 @@
 /** A slowly moving ground behind the mycelium, drawn at a low resolution and scaled up. */
-export type GroundMode = 'glow' | 'lamp';
+export type GroundMode = 'glow' | 'lamp' | 'trails';
 
 /** Long side of the ground's bitmap: it is all soft shapes, so it needs no more. */
 export const GROUND_PX = 128;
 /** Grain over the ground, by mode (overlay opacity). */
-export const GRAIN: Record<GroundMode, number> = { glow: 0.2, lamp: 0.4 };
+export const GRAIN: Record<GroundMode, number> = {
+  glow: 0.2,
+  lamp: 0.4,
+  trails: 0.28,
+};
 
 export interface Ground {
   /** Fills `px` (RGBA, w × h, alpha 255) at ground time `t` (s). */
@@ -71,6 +75,15 @@ export function createGround(
   const ph = [0, 1, 2, 3].map((k) => 100 * hash(k, 7, 11, s));
 
   function field(u: number, v: number, t: number, asp: number): number {
+    if (mode === 'trails') {
+      // dark trails where the noise crosses its middle (a ridge), over a soft mottle
+      const n = fbm(u * 3.2 * asp, v * 3.2, t * 0.006 + ph[2], s, 3);
+      const r = 1 - Math.abs(2 * n - 1);
+      const r2 = r * r;
+      const r8 = r2 * r2 * r2 * r2;
+      const m = fbm(u * 2 * asp + 7, v * 2, t * 0.01 + ph[3], s + 8, 2);
+      return clamp01(0.2 + 0.55 * m - 0.45 * r8 * r2);
+    }
     if (mode === 'lamp') {
       const lx = 0.5 + 0.35 * Math.sin(t * 0.019 + ph[0]);
       const ly = 0.45 + 0.22 * Math.sin(t * 0.013 + ph[1]);
