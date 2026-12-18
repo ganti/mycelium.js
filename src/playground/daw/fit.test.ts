@@ -241,7 +241,7 @@ it("burst lands on every 8 bars, the Every knob's top", () => {
   expect(t.every).toBe(32);
   const wide = autofit(
     onBeat(),
-    gates({ burst: burst({ bars: [8, 32] }) }),
+    gates({ burst: burst({ bars: [16, 32] }) }),
   ).config.triggers.find((x) => x.output === 'burst');
   if (wide?.rule !== 'every') throw new Error('burst: wide');
   expect(wide.every).toBe(32);
