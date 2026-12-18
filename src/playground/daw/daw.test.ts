@@ -1675,16 +1675,35 @@ describe('gap knob label', () => {
 });
 
 describe('every knob', () => {
-  it('spans the library range and names whole bars as bars', () => {
+  it('counts beats from 1 to 32 with a mark every 4; offset 0 to 31', () => {
     const [every, offset] = RULES.every.knobs(SIGNALS[0]);
-    expect(every.slice(2, 4)).toEqual([1, 128]);
-    expect(offset.slice(2, 4)).toEqual([0, 127]);
-    expect(beatsText(1)).toBe('1 beat');
-    expect(beatsText(4)).toBe('1 bar');
-    expect(beatsText(6)).toBe('6 beats');
-    expect(beatsText(12)).toBe('3 bars');
-    expect(beatsText(14)).toBe('14 beats');
-    expect(beatsText(128)).toBe('32 bars');
+    expect(every.slice(2, 4)).toEqual([1, 32]);
+    expect(every[6]).toBe(4);
+    expect([1, 15, 32].map(every[5])).toEqual([
+      '1 beat',
+      '15 beats',
+      '32 beats',
+    ]);
+    expect(offset.slice(2, 4)).toEqual([0, 31]);
+  });
+  it('the rule label above keeps bars for whole bars', () => {
+    expect(beatsText(32)).toBe('8 bars');
+    expect(beatsText(15)).toBe('15 beats');
+  });
+  it('a value past the range stands at full and shows the real number', () => {
+    const k = document.createElement('div');
+    knob(
+      k,
+      'Every',
+      [1, 32, 1, 4],
+      RULES.every.knobs(SIGNALS[0])[0][5],
+      () => 64,
+      () => {},
+    );
+    expect(k.querySelector('.kk')?.getAttribute('style')).toContain(
+      '--a:135.0deg',
+    );
+    expect(k.querySelector('.kv')?.textContent).toBe('64 beats');
   });
 });
 

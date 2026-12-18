@@ -114,6 +114,8 @@ export type Knob = [
   (v: number) => string,
   marks?: number,
 ];
+/** The knob's top; the library accepts up to 128. */
+export const EVERY_MAX = 32;
 export const RULES: Record<
   Rule,
   { type: Kind; label: string; help: string; knobs: (s: Sig) => Knob[] }
@@ -123,8 +125,16 @@ export const RULES: Record<
     label: 'every N beats',
     help: 'a hit on every Nth beat',
     knobs: () => [
-      ['every', 'Every', 1, 128, 1, beatsText],
-      ['offset', 'Offset', 0, 127, 1, (v) => `+${v}`],
+      [
+        'every',
+        'Every',
+        1,
+        EVERY_MAX,
+        1,
+        (v) => `${v} beat${v === 1 ? '' : 's'}`,
+        4,
+      ],
+      ['offset', 'Offset', 0, EVERY_MAX - 1, 1, (v) => `+${v}`],
     ],
   },
   onset: {

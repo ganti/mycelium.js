@@ -120,7 +120,7 @@ export function knob(
       ticks.push((m - min) / (max - min));
   const paint = () => {
     const v = get();
-    k.innerHTML = `${korg((v - min) / (max - min), size, true, undefined, ticks)}<span class="kl">${label}</span><span class="kv">${fmt(v)}</span>`;
+    k.innerHTML = `${korg(Math.max(0, Math.min(1, (v - min) / (max - min))), size, true, undefined, ticks)}<span class="kl">${label}</span><span class="kv">${fmt(v)}</span>`;
   };
   paint();
   k.addEventListener('pointerdown', (e) => {

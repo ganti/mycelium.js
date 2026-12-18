@@ -132,7 +132,7 @@ export const CHARACTERS: Characters = {
   gate: {
     burst: {
       sources: ['beats', 'onsets'],
-      bars: [8, 32],
+      bars: [8, 8],
       perMin: [1, 6],
       gap: [2, 2],
       offset: 'none',
