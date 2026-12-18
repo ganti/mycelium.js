@@ -63,8 +63,8 @@
       }
       #mpanel[hidden] { display: none; }
       #mp-main { display: flex; flex-direction: column; min-height: 0; }
-      /* the reset slot and the zoom buttons keep their place when hidden */
-      #mpanel [hidden]:not(.reset, .ib) { display: none !important; }
+      /* hidden wins over every row rule; the reset slot and the zoom buttons keep their place */
+      #mpanel#mpanel [hidden]:not(.reset, .ib) { display: none; }
       #mpanel svg {
         width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
         stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
