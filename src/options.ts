@@ -149,13 +149,13 @@ const THEMES: Record<
     stops: ['#2e608a', '#60a5cd', '#a1f5ff'],
     tints: ['#5fd4c8', '#7aa8ff'],
     burst: '#b7ffff',
-    background: ['#070504', '#160e09', '#2a1c12', '#46301c'], // umber
+    background: ['#070504', '#160e09', '#2a1c12', '#3c2918'], // umber
   },
   green: {
     stops: ['#178301', '#2eaf11', '#58f52a'],
     tints: ['#b8f03a', '#2ee59a'],
     burst: '#65eb23',
-    background: ['#060805', '#141a0f', '#26301c'], // moss
+    background: ['#060805', '#141a0f', '#202918'], // moss
   },
 };
 

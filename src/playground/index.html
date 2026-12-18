@@ -338,8 +338,12 @@
       #mpanel .sw input::-webkit-color-swatch-wrapper { padding: 0; }
       #mpanel .sw input::-webkit-color-swatch { border: 0; border-radius: 5px; }
       #mpanel .sw input::-moz-color-swatch { border: 0; border-radius: 5px; }
-      /* Background: Plain · Humus · Cellar, then its colors deep to light; adding and removing from Advanced */
-      #mpanel .bgrow > .seg > * { padding: 0 8px; }
+      /* Background: the palette's second line, Plain · Humus · Cellar, then its colors deep to light */
+      #mpanel .row > .bgbox { grid-column: 1 / -1; margin-top: 12px; }
+      #mpanel .bgline { display: grid; grid-template-columns: auto 18px minmax(0, 1fr); align-items: center; gap: 4px; }
+      #mpanel .bgline > .seg { justify-self: end; }
+      #mpanel .bgline > .reset[hidden] { display: inline-grid; visibility: hidden; }
+      #mpanel .bgline > .seg > * { padding: 0 8px; }
       #mpanel .bgstrip { margin-top: 8px; }
       #mpanel .bgstrip .sw { position: relative; }
       #mpanel .bgdel {

@@ -484,7 +484,7 @@ export function createPanel(
         sync(v);
         const set = f.key in v && f.key !== 'seed';
         el.classList.toggle('set', set);
-        reset.hidden = !set;
+        reset.hidden = !set || f.key === 'theme';
         by = overriddenBy(f.key, v);
         const names = by.map(nameOf);
         el.classList.toggle('overridden', by.length > 0);
@@ -546,14 +546,8 @@ export function createPanel(
   const swatches = rows
     .filter((r) => r.f.kind === 'color' && r.f.key !== 'colors.background')
     .map((r) => r.el);
-  // Background: Plain · Humus · Cellar, then its colors: one for Plain, 2–4 (deep to light) for a ground
+  // Background: the Colors palette's second line, Plain · Humus · Cellar, then one color or 2–4 (deep to light)
   const bgField = byField('colors.background');
-  const [bgHead, bgNote] = help(
-    'help-background',
-    'Background',
-    bgField.help,
-    'Default from theme',
-  );
   const bgReset = h(
     'button',
     {
@@ -603,12 +597,15 @@ export function createPanel(
   let bgShape = '';
   const bgRow = h(
     'div',
-    { className: 'row bgrow' },
-    bgHead,
-    bgSeg,
-    bgReset,
+    { className: 'bgbox' },
+    h(
+      'div',
+      { className: 'bgline' },
+      h('span', { className: 'cap', textContent: 'background' }),
+      bgReset,
+      bgSeg,
+    ),
     bgStrip,
-    bgNote,
   );
   bgRow.dataset.key = 'background';
   const hex = (c: string) => (c === 'transparent' ? '#000000' : c);
@@ -669,7 +666,7 @@ export function createPanel(
   const [cHead, cPop] = help(
     'help-colors',
     'Colors',
-    'Change single colors of the theme: the threads, their growing tips, the dots streaming inside, and the glow where threads join. Picking a theme resets them.',
+    'Change single colors of the theme: the threads, their growing tips, the dots streaming inside, the glow where threads join, and the background. A Plain background is one color; Humus, a soft light wandering over the earth, and Cellar, a lamp over grimy ground, use 2–4 colors from deep to light and drift slowly. Picking a theme resets them.',
     'Default from theme',
   );
   const colorsRow = h(
@@ -677,6 +674,7 @@ export function createPanel(
     { className: 'row colors' },
     cHead,
     h('div', { className: 'strip' }, ...swatches),
+    bgRow,
     cPop,
   );
   colorsRow.dataset.key = 'colors';
@@ -1139,6 +1137,10 @@ export function createPanel(
       mine.push(gatebar);
     }
     if (g === 'shape') d.append(growsEl);
+    if (g === 'look') {
+      d.append(zoomRow);
+      mine.push(zoomRow);
+    }
     for (const f of FIELDS) {
       if (
         f.group !== g ||
@@ -1166,14 +1168,11 @@ export function createPanel(
       d.append(e);
       mine.push(e);
       if (f.key === 'theme') {
+        // everything about the background follows the color pickers
         const motion = byKey('groundMotion');
-        d.append(bgRow, motion, colorsRow);
-        mine.push(bgRow, motion, colorsRow);
+        d.append(colorsRow, motion);
+        mine.push(colorsRow, motion);
       }
-    }
-    if (g === 'look') {
-      d.append(zoomRow);
-      mine.push(zoomRow);
     }
     body.append(d);
     groupEls.push({ el: d, rows: mine });

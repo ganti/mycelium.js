@@ -135,7 +135,7 @@ describe('options', () => {
     expect(p).toMatchObject({
       hyphaRim: '#a50f30',
       tip: '#ff2a55',
-      background: ['#070504', '#160e09', '#2a1c12', '#46301c'],
+      background: ['#070504', '#160e09', '#2a1c12', '#3c2918'],
     });
   });
   it('background is a list of 1–4 colors, else the theme ground', () => {
@@ -152,7 +152,7 @@ describe('options', () => {
       [1],
       undefined,
     ])
-      expect(bg(b, 'green')).toEqual(['#060805', '#141a0f', '#26301c']);
+      expect(bg(b, 'green')).toEqual(['#060805', '#141a0f', '#202918']);
   });
   it('the tubes are shaded against the deepest background color', () => {
     const shade = (b: string[]) =>
@@ -217,11 +217,11 @@ describe('options', () => {
       hyphaRim: '#a50f30',
       tip: '#ff2a55',
       burst: '#b7ffff',
-      background: ['#070504', '#160e09', '#2a1c12', '#46301c'],
+      background: ['#070504', '#160e09', '#2a1c12', '#3c2918'],
     });
     expect(resolveOptions({ theme: 'green' }, 1).palette).toMatchObject({
       burst: '#65eb23',
-      background: ['#060805', '#141a0f', '#26301c'],
+      background: ['#060805', '#141a0f', '#202918'],
     });
   });
   it('derives 4 opaque glow shades from colors.glow', () => {

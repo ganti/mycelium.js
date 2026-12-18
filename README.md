@@ -112,7 +112,7 @@ createMycelium(document.getElementById('hero'), {
     tip: '#ff7a1a', // the growing tips
     nucleus: '#ffe0b0', // the nuclei streaming through
     glow: '#ffb04a', // where hyphae fuse
-    background: ['#0a0605', '#2a1410', '#4a2418'], // behind it all
+    background: ['#0a0605', '#2a1410', '#3f1f14'], // behind it all
   },
 });
 ```

@@ -5,12 +5,12 @@ export type Palette5 = Record<Exclude<ColorKey, 'background'>, string> & {
 };
 
 // ground families, deepest to lightest; several themes share one
-const UMBER = ['#070504', '#160e09', '#2a1c12', '#46301c'];
-const MOSS = ['#060805', '#141a0f', '#26301c'];
-const WALNUT = ['#0a0806', '#20170d', '#3d2c17'];
-const PEAT = ['#080508', '#1c0f19', '#33202c'];
-const ASH = ['#090908', '#1b1a18', '#34312c'];
-const CLAY = ['#0a0605', '#2a1410', '#4a2418'];
+const UMBER = ['#070504', '#160e09', '#2a1c12', '#3c2918'];
+const MOSS = ['#060805', '#141a0f', '#202918'];
+const WALNUT = ['#0a0806', '#20170d', '#342514'];
+const PEAT = ['#080508', '#1c0f19', '#2b1b25'];
+const ASH = ['#090908', '#1b1a18', '#2c2a25'];
+const CLAY = ['#0a0605', '#2a1410', '#3f1f14'];
 
 const p = (
   hypha: string,

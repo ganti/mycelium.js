@@ -145,16 +145,29 @@ describe('panel F structure', () => {
     p.setTier(2);
     expect(dot()).toEqual([false, false, false]);
   });
-  it('Background: Plain · Humus · Cellar, its colors, a row reset', () => {
-    const e = ev();
-    const p = createPanel({ seed: 1 }, e, 0);
-    const r = row(p, 'background');
-    expect(shown(r)).toBe(true);
-    expect(shown(row(p, 'colors'))).toBe(false);
-    expect((r.querySelector('button.lbl') as HTMLElement).textContent).toBe(
-      'Background',
+  it('Simple: Zoom, then Theme without a reset; the background is not on Simple', () => {
+    const p = createPanel({ seed: 1, theme: 'green' }, ev(), 0);
+    const look = p.el.querySelector('details[data-group=look]') as HTMLElement;
+    const keys = [...look.querySelectorAll(':scope > [data-key]')]
+      .filter((e) => shown(e as HTMLElement))
+      .map((e) => (e as HTMLElement).dataset.key);
+    expect(keys).toEqual(['zoom', 'theme']);
+    expect(shown(row(p, 'theme').querySelector('.reset') as HTMLElement)).toBe(
+      false,
     );
-    const reset = r.querySelector(':scope > .reset') as HTMLButtonElement;
+  });
+  it('Background: a second line in Colors, Plain · Humus · Cellar, its colors, a reset', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 1);
+    const look = p.el.querySelector('details[data-group=look]') as HTMLElement;
+    expect(
+      [...look.querySelectorAll(':scope > [data-key]')]
+        .filter((x) => shown(x as HTMLElement))
+        .map((x) => (x as HTMLElement).dataset.key),
+    ).toEqual(['zoom', 'theme', 'colors', 'groundMotion']);
+    const r = row(p, 'background');
+    expect(r.closest('[data-key=colors]')).not.toBeNull();
+    const reset = r.querySelector('.reset') as HTMLButtonElement;
     expect(reset.hidden).toBe(true);
     const inputs = () =>
       [...r.querySelectorAll('input[type=color]')] as HTMLInputElement[];
@@ -177,7 +190,6 @@ describe('panel F structure', () => {
     expect(inputs().map((x) => x.value)).toEqual([BASE.cyan.background[0]]);
     expect(shown(row(p, 'groundMotion'))).toBe(false);
     expect(reset.hidden).toBe(false);
-    expect(r.classList.contains('set')).toBe(true);
     reset.click();
     expect(e.change).toHaveBeenCalledWith('ground', undefined, true);
     expect(e.change).toHaveBeenLastCalledWith(

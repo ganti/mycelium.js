@@ -341,7 +341,9 @@ describe('sidebar F field table', () => {
     expect(tierFor({ seed: 1 })).toBe(0); // the seed is always there
     expect(tierFor({ tipSpeed: 80 })).toBe(2);
     expect(tierFor({ fusion: 0.2, zoom: 2 })).toBe(1);
-    expect(tierFor({ 'colors.background': '#ffffff' })).toBe(0);
+    // the background sits in the Colors palette, from Advanced
+    expect(tierFor({ 'colors.background': '#ffffff' })).toBe(1);
+    expect(tierFor({ ground: 'plain' })).toBe(1);
   });
   it('relabels the clashing names', () => {
     expect(by('fusion')?.label).toBe('Joins');
@@ -372,9 +374,9 @@ describe('sidebar F field table', () => {
   });
   it('moves Density to Modulation and sets the new tiers', () => {
     expect(by('density')?.group).toBe('modulation');
-    expect(
-      ['seed', 'spread', 'colors.background', 'tips'].map((k) => by(k)?.tier),
-    ).toEqual([0, 0, 0, 0]);
+    expect(['seed', 'spread', 'tips'].map((k) => by(k)?.tier)).toEqual([
+      0, 0, 0,
+    ]);
   });
   it('shows cyan as Classic', () => {
     expect(themeLabel('cyan')).toBe('Classic');
