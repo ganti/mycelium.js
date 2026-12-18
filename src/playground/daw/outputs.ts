@@ -81,6 +81,22 @@ function box(kind: string, gate: boolean, n: number): string {
   return `<div class="obox ${gate ? 'ogate' : 'ocv'}" data-out="${kind}" style="--n:${kind.length}" role="button" aria-label="Jump to the ${kind} trigger"><span class="k">${kind} <em>${tp}</em></span><div class="ofront">${front}</div><div class="orear">${rear}</div></div>`;
 }
 
+// the arrangement of n lamps in a w x h cell that leaves them biggest
+export function lampFit(
+  n: number,
+  w: number,
+  h: number,
+  gap = 6,
+): { mode: 'row' | 'col' | 'tri'; s: number } {
+  const opts: ['row' | 'col' | 'tri', number][] = [
+    ['row', (w - gap * (n - 1)) / n],
+    ['col', Math.min(w, (h - gap * (n - 1)) / n)],
+  ];
+  if (n === 3) opts.push(['tri', Math.min((w - gap) / 2, (h - gap) / 2)]);
+  const [mode, s] = opts.reduce((a, b) => (b[1] > a[1] ? b : a));
+  return { mode, s: Math.floor(s) };
+}
+
 export function createOutputs(
   el: HTMLElement,
   on: { jump(out: Trigger['output']): void },
@@ -136,6 +152,15 @@ export function createOutputs(
     },
     // the tube's gradient spans the whole tube
     measure() {
+      for (const c of bus.querySelectorAll<HTMLElement>('.ogates .ogate')) {
+        const L = c.querySelector<HTMLElement>('.lights');
+        const n = L?.children.length ?? 0;
+        if (!L || n < 2) continue;
+        const k = (c.querySelector('.k') as HTMLElement).offsetHeight;
+        const f = lampFit(n, c.clientWidth - 28, c.clientHeight - 16 - k - 10);
+        L.className = `lights ${f.mode}`;
+        L.style.setProperty('--ms', `${f.s}px`);
+      }
       for (const m of bus.querySelectorAll<HTMLElement>('.meter')) {
         if (!m.clientHeight) continue;
         m.style.setProperty('--len', `${m.clientHeight}px`);

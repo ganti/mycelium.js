@@ -15,7 +15,7 @@ import { createDaw } from './daw';
 import { drawLane } from './draw';
 import { createFront, detentDrag, knob } from './front';
 import { beatsText, gapText, RULES, SIGNALS, swapOutput } from './model';
-import { createOutputs, drumStep, padJack } from './outputs';
+import { createOutputs, drumStep, lampFit, padJack } from './outputs';
 
 // happy-dom has no 2D canvas
 vi.mock('../id3', () => ({ fallbackCover: () => '' }));
@@ -1987,4 +1987,38 @@ describe('knob catch', () => {
     );
     expect(p.querySelectorAll('.mk').length).toBe(0);
   });
+});
+
+describe('lampFit', () => {
+  it('two lamps in a tall cell stack', () => {
+    expect(lampFit(2, 72, 90)).toEqual({ mode: 'col', s: 42 });
+  });
+  it('three lamps go two over one when that is biggest', () => {
+    expect(lampFit(3, 72, 90)).toEqual({ mode: 'tri', s: 33 });
+  });
+  it('three lamps stack in a big cell', () => {
+    expect(lampFit(3, 72, 230)).toEqual({ mode: 'col', s: 72 });
+  });
+  it('a short cell keeps a row', () => {
+    expect(lampFit(3, 72, 44)).toEqual({ mode: 'row', s: 20 });
+  });
+});
+it("measure arranges a gate's three lamps to fit its cell", () => {
+  const el = document.createElement('div');
+  const o = createOutputs(el, { jump() {} });
+  o.build(
+    [0, 1, 2].map((i) => ({ i, t: { ...cross } })) as unknown as Parameters<
+      typeof o.build
+    >[0],
+  );
+  const cell = el.querySelector('.obox[data-out=burst]') as HTMLElement;
+  Object.defineProperty(cell, 'clientWidth', { value: 100 });
+  Object.defineProperty(cell, 'clientHeight', { value: 132 });
+  Object.defineProperty(cell.querySelector('.k'), 'offsetHeight', {
+    value: 16,
+  });
+  o.measure();
+  const l = cell.querySelector('.lights') as HTMLElement;
+  expect(l.className).toBe('lights tri');
+  expect(l.style.getPropertyValue('--ms')).toBe('33px');
 });

@@ -172,6 +172,20 @@
 #daw .app:not(.back) .ogate .jl {
   --s: var(--lamp);
 }
+#daw .app:not(.back) .ogate .lights:has(> :nth-child(2)) .jl {
+  --s: min(var(--ms, 30px), var(--lamp));
+}
+#daw .app:not(.back) .lights.col {
+  flex-direction: column;
+}
+#daw .app:not(.back) .lights.tri {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-items: center;
+}
+#daw .app:not(.back) .lights.tri > :last-child {
+  grid-column: 1 / -1;
+}
 #daw .ofront {
   flex: 1;
   display: flex;
