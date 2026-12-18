@@ -766,14 +766,15 @@ export function createPanel(
       // where the targets land is an indication only, from the seed
       const rnd = createRandom(Number(v.seed));
       const n = Number(v.tips ?? byField('tips').def);
-      for (let k = 0; k < n; k++) {
+      // at most the six edge spots, so the arrows stay readable
+      for (let k = 0; k < Math.min(n, 6); k++) {
         const t = [(0.15 + 0.7 * rnd()) * W, (0.15 + 0.7 * rnd()) * H];
         const ring = document.createElementNS(SVG, 'circle');
         ring.setAttribute('cx', String(Math.round(t[0])));
         ring.setAttribute('cy', String(Math.round(t[1])));
         ring.setAttribute('r', '5');
         arrows.append(ring);
-        arrow(SPOTS[k % 6], t, 2, 8, 1.4);
+        arrow(SPOTS[k], t, 2, 8, 1.4);
       }
     } else
       for (const s of SPOTS)
