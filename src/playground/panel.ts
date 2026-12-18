@@ -53,7 +53,7 @@ const GROUPS = [
 const TIERS = ['Simple', 'Advanced', 'Expert'];
 // two-way switches stored as 1 or unset: [off, on]
 const TOGGLES: Record<string, string[]> = {
-  instant: ['grow', 'instant'],
+  instantBranches: ['grow', 'instant'],
   instantNuclei: ['flow in', 'instant'],
 };
 const POS = [0, 0.5, 1];
@@ -279,7 +279,7 @@ export function createPanel(
     const [name, unit] = split(f.label);
     const id = `help-${f.key.replace('.', '-')}`;
     const cur = (v: Values) =>
-      f.key === 'to' ? toward(v) : f.key in v ? v[f.key] : f.def;
+      f.key === 'growTo' ? toward(v) : f.key in v ? v[f.key] : f.def;
     const [head, pop] = help(id, name, f.help, foot(f, unit));
     const el = h('div', { className: `row ${f.kind}` });
     el.dataset.key = f.key;
@@ -431,7 +431,7 @@ export function createPanel(
         s.value = shown;
       };
     } else {
-      // pos: x/y sliders for fine values (Expert), under the shared Start/Toward grid
+      // pos: x/y sliders for fine values (Expert), under the shared Grow from/Grow to grid
       const mk = (axis: string): HTMLInputElement =>
         slider({ ...f, min: 0, max: 1, step: 0.01 }, `${name} ${axis}`, () => [
           Number(sx.value),
@@ -725,13 +725,13 @@ export function createPanel(
       if (m === 'inward') put('grows', 'inward');
       else
         for (const k of ['grows', 'targets']) if (k in lastV) put(k, undefined);
-      if (m === 'radial') put('from', [0.5, 0.5]);
+      if (m === 'radial') put('growFrom', [0.5, 0.5]);
       else if (m === 'inward') {
-        put('to', [0.5, 0.5]);
+        put('growTo', [0.5, 0.5]);
         put('tips', 12); // from every side: more tips fill the frame
       } else {
-        put('from', [0, 1]);
-        put('to', [1, 0]);
+        put('growFrom', [0, 1]);
+        put('growTo', [1, 0]);
       }
       // toward and inward: back to the last spread below 1
       put('spread', m === 'radial' ? 1 : lastSpread);
@@ -740,7 +740,7 @@ export function createPanel(
   const growsEl = h('div', { className: 'row select grows' }, gSeg);
   growsEl.dataset.key = 'grows';
 
-  // One 3x3 grid for Start and Toward. Its buttons are not radios: a click sets the next point.
+  // One 3x3 grid for Grow from and Grow to. Its buttons are not radios: a click sets the next point.
   const CW = 48;
   const CH = 34;
   const W = CW * 3;
@@ -760,23 +760,23 @@ export function createPanel(
   const grid = h('div', {
     className: 'grid',
     role: 'group',
-    ariaLabel: 'Start and Toward',
+    ariaLabel: 'Grow from and Grow to',
   });
   const cells: [HTMLButtonElement, [number, number]][] = [];
   let focused = 0;
-  const pos = (k: 'from' | 'to') =>
-    k === 'to'
+  const pos = (k: 'growFrom' | 'growTo') =>
+    k === 'growTo'
       ? toward(lastV)
-      : ((lastV.from ?? byField(k).def) as [number, number]);
+      : ((lastV.growFrom ?? byField(k).def) as [number, number]);
   const clickCell = (c: [number, number]) => {
-    if (mode === 'radial') emit('from', c, true);
+    if (mode === 'radial') emit('growFrom', c, true);
     else if (mode === 'inward')
-      lastV.targets === 'random' ? on.newSeed() : emit('to', c, true);
+      lastV.targets === 'random' ? on.newSeed() : emit('growTo', c, true);
     else if (next === 'start') {
-      emit('from', c, true);
+      emit('growFrom', c, true);
       next = 'target';
     } else {
-      if (!same(pos('from'), c)) emit('to', c, true);
+      if (!same(pos('growFrom'), c)) emit('growTo', c, true);
       next = 'start';
     }
     labelGrid();
@@ -787,7 +787,7 @@ export function createPanel(
     grid.ariaLabel =
       mode === 'inward' && lastV.targets === 'random'
         ? 'New random targets'
-        : `Start and Toward, next: ${to ? 'Toward' : 'Start'}`;
+        : `Grow from and Grow to, next: ${to ? 'Grow to' : 'Grow from'}`;
   };
   for (const y of POS)
     for (const x of POS) {
@@ -850,8 +850,8 @@ export function createPanel(
   const placeEl = h('div', { className: 'row pick' }, grid);
   placeEl.dataset.key = 'place';
   function syncPlace(v: Values) {
-    const from = pos('from');
-    const to = pos('to');
+    const from = pos('growFrom');
+    const to = pos('growTo');
     const random = mode === 'inward' && v.targets === 'random';
     labelGrid();
     for (const [b, c] of cells) {
@@ -861,7 +861,7 @@ export function createPanel(
           ? same(to, c)
           : false;
       b.className = s ? 'start' : t ? 'to' : '';
-      b.ariaLabel = `${place(c[0], c[1])}${s ? ', Start' : t ? ', Toward' : ''}`;
+      b.ariaLabel = `${place(c[0], c[1])}${s ? ', Grow from' : t ? ', Grow to' : ''}`;
     }
     for (const r of tRadios) r.checked = (r.value === 'random') === random;
     arrows.replaceChildren();
@@ -1195,7 +1195,7 @@ export function createPanel(
         heads.push({ el: sh, rows: [] });
       }
       if (f.section) heads[heads.length - 1].rows.push(e);
-      if (f.key === 'from') {
+      if (f.key === 'growFrom') {
         d.append(placeEl);
         mine.push(placeEl);
         heads[heads.length - 1].rows.push(placeEl);
@@ -1218,15 +1218,15 @@ export function createPanel(
     for (const r of rows)
       r.el.hidden =
         r.f.tier > tier ||
-        ((r.f.key === 'from' || r.f.key === 'to') && tier < 2) ||
-        (mode === 'inward' && r.f.key === 'from') ||
-        (r.f.key === 'instantNuclei' && lastV.instant !== 1) ||
+        ((r.f.key === 'growFrom' || r.f.key === 'growTo') && tier < 2) ||
+        (mode === 'inward' && r.f.key === 'growFrom') ||
+        (r.f.key === 'instantNuclei' && lastV.instantBranches !== 1) ||
         // instant branches need no growth speed, unless renewal regrows branches
         ((r.f.key === 'growth' || r.f.key === 'tipSpeed') &&
-          lastV.instant === 1 &&
+          lastV.instantBranches === 1 &&
           !(Number(lastV.renewal) > 0)) ||
         (radial &&
-          (r.f.key === 'to' || (r.f.key === 'spread' && !dragSpread))) ||
+          (r.f.key === 'growTo' || (r.f.key === 'spread' && !dragSpread))) ||
         ((r.f.key === 'backgroundPattern' || r.f.key === 'backgroundMotion') &&
           bgColors(lastV).length < 2);
     tSeg.hidden = mode !== 'inward';

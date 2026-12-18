@@ -146,9 +146,9 @@ export const FIELDS: Field[] = [
     40,
   ),
   {
-    key: 'from',
-    label: 'Start',
-    help: 'Where the mycelium begins: x from 0 (left) to 1 (right), y from 0 (bottom) to 1 (top). Not used when it grows inward.',
+    key: 'growFrom',
+    label: 'Grow from',
+    help: 'Where the mycelium begins: x from 0 (left) to 1 (right), y from 0 (top) to 1 (bottom). Not used when it grows inward.',
     tier: 0,
     group: 'shape',
     section: 'Shape',
@@ -157,8 +157,8 @@ export const FIELDS: Field[] = [
     def: [0.5, 0.5],
   },
   {
-    key: 'to',
-    label: 'Toward',
+    key: 'growTo',
+    label: 'Grow to',
     help: 'The point the threads head for, like a fungus heading for food. They stop once they get close. Not used when it grows radial.',
     tier: 0,
     group: 'shape',
@@ -209,20 +209,20 @@ export const FIELDS: Field[] = [
     range(
       'tips',
       'Starting tips',
-      'How many threads set off, 1 to 12. More fill the space faster.',
+      'How many threads set off, 1 to 16. More fill the space faster.',
       0,
       'shape',
       false,
       1,
-      12,
+      16,
       1,
-      8,
+      5,
     ),
     'Shape',
   ),
   withSection(
     range(
-      'instant',
+      'instantBranches',
       'Instant branches',
       'Grow: the threads grow out before your eyes, at Growth speed. Instant: they are all there the moment the page opens, and Growth speed and Tip speed are hidden (with Renewal they stay, as they set how fast branches regrow).',
       2,
@@ -431,7 +431,7 @@ export const FIELDS: Field[] = [
     1,
     0,
   ),
-  // zoom and focus are not panel rows (the zoom row, wheel, click): kept for the hash and toOptions
+  // zoom and zoomFocus are not panel rows (the zoom row, wheel, click): kept for the hash and toOptions
   range(
     'zoom',
     'Zoom',
@@ -445,7 +445,7 @@ export const FIELDS: Field[] = [
     1,
   ),
   {
-    key: 'focus',
+    key: 'zoomFocus',
     label: 'Focus',
     help: 'The point the zoom centers on.',
     tier: 0,
@@ -466,9 +466,10 @@ const COLOR_KEYS: ColorKey[] = [
   'background',
 ];
 
-/** The Toward that grows: the playground's default is the top edge, but inward heads for the centre. */
+/** The Grow to that grows: the playground's default is the top edge, but inward heads for the centre. */
 export const toward = (v: Values): [number, number] =>
-  (v.to ?? (v.grows === 'inward' ? [0.5, 0.5] : BY_KEY.get('to')?.def)) as [
+  (v.growTo ??
+    (v.grows === 'inward' ? [0.5, 0.5] : BY_KEY.get('growTo')?.def)) as [
     number,
     number,
   ];
@@ -484,9 +485,9 @@ export function toOptions(v: Values): MyceliumOptions {
   }
   o.drift = o.drift === 1;
   o.autoBursts = o.autoBursts === 1;
-  o.instant = o.instant === 1;
+  o.instantBranches = o.instantBranches === 1;
   o.instantNuclei = o.instantNuclei === 1;
-  o.to = [...toward(v)];
+  o.growTo = [...toward(v)];
   o.seed = v.seed;
   const set: Record<string, string | string[]> = {};
   for (const k of COLOR_KEYS) {
@@ -495,7 +496,7 @@ export function toOptions(v: Values): MyceliumOptions {
   }
   const t = typeof v.theme === 'string' ? v.theme : 'cyan';
   const e = EXTRA[t];
-  o.theme = e ? 'cyan' : t;
+  o.theme = t;
   o.colors = { ...(e ?? {}), ...set, background: backgroundOf(v) };
   o.backgroundPattern =
     v.backgroundPattern === 'lamp' || v.backgroundPattern === 'trails'
