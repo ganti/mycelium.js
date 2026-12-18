@@ -2477,13 +2477,179 @@ describe('junctions', () => {
     expect(covers(strokes[1], 20, 5)).toBe(true);
   });
 
-  it.todo('bridge walls stop short of the host the over hypha fuses into');
-  it.todo('bridge walls start past the parent the over hypha buds from');
-  it.todo(
-    "bridge walls leave a bud's mouth open, whatever the bud's width or life",
-  );
-  it.todo("bridge walls leave a bud's mouth open at an oblique crossing");
-  it.todo('bridge walls stop short of a tube the over hypha runs into');
+  /** Grid points in [x0, x1] × [y0, y1] inside segment s's lumen, 0.05 px in, past neither end. */
+  const lumenPts = (
+    g: ReturnType<typeof graph>,
+    s: number,
+    [x0, x1, y0, y1]: number[],
+  ) => {
+    const ax = g.nodeX[g.segA[s]];
+    const ay = g.nodeY[g.segA[s]];
+    const ex = g.nodeX[g.segB[s]] - ax;
+    const ey = g.nodeY[g.segB[s]] - ay;
+    const l2 = ex * ex + ey * ey;
+    const hw = lumenOf(g, s).hw - 0.05;
+    const pts: number[][] = [];
+    for (let x = x0; x <= x1; x += 0.25)
+      for (let y = y0; y <= y1; y += 0.25) {
+        const t = ((x - ax) * ex + (y - ay) * ey) / l2;
+        if (t > 0 && t < 1 && toSeg(g, s, x, y) < hw) pts.push([x, y]);
+      }
+    return pts;
+  };
+  /** Asserts some points lie under the bridge's walls (reach + ow of the crossing) and all show a lumen. */
+  const open = (g: ReturnType<typeof graph>, pts: number[][]) => {
+    const r = bridgeReach(g as unknown as G, 0, WALL) + owOf(g, g.crossOver[0]);
+    expect(
+      pts.filter(([x, y]) => Math.hypot(x - g.crossX[0], y - g.crossY[0]) < r)
+        .length,
+    ).toBeGreaterThan(4);
+    for (const top of tops(g, pts)) expect(isLumen(top?.style)).toBe(true);
+  };
+
+  it("a bridge keeps the host's lumen open where the over hypha fuses into it", () => {
+    // hypha 1 runs down x = 40 and fuses into host hypha 0 (y = 100) through F, 11 → 1;
+    // hypha 2 (w = 6) crosses under it at y = 90, the host just past it
+    const nodes = [
+      [0, 100],
+      [40, 100],
+      [80, 100],
+    ];
+    for (let k = 8; k >= 0; k--) nodes.push([40, 97 - 4 * k]);
+    nodes.push([20, 90], [60, 90]);
+    const segs = [
+      [0, 1, 0, 10],
+      [1, 2, 0, 10],
+    ];
+    for (let k = 3; k < 11; k++) segs.push([k, k + 1, 1, 8]);
+    segs.push([11, 1, 1, 8], [12, 13, 2, 6]);
+    const g = graph(nodes, segs, [-1, -1, -1]);
+    g.segFusion[10] = 0;
+    g.fusionNode.push(1);
+    g.crossOver.push(8);
+    g.crossUnder.push(11);
+    g.crossX.push(40);
+    g.crossY.push(90);
+    g.crossKey.push(0);
+    g.overlayNext.push(-1);
+    g.segOverlay[11] = 0;
+    const box = [30, 50, 94, 106];
+    open(g, [...lumenPts(g, 0, box), ...lumenPts(g, 1, box)]);
+  });
+
+  it("a bridge keeps the parent's lumen open where the over hypha buds from it", () => {
+    // parent hypha 0 on y = 100 (w = 10); branch hypha 1 up x = 40 from (40, 100);
+    // hypha 2 (w = 6) crosses under it at y = 90, the parent just past it
+    const nodes = [
+      [0, 100],
+      [40, 100],
+      [80, 100],
+    ];
+    for (let k = 1; k <= 6; k++) nodes.push([40, 100 - 4 * k]);
+    nodes.push([20, 90], [60, 90]);
+    const segs = [
+      [0, 1, 0, 10],
+      [1, 2, 0, 10],
+      [1, 3, 1, 8],
+    ];
+    for (let k = 3; k < 8; k++) segs.push([k, k + 1, 1, 8]);
+    segs.push([9, 10, 2, 6]);
+    const g = graph(nodes, segs, [-1, 0, -1]);
+    g.crossOver.push(4);
+    g.crossUnder.push(8);
+    g.crossX.push(40);
+    g.crossY.push(90);
+    g.crossKey.push(0);
+    g.overlayNext.push(-1);
+    g.segOverlay[8] = 0;
+    const box = [30, 50, 94, 106];
+    open(g, [...lumenPts(g, 0, box), ...lumenPts(g, 1, box)]);
+  });
+
+  it("a bridge keeps a bud's mouth open, whatever the bud's width", () => {
+    // over hypha 0 along y = 100 in 4 px pieces (w = 8); under hypha 1 on x = 18 (w = 10);
+    // hypha 2 (w = 6) buds down from (28, 100), past the under tube, within the walls' reach
+    const nodes: number[][] = [];
+    for (let x = 0; x <= 48; x += 4) nodes.push([x, 100]);
+    nodes.push([18, 80], [18, 120], [28, 112]);
+    const segs = [
+      [13, 14, 1, 10],
+      [7, 15, 2, 6],
+    ];
+    for (let i = 0; i < 12; i++) segs.push([i, i + 1, 0, 8]);
+    const g = graph(nodes, segs, [-1, -1, 6]);
+    // hypha 0's piece 16 → 20 is index 6; its last piece holds the overlay
+    g.crossOver.push(6);
+    g.crossUnder.push(0);
+    g.crossX.push(18);
+    g.crossY.push(100);
+    g.crossKey.push(0);
+    g.overlayNext.push(-1);
+    const holder = segs.length - 1;
+    g.segOverlay[holder] = 0;
+    // the over hypha's own strokes: its walls and its lumen style
+    const walls = () =>
+      JSON.stringify(
+        draw(g, holder).strokes.filter(
+          (k) => isWall(k.style) && k.op === 'source-over',
+        ),
+      );
+    const before = walls();
+    for (const w of [6, 9]) {
+      g.segWidth[1] = w;
+      open(g, lumenPts(g, 1, [20, 36, 100, 108]));
+      expect(walls()).toBe(before);
+    }
+  });
+
+  it("a bridge keeps a bud's mouth open at an oblique crossing", () => {
+    // over hypha 0 along y = 100 in 4 px pieces (w = 8); under hypha 1 at 45° through (18, 100)
+    // (w = 10); hypha 2 (w = 6) buds down (+y) from (8, 100), on the obtuse side, past the tube
+    const nodes: number[][] = [];
+    for (let x = 0; x <= 48; x += 4) nodes.push([x, 100]);
+    nodes.push([-2, 80], [38, 120], [8, 112]);
+    const segs = [
+      [13, 14, 1, 10],
+      [2, 15, 2, 6],
+    ];
+    for (let i = 0; i < 12; i++) segs.push([i, i + 1, 0, 8]);
+    const g = graph(nodes, segs, [-1, -1, 3]);
+    g.crossOver.push(6);
+    g.crossUnder.push(0);
+    g.crossX.push(18);
+    g.crossY.push(100);
+    g.crossKey.push(0);
+    g.overlayNext.push(-1);
+    const holder = segs.length - 1;
+    g.segOverlay[holder] = 0;
+    open(g, lumenPts(g, 1, [0, 16, 100, 108]));
+  });
+
+  it('a bridge keeps open the tube the over hypha runs into', () => {
+    // over hypha 0 along y = 100 (w = 8) runs into hypha 2 (w = 10) on x = 29, split at
+    // (29, 100); its bridge over hypha 1 on x = 17 (w = 10) reaches 17 ± 8.6, its caps past 29 − 5.3
+    const nodes: number[][] = [];
+    for (let x = 0; x <= 24; x += 8) nodes.push([x, 100]);
+    nodes.push([29, 100], [17, 80], [17, 120], [29, 60], [29, 140]);
+    const segs = [
+      [5, 6, 1, 10],
+      [7, 4, 2, 10],
+      [4, 8, 2, 10],
+    ];
+    for (let i = 0; i < 4; i++) segs.push([i, i + 1, 0, 8]);
+    const g = graph(nodes, segs, [-1, -1, -1]);
+    g.segFusion[6] = 0;
+    g.fusionNode.push(4);
+    g.crossOver.push(5);
+    g.crossUnder.push(0);
+    g.crossX.push(17);
+    g.crossY.push(100);
+    g.crossKey.push(0);
+    g.overlayNext.push(-1);
+    g.segOverlay[6] = 0;
+    const box = [20, 38, 90, 110];
+    open(g, [...lumenPts(g, 1, box), ...lumenPts(g, 2, box)]);
+  });
 
   it('the bridge covers the bottom tube, also after a later split of it', () => {
     // under hypha 0 on x = 20 (w = 10); over hypha 1 along y = 100 in 8 px pieces (w = 8)

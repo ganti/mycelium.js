@@ -132,8 +132,9 @@ export function widthClip(
     const o = g.crossOver[c];
     const u = g.crossUnder[c];
     if (g.segDeath[o] >= 0 || g.segDeath[u] >= 0) continue;
-    // a bridge draws only inside its over tube, so over h its change lies in h's shapes; under
-    // h, the walk's ends move with h's width, on the over tube within its span of the crossing
+    // a bridge draws inside its over tube, and junction lumens over their own lumens, so over h
+    // its change lies in h's shapes; under h, the walk's ends move with h's width, within its
+    // span of the crossing
     if (g.segHypha[u] !== h) continue;
     const r =
       bridgeSpan(g, c, WALL * scale) +
@@ -253,8 +254,9 @@ export function repaint(
     for (let s = 0; s < g.segWidth.length; s++)
       mw = Math.max(mw, g.segWidth[s]);
   // own drawing (round caps, halo) stays within 0.53 w + 3 px of a segment's box, well inside
-  // 3 w + 14; a bridge within its reach (0.53 w (1 + |cos|) + 2 wall)/0.3 + wall plus 0.53 w
-  // < 4 w + 18 of its crossing, and so is each bridge it puts back of that one's
+  // 3 w + 14; a bridge within its reach (0.53 w (1 + |cos|) + 2 wall)/0.3 + wall plus 1.06 w,
+  // its junction lumens up to 1.06 w further: within 4 w + 18 of its crossing at the widths
+  // growth makes (measured), and so is each bridge it puts back of that one's
   const ml = 3 * mw + 14 * scale;
   const mo = 4 * mw + 18 * scale;
   // grid cells (size ml) over the box ± 2 ml: the own-drawing marks reach ml past it
@@ -523,11 +525,38 @@ export function bridgeReach(g: Growth, c: number, wall: number): number {
 }
 
 /**
- * Half-length of what crossing c's bridge draws along the over hypha: its walk, a wall cap (ow)
+ * Half-length of what crossing c's bridge draws of the over hypha: its walk, a wall cap (ow)
  * past each end, and the fringe lumen to ow past it with a half-disc (hw < ow) at most.
  */
-export function bridgeSpan(g: Growth, c: number, wall: number): number {
+function overSpan(g: Growth, c: number, wall: number): number {
   return bridgeReach(g, c, wall) + g.segWidth[g.crossOver[c]] * (1 + WOBBLE);
+}
+
+/**
+ * Half-length of what crossing c's bridge draws: `overSpan`, and its junction neighbours' lumens,
+ * within `overSpan` − wall + hw of the crossing, each hw wide. Walks the over hypha as far as the
+ * walk and its fringe with any holder (a bound), so it overwrites the bridge scratch.
+ */
+export function bridgeSpan(g: Growth, c: number, wall: number): number {
+  const o = g.crossOver[c];
+  const span = overSpan(g, c, wall);
+  walkTube(
+    g,
+    o,
+    g.crossX[c],
+    g.crossY[c],
+    g.segA.length,
+    bridgeReach(g, c, wall) + (g.segWidth[o] / 2) * (1 + WOBBLE),
+  );
+  const n = junctions(
+    g,
+    g.segA.length,
+    g.segHypha[o],
+    g.segHypha[g.crossUnder[c]],
+  );
+  let hw = wall / 2;
+  for (let i = 0; i < n; i++) hw = Math.max(hw, outerHalf(g, nb[i]) - wall);
+  return span + 2 * hw - wall;
 }
 
 /** The piece whose shade a bridge drawn with `holder` gives piece q: a newer split tail takes its source's. */
@@ -542,7 +571,7 @@ const AA = 1;
 // walk scratch, grown by doubling: runs [x0, y0, x1, y1, own, open0, open1] (open: 1 cut by the
 // reach, 2 by a piece newer than the holder; 0 at a joint or the hypha's end); `fringe`: per end,
 // the piece a cut by the reach lies in, if no newer than the holder, else -1; `walked`: the
-// walked pieces; `ord`: run indices by owner
+// walked and fringe pieces; `ord`: run indices by owner
 const RUN = 7;
 let runs = new Float64Array(RUN * 32);
 const fringe = new Int32Array(2);
@@ -597,6 +626,7 @@ function walkFringe(
     const px = x + (ex - x) * t;
     const py = y + (ey - y) * t;
     // forward the piece reaches its B when t is 1; back, a piece entered at its B always does
+    walk(q);
     if (end) putFr(q, x, y, px, py, t === 1 ? 1 : 0);
     else
       putFr(
@@ -617,6 +647,76 @@ function walkFringe(
 }
 let walked = new Int32Array(64);
 let nWalked = 0;
+// junction neighbours of the walked pieces, grown by doubling
+let nb = new Int32Array(16);
+
+/**
+ * Fills `nb` with the living segments up to the holder, of neither hypha h nor hu, that share a
+ * node with a walked piece, ascending, no repeats; returns the count. A segment with a crossing
+ * under it is left out: its lumen, drawn unclipped, would cover that tube.
+ */
+function junctions(g: Growth, holder: number, h: number, hu: number): number {
+  let n = 0;
+  for (let i = 0; i < nWalked; i++)
+    for (let e = 0; e < 2; e++) {
+      const node = e ? g.segB[walked[i]] : g.segA[walked[i]];
+      for (const q of g.nodeSegs[node]) {
+        const hq = g.segHypha[q];
+        // `?.`: hand-built test graphs carry no death or crossing fields
+        if (
+          q > holder ||
+          hq === h ||
+          hq === hu ||
+          g.segDeath?.[q] >= 0 ||
+          g.segCross?.[q] >= 0
+        )
+          continue;
+        let j = n;
+        for (; j > 0 && nb[j - 1] > q; j--);
+        if (j > 0 && nb[j - 1] === q) continue;
+        if (n === nb.length) {
+          const t = new Int32Array(2 * n);
+          t.set(nb);
+          nb = t;
+        }
+        nb.copyWithin(j + 1, j, n++);
+        nb[j] = q;
+      }
+    }
+  return n;
+}
+
+/**
+ * Lumen of junction neighbour q where its centre line lies within r of (x, y), and its
+ * half-disc if that reaches B.
+ */
+function chordLumen(
+  ctx: CanvasRenderingContext2D,
+  g: Growth,
+  q: number,
+  x: number,
+  y: number,
+  r: number,
+  palette: Palette,
+  scale: number,
+): void {
+  const ax = g.nodeX[g.segA[q]];
+  const ay = g.nodeY[g.segA[q]];
+  const len = g.segLen[q] || 1;
+  const ux = dir(g, q, 0) / len;
+  const uy = dir(g, q, 1) / len;
+  const fu = (ax - x) * ux + (ay - y) * uy;
+  const d = fu * fu - (ax - x) ** 2 - (ay - y) ** 2 + r * r;
+  if (d <= 0) return;
+  const t0 = Math.max(0, -fu - Math.sqrt(d));
+  const t1 = Math.min(len, -fu + Math.sqrt(d));
+  if (t0 >= t1) return;
+  const x1 = ax + ux * t1;
+  const y1 = ay + uy * t1;
+  tubeLumen(ctx, g, q, ax + ux * t0, ay + uy * t0, x1, y1, palette, scale);
+  if (t1 === len && capped(g, q))
+    halfRing(ctx, g, q, x1, y1, ux, uy, WALL * scale);
+}
 let ord = new Int32Array(32);
 // the crossings whose bridges a bridge draws again after it (the tubes over its tube)
 const REDO = 16;
@@ -1019,8 +1119,9 @@ export function putBackOf(
  * Crossing c's bridge, drawn with segment `holder`: the over hypha's pieces near the crossing
  * again, as they draw themselves, walls (older on top) then lumens. Past a walk end cut by the
  * reach, the piece there gets its lumen again as far as the end's round wall cap reaches, so the
- * cap never lies on a lumen nothing redraws. Reads only the over hypha and the crossing's pieces, whose width changes
- * repaint the crossing (widthClip).
+ * cap never lies on a lumen nothing redraws; the junction neighbours there get their lumens
+ * again, in order, so a bud's or host's mouth stays open. Reads the over hypha, the crossing's
+ * pieces and the neighbours, whose width changes repaint the crossing (widthClip, bridgeSpan).
  */
 function bridge(
   ctx: CanvasRenderingContext2D,
@@ -1084,17 +1185,38 @@ function bridge(
         fr[FR * j + k] = fr[FR * (j - 1) + k];
         fr[FR * (j - 1) + k] = t;
       }
+  const o = g.crossOver[c];
+  const nj = junctions(g, holder, g.segHypha[o], g.segHypha[g.crossUnder[c]]);
+  // a neighbour's lumen within hw of where the bridge's strokes reach: overSpan − wall
+  const rj = overSpan(g, c, wall) - wall;
   let e = 0;
+  let j = 0;
   for (let i = 0; i <= n; i++) {
     const q = i < n ? runs[RUN * ord[i] + 4] : Infinity;
-    // the fringe pieces in ascending order among the runs
-    for (; e < nFr && fr[FR * e] < q; e++) {
-      const f = FR * e;
-      const p = fr[f];
+    // the fringe pieces and junction neighbours in ascending order among the runs
+    for (;;) {
+      const a = j < nj && nb[j] < q ? nb[j] : Infinity;
+      const b = e < nFr && fr[FR * e] < q ? fr[FR * e] : Infinity;
+      if (a === b) break;
+      if (a < b) {
+        chordLumen(
+          ctx,
+          g,
+          a,
+          g.crossX[c],
+          g.crossY[c],
+          rj + outerHalf(g, a) - wall,
+          palette,
+          scale,
+        );
+        j++;
+        continue;
+      }
+      const f = FR * e++;
       tubeLumen(
         ctx,
         g,
-        p,
+        b,
         fr[f + 1],
         fr[f + 2],
         fr[f + 3],
@@ -1102,11 +1224,11 @@ function bridge(
         palette,
         scale,
       );
-      if (fr[f + 5] && capped(g, p))
+      if (fr[f + 5] && capped(g, b))
         halfRing(
           ctx,
           g,
-          p,
+          b,
           fr[f + 3],
           fr[f + 4],
           fr[f + 3] - fr[f + 1],
