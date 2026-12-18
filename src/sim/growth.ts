@@ -188,6 +188,8 @@ export function deathInterval(
 export const STOP_MAX = 0.12;
 /** Inward tips stop up to this fraction of |start→to| short of `to`, beyond a fixed floor. */
 export const INWARD_STOP = 0.5;
+/** The fixed floor of an inward tip's stop, at scale 1 (px). */
+export const INWARD_FLOOR = 4 * 12;
 
 interface LiveTip extends Tip {
   /** Distance before the finish line (inward: from `to`) at which this tip stops (px). */
@@ -256,6 +258,7 @@ export function createGrowth(
 ): Growth {
   const p = { ...params };
   const inward = p.grows === 'inward';
+  const scatter = inward && p.targets === 'random';
   const segStep = 4 * p.scale;
   const minWidth = 5 * p.scale;
   // a side branch at least this wide lets two mean-size nuclei pass (transport lateralRoom)
@@ -283,6 +286,9 @@ export function createGrowth(
   /** Per hypha: sim time it stopped growing (Infinity while growing), and its length budget. */
   const hyphaStop: number[] = [];
   const regrowLen: number[] = [];
+  /** Per hypha: the point it grows toward (inward). */
+  const hyphaTX: number[] = [];
+  const hyphaTY: number[] = [];
   /** Per hypha: committed thickening factor, birth (tip) width, and a commit flag (scratch). */
   const hyphaF: number[] = [];
   const hyphaW: number[] = [];
@@ -381,6 +387,10 @@ export function createGrowth(
       p.height = g.height = height;
       setBudget();
       setLine();
+      if (!scatter) {
+        hyphaTX.fill(toX);
+        hyphaTY.fill(toY);
+      }
       for (const t of tips)
         if (outside(t) || pastLine(t)) {
           g.hyphaAlive[t.hypha] = false;
@@ -407,6 +417,8 @@ export function createGrowth(
   if (inward) {
     // roots clockwise along the frame from the top-left corner, one per equal share
     const P = 2 * (p.width + p.height);
+    const tx: number[] = [];
+    const ty: number[] = [];
     for (let i = 0; i < p.tips; i++) {
       const d = ((i + random()) * P) / p.tips;
       const w = p.width;
@@ -415,12 +427,14 @@ export function createGrowth(
       else if (d < w + h) addNode(w, d - w, 0);
       else if (d < 2 * w + h) addNode(2 * w + h - d, h, 0);
       else addNode(0, P - d, 0);
+      tx.push(scatter ? (0.15 + 0.7 * random()) * w : toX);
+      ty.push(scatter ? (0.15 + 0.7 * random()) * h : toY);
     }
     for (let n = 0; n < p.tips; n++) {
       const heading =
-        Math.atan2(toY - g.nodeY[n], toX - g.nodeX[n]) +
+        Math.atan2(ty[n] - g.nodeY[n], tx[n] - g.nodeX[n]) +
         (random() * 2 - 1) * p.spread * 90 * DEG;
-      spawn(n, heading, 12 * p.scale, -1);
+      spawn(n, heading, 12 * p.scale, -1, undefined, tx[n], ty[n]);
     }
     return g;
   }
@@ -518,10 +532,15 @@ export function createGrowth(
     width: number,
     parentSeg: number,
     lenBudget = Number.POSITIVE_INFINITY,
+    tx = toX,
+    ty = toY,
   ) {
     const hypha = g.hyphaLength.length;
     hyphaStop.push(Number.POSITIVE_INFINITY);
     regrowLen.push(lenBudget);
+    const host = parentSeg < 0 ? -1 : g.segHypha[parentSeg];
+    hyphaTX.push(host < 0 ? tx : hyphaTX[host]);
+    hyphaTY.push(host < 0 ? ty : hyphaTY[host]);
     g.hyphaLength.push(0);
     g.hyphaAlive.push(true);
     g.hyphaDeath.push(-1);
@@ -543,8 +562,13 @@ export function createGrowth(
     // drawn for every tip, also without a line, so the stream stays aligned
     const u = random();
     const stop = inward
-      ? 4 * 12 * p.scale +
-        INWARD_STOP * u * Math.hypot(toX - g.nodeX[node], toY - g.nodeY[node])
+      ? INWARD_FLOOR * p.scale +
+        INWARD_STOP *
+          u *
+          Math.hypot(
+            hyphaTX[hypha] - g.nodeX[node],
+            hyphaTY[hypha] - g.nodeY[node],
+          )
       : STOP_MAX *
         u *
         Math.hypot(
@@ -702,7 +726,9 @@ export function createGrowth(
     if (
       outside(t) ||
       pastLine(t) ||
-      (inward && Math.hypot(toX - g.nodeX[b], toY - g.nodeY[b]) < t.stop) ||
+      (inward &&
+        Math.hypot(hyphaTX[h] - g.nodeX[b], hyphaTY[h] - g.nodeY[b]) <
+          t.stop) ||
       g.hyphaLength[h] >= regrowLen[h]
     ) {
       g.hyphaAlive[h] = false;
@@ -722,7 +748,7 @@ export function createGrowth(
     const goal = line
       ? main + drift
       : inward
-        ? Math.atan2(toY - g.nodeY[b], toX - g.nodeX[b]) + drift
+        ? Math.atan2(hyphaTY[h] - g.nodeY[b], hyphaTX[h] - g.nodeX[b]) + drift
         : t.heading;
     t.heading = wrap(
       t.heading + t.turn + wrap(goal - t.heading) * (1 - p.spread) * PULL,
@@ -1417,6 +1443,8 @@ export function createGrowth(
       side,
       hyphaStop,
       regrowLen,
+      hyphaTX,
+      hyphaTY,
     );
     filter(
       crossMap,

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random';
-import { createGrowth, type Growth, type GrowthParams } from './growth';
+import {
+  createGrowth,
+  type Growth,
+  type GrowthParams,
+  INWARD_FLOOR,
+  INWARD_STOP,
+} from './growth';
 import { assertGraph, base, emptyShare, run } from './test-utils';
 import { createTransport, type Transport } from './transport';
 
@@ -12,7 +18,6 @@ const inward: GrowthParams = {
   tips: 6,
 };
 const SEG_STEP = 4;
-const FLOOR = 4 * 12;
 
 const toDist = (g: Growth, n: number) =>
   Math.hypot(g.nodeX[n] - 0.5 * g.width, g.nodeY[n] - 0.5 * g.height);
@@ -72,7 +77,8 @@ describe('inward growth', () => {
     for (const seed of SEEDS) {
       const g = run(inward, seed);
       const d = trunks(g).map(([, end]) => toDist(g, end));
-      for (const x of d) expect(x).toBeGreaterThanOrEqual(FLOOR - SEG_STEP);
+      for (const x of d)
+        expect(x).toBeGreaterThanOrEqual(INWARD_FLOOR - SEG_STEP);
       expect(Math.max(...d)).toBeGreaterThan(1.5 * Math.min(...d));
     }
   });
@@ -120,6 +126,120 @@ describe('inward growth', () => {
       expect(g.segA.some((a, s) => a === n && g.segDeath[s] < 0)).toBe(true);
     }
   }, 60000);
+});
+
+const scatter: GrowthParams = { ...inward, targets: 'random', fusion: 0 };
+
+/** Per tip: its root and target, mirroring the growth's draw order (root position, then target x, y). */
+function places(seed: number) {
+  const random = createRandom(seed);
+  const w = scatter.width;
+  const h = scatter.height;
+  const P = 2 * (w + h);
+  const out: { x: number; y: number; tx: number; ty: number }[] = [];
+  for (let i = 0; i < scatter.tips; i++) {
+    const d = ((i + random()) * P) / scatter.tips;
+    const [x, y] =
+      d < w
+        ? [d, 0]
+        : d < w + h
+          ? [w, d - w]
+          : d < 2 * w + h
+            ? [2 * w + h - d, h]
+            : [0, P - d];
+    out.push({
+      x,
+      y,
+      tx: (0.15 + 0.7 * random()) * w,
+      ty: (0.15 + 0.7 * random()) * h,
+    });
+  }
+  return out;
+}
+
+/** First and last node of hypha h, by position. */
+function ends(g: Growth, h: number): [number, number] {
+  let first = -1;
+  let last = -1;
+  for (let s = 0; s < g.segA.length; s++) {
+    if (g.segHypha[s] !== h) continue;
+    if (first < 0 || g.segPos[s] < g.segPos[first]) first = s;
+    if (last < 0 || g.segPos[s] > g.segPos[last]) last = s;
+  }
+  return [g.segA[first], g.segB[last]];
+}
+
+describe('random targets', () => {
+  it('heads to its own', () => {
+    for (const seed of SEEDS) {
+      const g = run(scatter, seed);
+      const at = places(seed);
+      let own = 0;
+      for (const [root, end] of trunks(g)) {
+        const { tx, ty } = at[root];
+        expect(g.nodeX[root]).toBeCloseTo(at[root].x);
+        expect(g.nodeY[root]).toBeCloseTo(at[root].y);
+        const d = Math.hypot(g.nodeX[end] - tx, g.nodeY[end] - ty);
+        expect(d).toBeLessThan(
+          Math.hypot(g.nodeX[root] - tx, g.nodeY[root] - ty),
+        );
+        if (d < toDist(g, end)) own++;
+      }
+      expect(own).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('deterministic', () => {
+    expect(run(scatter, 1).nodeX).toEqual(run(scatter, 1).nodeX);
+    expect(run(scatter, 1).nodeX).not.toEqual(run(inward, 1).nodeX);
+  });
+
+  it('one target unchanged', () => {
+    expect(run({ ...inward, targets: 'one' }, 1).nodeX).toEqual(
+      run(inward, 1).nodeX,
+    );
+  });
+
+  it('renewal', () => {
+    // seed 1 never ages: its trunks leave too little room for regrowth
+    const seed = 2;
+    const g = createGrowth({ ...scatter, renewal: 1 }, createRandom(seed));
+    const at = places(seed);
+    // per hypha key: the root index of its order-0 ancestor, recorded at birth while the parent lives
+    const tipOf = new Map<number, number>();
+    let after = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < 60 * 3000 && g.compactions < 2; i++) {
+      g.step(STEP);
+      if (g.compactions === 1 && after === Number.POSITIVE_INFINITY)
+        after = Math.max(...g.hyphaKey) + 1;
+      for (let h = 0; h < g.hyphaKey.length; h++) {
+        const k = g.hyphaKey[h];
+        if (tipOf.has(k)) continue;
+        const ps = g.hyphaParentSeg[h];
+        tipOf.set(
+          k,
+          ps < 0 ? k : (tipOf.get(g.hyphaKey[g.segHypha[ps]]) as number),
+        );
+      }
+    }
+    expect(g.compactions).toBe(2);
+    assertGraph(g);
+    expect(g.roots).toBe(6);
+    let checked = 0;
+    for (let h = 0; h < g.hyphaKey.length; h++) {
+      if (g.hyphaKey[h] < after || g.hyphaAlive[h] || g.hyphaDeath[h] >= 0)
+        continue;
+      const { tx, ty } = at[tipOf.get(g.hyphaKey[h]) as number];
+      const [a, b] = ends(g, h);
+      const start = Math.hypot(g.nodeX[a] - tx, g.nodeY[a] - ty);
+      const end = Math.hypot(g.nodeX[b] - tx, g.nodeY[b] - ty);
+      expect(
+        end < start || end < INWARD_FLOOR + INWARD_STOP * start + SEG_STEP,
+      ).toBe(true);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+  }, 120000);
 });
 
 const STEP = 1 / 60;
