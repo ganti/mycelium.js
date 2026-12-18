@@ -39,6 +39,38 @@ import { createMycelium } from 'mycelium';
 import { attachMusic } from 'mycelium/audio';
 ```
 
+## Example
+
+The quickest way to your own page is the [playground](https://ganti.github.io/mycelium.js/): set it up there and copy its embed code. Or start from this complete page, which fills the screen behind a headline:
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My mycelium</title>
+    <style>
+      body { margin: 0; font-family: sans-serif; color: white; }
+      #hero { height: 100vh; display: grid; place-items: center; }
+    </style>
+  </head>
+  <body>
+    <div id="hero">
+      <h1>Your headline</h1>
+    </div>
+    <script type="module">
+      import { createMycelium } from 'https://cdn.jsdelivr.net/npm/mycelium@1/dist/mycelium.js';
+      createMycelium(document.getElementById('hero'), {
+        theme: 'ember',
+        growFrom: [0.5, 1], // bottom middle
+        growTo: [0.5, 0], // toward the top
+      });
+    </script>
+  </body>
+</html>
+```
+
 ## Usage
 
 Give it a container with a size; it fills it. Your content goes inside the container: the mycelium stays behind it and lets clicks through.
