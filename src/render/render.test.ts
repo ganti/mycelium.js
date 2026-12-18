@@ -1899,18 +1899,37 @@ describe('junctions', () => {
       join: unknown;
       width: unknown;
       pts: number[][];
+      clips: number[][][][];
     }[] = [];
-    const fills: { style: unknown; op: unknown; pts: number[][] }[] = [];
+    const fills: {
+      style: unknown;
+      op: unknown;
+      pts: number[][];
+      clips: number[][][][];
+    }[] = [];
     const arcs: number[][] = [];
     let pts: number[][] = [];
+    let polys: number[][][] = [];
+    let clips: number[][][][] = [];
+    const saved: number[] = [];
     const t: Record<string, unknown> = {};
     const ctx = new Proxy(t, {
       get: (_, k: string) =>
         k in t
           ? t[k]
           : (...a: number[]) => {
-              if (k === 'beginPath') pts = [];
-              if (k === 'moveTo' || k === 'lineTo') pts.push([a[0], a[1]]);
+              if (k === 'beginPath') {
+                pts = [];
+                polys = [];
+              }
+              if (k === 'save') saved.push(clips.length);
+              if (k === 'restore') clips = clips.slice(0, saved.pop() ?? 0);
+              if (k === 'clip') clips = [...clips, polys];
+              if (k === 'moveTo' || k === 'lineTo') {
+                pts.push([a[0], a[1]]);
+                if (k === 'moveTo' || !polys.length) polys.push([]);
+                polys[polys.length - 1].push([a[0], a[1]]);
+              }
               if (k === 'arc') {
                 arcs.push([
                   ...a,
@@ -1927,6 +1946,8 @@ describe('junctions', () => {
                     a[1] + a[2] * Math.sin(an),
                   ];
                   pts.push(i ? [...p, 1] : p);
+                  if (!polys.length) polys.push([]);
+                  polys[polys.length - 1].push(p);
                 }
               }
               if (k === 'stroke')
@@ -1937,12 +1958,14 @@ describe('junctions', () => {
                   join: t.lineJoin,
                   width: t.lineWidth,
                   pts,
+                  clips,
                 });
               if (k === 'fill')
                 fills.push({
                   style: t.fillStyle,
                   op: t.globalCompositeOperation,
                   pts,
+                  clips,
                 });
               return { addColorStop() {} };
             },
@@ -2159,11 +2182,19 @@ describe('junctions', () => {
     expect(past).toBe(true);
   });
   /** True if a recorded stroke paints (x, y): butt or round caps, sampled arcs excluded. */
+  const inClips = (clips: number[][][][], x: number, y: number) =>
+    clips.every((c) => c.some((poly) => inPoly(poly, x, y)));
   const covers = (
-    k: { cap: unknown; width: unknown; pts: number[][] },
+    k: {
+      cap: unknown;
+      width: unknown;
+      pts: number[][];
+      clips?: number[][][][];
+    },
     x: number,
     y: number,
   ) => {
+    if (k.clips && !inClips(k.clips, x, y)) return false;
     const r = (k.width as number) / 2;
     for (let i = 1; i < k.pts.length; i++) {
       const [ax, ay] = k.pts[i - 1];
@@ -2184,6 +2215,31 @@ describe('junctions', () => {
 
   /** The bridge's wall reach over an under tube of width w: its outer half at most, + wall/2. */
   const foot = (w: number) => (w / 2) * 1.06 + WALL / 2;
+
+  it('the recorder counts a clipped stroke only inside its clip', () => {
+    const { ctx, strokes } = recorder();
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(10, 10);
+    ctx.lineTo(0, 10);
+    ctx.closePath();
+    ctx.clip();
+    ctx.beginPath();
+    ctx.moveTo(-20, 5);
+    ctx.lineTo(30, 5);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(-20, 5);
+    ctx.lineTo(30, 5);
+    ctx.stroke();
+    expect(covers(strokes[0], 5, 5)).toBe(true);
+    expect(covers(strokes[0], 20, 5)).toBe(false);
+    expect(covers(strokes[1], 20, 5)).toBe(true);
+  });
 
   it('bridge walls stop short of the host the over hypha fuses into', () => {
     // hypha 1 runs down x = 40 and fuses into host hypha 0 (y = 100) through F, 11 → 1;
@@ -2577,7 +2633,12 @@ describe('junctions', () => {
               continue;
             }
             if (e.within && !inClip(e.within, x, y)) continue;
-            if (e.k ? covers(e.k, x, y) : inPoly((e.f as Fill).pts, x, y)) {
+            if (
+              e.k
+                ? covers(e.k, x, y)
+                : inClips((e.f as Fill).clips, x, y) &&
+                  inPoly((e.f as Fill).pts, x, y)
+            ) {
               const p = (e.k ?? (e.f as Fill)).pts;
               const [a, b] = [p[0], p[p.length - 1]];
               tops[i] = {
