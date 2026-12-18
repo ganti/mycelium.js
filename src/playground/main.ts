@@ -201,6 +201,7 @@ const panel = createPanel(v, {
     flushHash();
     openEmbed({
       hasMusic: handle !== null,
+      fps: m.stats.fps,
       code: (on) =>
         embedCode(v, on ? (music ?? linkConfig()) : null, location.href),
     });

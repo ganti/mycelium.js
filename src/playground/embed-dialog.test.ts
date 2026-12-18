@@ -7,19 +7,51 @@ const q = (s: string) => document.querySelector(s) as HTMLElement;
 describe('openEmbed', () => {
   it('with/without music re-renders the code; closing removes the dialog', () => {
     openEmbed({ hasMusic: true, code: (m) => (m ? 'with' : 'without') });
-    expect(q('dialog code').textContent).toBe('with');
+    expect(q('dialog pre code').textContent).toBe('with');
     const radio = (v: string) =>
       q(`[role=radiogroup] input[value="${v}"]`) as HTMLInputElement;
     expect(radio('Music').checked).toBe(true);
     radio('No music').click();
-    expect(q('dialog code').textContent).toBe('without');
+    expect(q('dialog pre code').textContent).toBe('without');
     radio('Music').click();
-    expect(q('dialog code').textContent).toBe('with');
+    expect(q('dialog pre code').textContent).toBe('with');
     radio('No music').click();
     [...document.querySelectorAll('button')]
       .find((b) => b.ariaLabel === 'Close')
       ?.click();
     expect(document.querySelector('dialog')).toBeNull();
+  });
+  it('warns of a frame rate below 10, not at the lowest cap nor without a reading', () => {
+    const slow = (fps?: number) => {
+      openEmbed({ hasMusic: false, code: () => 'x', fps });
+      const t = document.querySelector('.hint.slow')?.textContent ?? null;
+      (document.querySelector('dialog') as HTMLDialogElement).close();
+      return t;
+    };
+    expect(slow(7.4)).toContain('7 frames a second');
+    expect(slow(9.4)).toContain('9 frames a second');
+    expect(slow(9.7)).toBeNull(); // a cap of 10 reads just under it
+    expect(slow(0)).toBeNull(); // not drawing: no reading
+    expect(slow()).toBeNull();
+  });
+  it('the song hint shows only while Music is picked', () => {
+    openEmbed({ hasMusic: true, code: () => 'x', fps: 5 });
+    const song = () => document.querySelector('.hint.song');
+    expect(song()?.textContent).toContain('YOUR-SONG.mp3');
+    // the frame-rate warning comes first
+    expect(q('.notes').firstElementChild?.classList.contains('slow')).toBe(
+      true,
+    );
+    (
+      q('[role=radiogroup] input[value="No music"]') as HTMLInputElement
+    ).click();
+    expect(song()).toBeNull();
+    (q('[role=radiogroup] input[value="Music"]') as HTMLInputElement).click();
+    expect(song()).not.toBeNull();
+    (document.querySelector('dialog') as HTMLDialogElement).close();
+    openEmbed({ hasMusic: false, code: () => 'x' });
+    expect(song()).toBeNull();
+    (document.querySelector('dialog') as HTMLDialogElement).close();
   });
   it('has no music choice without a track', () => {
     openEmbed({ hasMusic: false, code: () => 'x' });

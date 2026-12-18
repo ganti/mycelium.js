@@ -480,6 +480,21 @@
         background: var(--field); border: 1px solid var(--line); border-radius: 8px;
         font: 12px/1.5 var(--mono); color: var(--text-1);
       }
+      /* notes over the code: a low frame rate warns (amber), the song is a hint (Regrow's green) */
+      #embed .notes { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+      #embed .notes:empty { display: none; }
+      #embed .hint {
+        --tone: 240 181 74; display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: start;
+        padding: 10px 12px; border: 1px solid rgb(var(--tone) / 0.28); border-radius: 10px;
+        background: linear-gradient(rgb(var(--tone) / 0.1), rgb(var(--tone) / 0.05));
+      }
+      #embed .hint.song { --tone: 84 184 118; }
+      #embed .hint > svg { grid-row: span 2; width: 34px; height: 34px; margin-top: 1px; stroke-width: 1.6; }
+      #embed .hint > svg, #embed .hint strong { color: var(--warn); }
+      #embed .hint.song > svg, #embed .hint.song strong { color: #7ccf98; }
+      #embed .hint strong { font-weight: 600; }
+      #embed .hint p { font-size: 12.5px; line-height: 1.5; }
+      #embed .hint code { font: 12px/1 var(--mono); color: var(--text-1); }
     </style>
   </head>
   <body>

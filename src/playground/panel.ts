@@ -85,6 +85,8 @@ export const ICONS = {
   noNote:
     '<path d="M6 12V3.5l6-1.5v8"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="10.5" cy="10" r="1.5"/><path d="M2.5 2.5l11 11"/>',
   check: '<path d="M3.5 8.5l3 3 6-7"/>',
+  gauge:
+    '<path d="M2.2 11.5a6 6 0 1 1 11.6 0"/><path d="M8 9.6 4.6 7.4"/><circle cx="8" cy="9.8" r=".9" fill="currentColor" stroke="none"/><path d="M3.6 6.2l.7.4M8 3.8v.8M12.4 6.2l-.7.4" stroke-width="1.2"/>',
   firework:
     '<circle cx="8" cy="8" r="1.75"/><path d="M8 1.5V4M8 12v2.5M1.5 8H4M12 8h2.5"/><g fill="currentColor" stroke="none"><circle cx="3.6" cy="3.6" r=".9"/><circle cx="12.4" cy="3.6" r=".9"/><circle cx="3.6" cy="12.4" r=".9"/><circle cx="12.4" cy="12.4" r=".9"/></g>',
 };
