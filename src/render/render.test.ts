@@ -2353,6 +2353,48 @@ describe('junctions', () => {
     expect(isLumen(top?.style)).toBe(true);
   });
 
+  it("the bridge's fringe redraws every lumen its end caps reach", () => {
+    // over hypha 0 along y = 100 in 4 px pieces (w = 6); under hypha 1 (w = 6) on x = 30: the
+    // reach cuts at about 30 ± 5.6, within ow of a piece end, so the caps reach the next pieces
+    const nodes: number[][] = [
+      [30, 70],
+      [30, 130],
+    ];
+    for (let x = 0; x <= 64; x += 4) nodes.push([x, 100]);
+    const segs = [[0, 1, 1, 6]];
+    for (let i = 2; i < 18; i++) segs.push([i, i + 1, 0, 6]);
+    const g = graph(nodes, segs, [-1, -1]);
+    // the over piece 28 → 32 is index 8; the last piece holds the crossing
+    g.crossOver.push(8);
+    g.crossUnder.push(0);
+    g.crossX.push(30);
+    g.crossY.push(100);
+    g.crossKey.push(0);
+    g.overlayNext.push(-1);
+    g.segOverlay[segs.length - 1] = 0;
+    const reach = bridgeReach(g as unknown as G, 0, WALL);
+    const pts: number[][] = [];
+    for (const cut of [30 - reach, 30 + reach]) {
+      // the cut lies within ow of a piece end
+      expect(Math.abs(cut - 4 * Math.round(cut / 4))).toBeLessThan(1);
+      const ow = owOf(g, 1 + Math.floor(cut / 4));
+      for (let x = cut - ow; x <= cut + ow; x += 0.1)
+        for (let y = 97; y <= 103; y += 0.25) {
+          const s = 1 + Math.floor(x / 4);
+          if (
+            Math.hypot(x - cut, y - 100) < ow - 0.1 &&
+            Math.abs(y - 100) < lumenOf(g, s).hw - 0.05 &&
+            Math.abs(x - 4 * Math.round(x / 4)) > 1e-6
+          )
+            pts.push([x, y]);
+        }
+    }
+    // some lie on the pieces past the cut
+    expect(pts.some(([x]) => x < 24)).toBe(true);
+    expect(pts.some(([x]) => x > 36)).toBe(true);
+    for (const top of tops(g, pts)) expect(isLumen(top?.style)).toBe(true);
+  });
+
   it('the bridge walls follow the over hypha past a kink (R3)', () => {
     const g = r3();
     const owU = owOf(g, 0);

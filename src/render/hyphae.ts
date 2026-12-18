@@ -137,8 +137,8 @@ export function widthClip(
     if (g.segHypha[u] !== h) continue;
     const r =
       bridgeSpan(g, c, WALL * scale) +
-      Math.max(g.segWidth[o], g.segWidth[u]) +
-      2 * scale;
+      (g.segWidth[o] / 2) * (1 + WOBBLE) +
+      AA * scale;
     n = put(out, n, g.crossX[c], g.crossY[c], g.crossX[c], g.crossY[c], r);
   }
   return n;
@@ -546,6 +546,75 @@ const AA = 1;
 const RUN = 7;
 let runs = new Float64Array(RUN * 32);
 const fringe = new Int32Array(2);
+// the fringe's lumen pieces [q, x0, y0, x1, y1, ends at B], grown by doubling
+const FR = 6;
+let fr = new Float64Array(FR * 16);
+let nFr = 0;
+
+/** Appends a fringe piece. */
+function putFr(
+  q: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  atB: number,
+): void {
+  if (FR * nFr === fr.length) {
+    const t = new Float64Array(2 * fr.length);
+    t.set(fr);
+    fr = t;
+  }
+  const k = FR * nFr++;
+  fr[k] = q;
+  fr[k + 1] = x0;
+  fr[k + 2] = y0;
+  fr[k + 3] = x1;
+  fr[k + 4] = y1;
+  fr[k + 5] = atB;
+}
+
+/**
+ * Walks `dist` px on from the cut (x, y) in piece q, forward (end 1) or back (end 0), over the
+ * hypha's pieces no newer than the holder, into `fr`: the lumen a cut's round wall cap reaches.
+ */
+function walkFringe(
+  g: Growth,
+  q: number,
+  x: number,
+  y: number,
+  holder: number,
+  dist: number,
+  end: number,
+): void {
+  const h = g.segHypha[q];
+  let left = dist;
+  for (;;) {
+    const ex = end ? g.nodeX[g.segB[q]] : g.nodeX[g.segA[q]];
+    const ey = end ? g.nodeY[g.segB[q]] : g.nodeY[g.segA[q]];
+    const d = Math.hypot(ex - x, ey - y);
+    const t = d > left ? left / d : 1;
+    const px = x + (ex - x) * t;
+    const py = y + (ey - y) * t;
+    // forward the piece reaches its B when t is 1; back, a piece entered at its B always does
+    if (end) putFr(q, x, y, px, py, t === 1 ? 1 : 0);
+    else
+      putFr(
+        q,
+        px,
+        py,
+        x,
+        y,
+        x === g.nodeX[g.segB[q]] && y === g.nodeY[g.segB[q]] ? 1 : 0,
+      );
+    left -= d;
+    if (left <= 0) return;
+    q = end ? ofHypha(g, g.segB[q], h, 0) : ofHypha(g, g.segA[q], h, 1);
+    if (q < 0 || q > holder) return;
+    x = end ? g.nodeX[g.segA[q]] : g.nodeX[g.segB[q]];
+    y = end ? g.nodeY[g.segA[q]] : g.nodeY[g.segB[q]];
+  }
+}
 let walked = new Int32Array(64);
 let nWalked = 0;
 let ord = new Int32Array(32);
@@ -993,31 +1062,57 @@ function bridge(
       palette,
     );
   }
-  // the fringe pieces in ascending order among the runs: ends k and then 1 - k
-  const k = fringe[0] <= fringe[1] ? 0 : 1;
+  // the fringe: the lumens the end caps reach, owMax past each cut by the reach
+  const dist = (g.segWidth[g.crossOver[c]] / 2) * (1 + WOBBLE);
+  nFr = 0;
+  if (fringe[0] >= 0)
+    walkFringe(g, fringe[0], runs[0], runs[1], holder, dist, 0);
+  if (fringe[1] >= 0)
+    walkFringe(
+      g,
+      fringe[1],
+      runs[RUN * (n - 1) + 2],
+      runs[RUN * (n - 1) + 3],
+      holder,
+      dist,
+      1,
+    );
+  for (let i = 1; i < nFr; i++)
+    for (let j = i; j > 0 && fr[FR * (j - 1)] > fr[FR * j]; j--)
+      for (let k = 0; k < FR; k++) {
+        const t = fr[FR * j + k];
+        fr[FR * j + k] = fr[FR * (j - 1) + k];
+        fr[FR * (j - 1) + k] = t;
+      }
   let e = 0;
   for (let i = 0; i <= n; i++) {
     const q = i < n ? runs[RUN * ord[i] + 4] : Infinity;
-    for (; e < 2; e++) {
-      const end = e ? 1 - k : k;
-      const f = fringe[end];
-      if (f >= q) break;
-      if (f < 0) continue;
-      // the piece's lumen from the cut on outward, as far as the cut's wall cap reaches
-      const r = end ? RUN * (n - 1) : 0;
-      const cx = runs[r + 2 * end];
-      const cy = runs[r + 1 + 2 * end];
-      const ex = end ? g.nodeX[g.segB[f]] : g.nodeX[g.segA[f]];
-      const ey = end ? g.nodeY[g.segB[f]] : g.nodeY[g.segA[f]];
-      const d = Math.hypot(ex - cx, ey - cy);
-      const t = d > 0 ? Math.min(1, outerHalf(g, runs[r + 4]) / d) : 0;
-      const px = cx + (ex - cx) * t;
-      const py = cy + (ey - cy) * t;
-      if (end) {
-        tubeLumen(ctx, g, f, cx, cy, px, py, palette, scale);
-        if (t === 1 && capped(g, f))
-          halfRing(ctx, g, f, ex, ey, ex - cx, ey - cy, wall);
-      } else tubeLumen(ctx, g, f, px, py, cx, cy, palette, scale);
+    // the fringe pieces in ascending order among the runs
+    for (; e < nFr && fr[FR * e] < q; e++) {
+      const f = FR * e;
+      const p = fr[f];
+      tubeLumen(
+        ctx,
+        g,
+        p,
+        fr[f + 1],
+        fr[f + 2],
+        fr[f + 3],
+        fr[f + 4],
+        palette,
+        scale,
+      );
+      if (fr[f + 5] && capped(g, p))
+        halfRing(
+          ctx,
+          g,
+          p,
+          fr[f + 3],
+          fr[f + 4],
+          fr[f + 3] - fr[f + 1],
+          fr[f + 4] - fr[f + 2],
+          wall,
+        );
     }
     if (i === n) break;
     const r = RUN * ord[i];
