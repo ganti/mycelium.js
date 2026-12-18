@@ -253,7 +253,22 @@ export const FIELDS: Field[] = [
     range(
       'instant',
       'On load',
-      'Grow: the mycelium grows out before your eyes. Grown: the threads are all there the moment the page opens, and the nuclei flow in from the start.',
+      'Grow: the mycelium grows out before your eyes. Grown: the threads are all there the moment the page opens.',
+      2,
+      'shape',
+      false,
+      0,
+      1,
+      1,
+      0,
+    ),
+    'Speed',
+  ),
+  withSection(
+    range(
+      'instantNuclei',
+      'Nuclei on load',
+      'Only with On load Grown. Flow in: the nuclei stream out from the start and fill the threads within seconds. There: they are all in place at once.',
       2,
       'shape',
       false,
@@ -470,6 +485,7 @@ export function toOptions(v: Values): MyceliumOptions {
   o.drift = o.drift === 1;
   o.autoBursts = o.autoBursts === 1;
   o.instant = o.instant === 1;
+  o.instantNuclei = o.instantNuclei === 1;
   o.to = [...toward(v)];
   o.seed = v.seed;
   const set: Record<string, string | string[]> = {};

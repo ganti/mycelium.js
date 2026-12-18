@@ -237,6 +237,8 @@ export function createTransport(
   const cand = new Int32Array(CAND); // crowd(): candidate segments of one lead lookup
   const turnover = params.turnover !== false;
   let primed = false;
+  // unprimed on a grown network: the growing front's division runs until the count first reaches its target
+  let filling = false;
   let nextUid = 0;
   const sink = new Uint8Array(MAX_NUCLEI); // 1 = fading out, removed at fade 0
   let nSink = 0; // regulars with sink = 1
@@ -920,6 +922,7 @@ export function createTransport(
     if (!primed) {
       primed = true;
       primeBeads = p.prime !== false; // beadStep() fills the slots after the runners' share
+      filling = !primeBeads;
       const share = Math.min(1, p.beadShare ?? BEAD_SHARE);
       const quota = primeBeads ? target - Math.round(share * target) : 0;
       priming: while (nReg < quota) {
@@ -1814,7 +1817,8 @@ export function createTransport(
   function turnoverStep(target: number, dt: number) {
     // beads refill the rows (beadStep); while the network grows (also while regrowing) the
     // division below also runs and its children are runners, so the growing front is fed
-    if (nReg < target && target > 0 && g.tips.length > 0) {
+    if (filling && nReg >= target) filling = false;
+    if (nReg < target && target > 0 && (g.tips.length > 0 || filling)) {
       divAcc += GROW_DIVIDE * DIVIDE_RATE * (1 - nReg / target) * nReg * dt;
       let miss = 0;
       while (divAcc >= 1 && nReg < target && tr.count < MAX_NUCLEI) {

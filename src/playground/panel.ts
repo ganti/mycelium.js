@@ -51,6 +51,12 @@ const GROUPS = [
   ['modulation', 'Modulation'],
 ] as const;
 const TIERS = ['Simple', 'Advanced', 'Expert'];
+// two-way switches stored as 1 or unset: [off, on]
+const TOGGLES: Record<string, string[]> = {
+  drift: ['still', 'wander'],
+  instant: ['grow', 'grown'],
+  instantNuclei: ['flow in', 'there'],
+};
 const POS = [0, 0.5, 1];
 const PLACE = ['top', 'center', 'bottom'];
 const PLACE_X = ['left', 'center', 'right'];
@@ -281,9 +287,8 @@ export function createPanel(
     let described: HTMLElement[];
     let sync: (v: Values) => void;
 
-    if (f.key === 'drift' || f.key === 'instant') {
-      const choices =
-        f.key === 'drift' ? ['still', 'wander'] : ['grow', 'grown'];
+    if (f.key in TOGGLES) {
+      const choices = TOGGLES[f.key];
       const [g, radios] = seg(`seg-${f.key}`, name, choices, (c) =>
         emit(f.key, c === choices[1] ? 1 : undefined, true),
       );

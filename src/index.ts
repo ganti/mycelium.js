@@ -543,7 +543,7 @@ export function createMycelium(
       {
         ...o,
         radial: o.grows === 'radial' ? 1 : 0,
-        prime: reduced || !o.instant,
+        prime: reduced || !o.instant || o.instantNuclei,
       },
       createRandom(seed ^ 0x9e3779b9),
       mod,

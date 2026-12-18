@@ -380,6 +380,14 @@ describe('createMycelium', () => {
     expect(m.stats.nuclei).toBeLessThan(full / 10);
     expect(frames.size).toBe(1);
     m.destroy();
+    const filled = createMycelium(el, {
+      seed: 1,
+      instant: true,
+      instantNuclei: true,
+      renewal: 0.5,
+    });
+    expect(filled.stats.nuclei).toBe(full);
+    filled.destroy();
   });
 
   /** Per-context recorders: hyphae layer, live layer, band layer, then sprites. */

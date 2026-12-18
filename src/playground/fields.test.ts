@@ -54,6 +54,7 @@ describe('toOptions', () => {
       drift: false,
       autoBursts: false,
       instant: false,
+      instantNuclei: false,
       zoom: 1,
       focus: [0.5, 0.5],
     });
@@ -363,6 +364,7 @@ describe('sidebar F field table', () => {
       ['growth', 'Speed'],
       ['tipSpeed', 'Speed'],
       ['instant', 'Speed'],
+      ['instantNuclei', 'Speed'],
       ['branching', 'Branches'],
       ['branchSpacing', 'Branches'],
       ['branchAngle', 'Branches'],

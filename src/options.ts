@@ -32,6 +32,8 @@ export interface MyceliumOptions {
   autoBursts?: boolean;
   /** Starts fully grown instead of growing from the start point (default false). */
   instant?: boolean;
+  /** With `instant`: the nuclei are there at once too, instead of flowing in (default false). */
+  instantNuclei?: boolean;
   theme?: ThemeName;
   scale?: number;
   zoom?: number;
@@ -110,6 +112,7 @@ export interface ResolvedOptions {
   drift: boolean;
   autoBursts: boolean;
   instant: boolean;
+  instantNuclei: boolean;
   theme: ThemeName;
   scale: number;
   zoom: number;
@@ -324,6 +327,7 @@ export function resolveOptions(
     drift: i.drift !== false,
     autoBursts: i.autoBursts === true,
     instant: i.instant === true,
+    instantNuclei: i.instantNuclei === true,
     theme,
     scale,
     zoom: num(i.zoom, 1, 1, 8),
