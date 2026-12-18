@@ -254,11 +254,12 @@ export function repaint(
     for (let s = 0; s < g.segWidth.length; s++)
       mw = Math.max(mw, g.segWidth[s]);
   // own drawing (round caps, halo) stays within 0.53 w + 3 px of a segment's box, well inside
-  // 3 w + 14; a bridge within its reach (0.53 w (1 + |cos|) + 2 wall)/0.3 + wall plus 1.06 w,
-  // its junction lumens up to 1.06 w further: within 4 w + 18 of its crossing at the widths
-  // growth makes (measured), and so is each bridge it puts back of that one's
+  // 3 w + 14. The put-back skip below needs mo ≥ each put-back's bridgeSpan + across (≤ 6.19 w +
+  // 5.6 px: reach ≤ (1.06 w + 2 wall)/0.3 + wall, + 1.06 w, a junction lumen 1.06 w − 3 wall,
+  // across 0.53 w + wall + 1) and ≥ how far past c's span cover finds one (its band half ≤
+  // (1.06 w + wall)/0.15, minus across): 7 w + 20 holds both
   const ml = 3 * mw + 14 * scale;
-  const mo = 4 * mw + 18 * scale;
+  const mo = 7 * mw + 20 * scale;
   // grid cells (size ml) over the box ± 2 ml: the own-drawing marks reach ml past it
   const m2 = 2 * ml;
   gx0 = Math.floor((B[0] - m2) / ml);
@@ -303,8 +304,9 @@ export function repaint(
   indexUnder(g);
   const wall = WALL * scale;
   // a bridge draws within its reach along the over tube and the over tube's half width (at
-  // most the widest's) of its crossing; its put-backs lie near it, within the old bound mo each
+  // most the widest's) of its crossing; its put-backs lie near it, within mo each
   const across = (mw / 2) * (1 + WOBBLE) + wall + AA * scale;
+  const owMax = (mw / 2) * (1 + WOBBLE);
   for (let s = 0; s < lim; s++)
     if (!(g.segDeath[s] >= 0))
       for (
@@ -314,11 +316,22 @@ export function repaint(
       ) {
         const x = g.crossX[c];
         const y = g.crossY[c];
+        // too far for it or any put-back to reach the clip: skip the walks (bridgeSpan is at most
+        // overSpan + 1.06 w)
+        if (
+          !nearPoint(
+            clip,
+            clipLen,
+            x,
+            y,
+            overSpan(g, c, wall) + 2 * owMax + across + 2 * mo,
+          )
+        )
+          continue;
         const rc = bridgeSpan(g, c, wall) + across;
-        // too far for it or any put-back to reach the clip: skip the put-back walk
-        if (!nearPoint(clip, clipLen, x, y, rc + 2 * mo)) continue;
         if (nearPoint(clip, clipLen, x, y, rc)) picked[s] = 1;
-        else
+        // put-backs lie only on a hypha that goes under another
+        else if (underHead[g.segHypha[g.crossOver[c]]] >= 0)
           for (let i = putBack(g, c, s, wall) - 1; i >= 0; i--) {
             const d = again[i];
             if (

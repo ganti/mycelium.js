@@ -34,7 +34,7 @@ const palette = o.palette;
  * Brute force over all ids: the living segments below `limit` that `repaint` redraws for
  * `clip`: a cell (3 w + 14 px) of its box among the cells within 3 w + 14 of a clip shape's
  * box, or a crossing of its overlay chain, or one its bridge puts back, among those within
- * 4 w + 18 (w the widest segment).
+ * 7 w + 20 (w the widest segment).
  */
 /** widthClip into a fresh array: its length is then exactly the count. */
 function wclip(g: Growth, h: number): number[] {
@@ -66,7 +66,7 @@ function repainted(g: Growth, clip: number[], limit: number): number[] {
     return set;
   };
   const own = cells(ml);
-  const mo = 4 * mw + 18;
+  const mo = 7 * mw + 20;
   // a bridge draws within its reach and the widest tube's half width (+ wall, + 1) of its crossing
   const across = (mw / 2) * (1 + WOBBLE) + WALL + 1;
   const near = (x: number, y: number, e: number) => {
@@ -3140,6 +3140,105 @@ describe('junctions', () => {
     const clip = [-40, 0, -40, 0, 1];
     const m = fakeCtx();
     repaint(m.ctx, fakeCtx().ctx, g, clip, 3, palette, 1, []);
+    expect(
+      m.strokes.some(
+        (k) =>
+          palette.wallLevels.includes(k.style as string) &&
+          k.op === 'source-over',
+      ),
+    ).toBe(true);
+  });
+
+  it("repaint reaches the owner of a bridge through a put-back's widest span", () => {
+    // all tubes 40 wide. Hypha 1 on y = 0 in 10 px pieces, over hypha 0 at x = 0 (c); hypha 2
+    // over hypha 1 at (205, 0) at |sin| 0.3 (d, put back by c's bridge), with hypha 3 budding
+    // from it there: d's span holds its reach floor and a junction lumen; c held by hypha 4
+    const W = 40;
+    const k = Math.asin(0.3);
+    const nodes: number[][] = [];
+    const segs: number[][] = [];
+    const hyphaOf = (pts: number[][], h: number) => {
+      const n0 = nodes.length;
+      nodes.push(...pts);
+      for (let i = 1; i < pts.length; i++)
+        segs.push([n0 + i - 1, n0 + i, h, W]);
+      return n0;
+    };
+    hyphaOf(
+      [
+        [0, -60],
+        [0, 60],
+      ],
+      0,
+    );
+    const h1 = hyphaOf(
+      Array.from({ length: 61 }, (_, i) => [-200 + 10 * i, 0]),
+      1,
+    );
+    const t0 = hyphaOf(
+      Array.from({ length: 41 }, (_, i) => [
+        205 + (i - 20) * 10 * Math.cos(k),
+        (i - 20) * 10 * Math.sin(k),
+      ]),
+      2,
+    );
+    const j0 = nodes.length;
+    nodes.push([205, 30]);
+    segs.push([t0 + 20, j0, 3, W]);
+    hyphaOf(
+      [
+        [-400, 0],
+        [-395, 0],
+      ],
+      4,
+    );
+    const g = graph(nodes, segs, [-1, -1, -1, 2, -1]);
+    const seg = (a: number) => segs.findIndex((s) => s[0] === a);
+    const holder = segs.length - 1;
+    Object.assign(g, {
+      crossOver: [seg(h1 + 20), seg(t0 + 20)],
+      crossUnder: [0, seg(h1 + 40)],
+      crossX: [0, 205],
+      crossY: [0, 0],
+      crossKey: [0, 1],
+      crossSeg: [holder, holder],
+      segCross: segs.map(() => -1),
+      segDeath: segs.map(() => -1),
+      overlayNext: [-1, -1],
+      query: (
+        _x0: number,
+        _y0: number,
+        _x1: number,
+        _y1: number,
+        out: number[],
+      ) => {
+        segs.forEach((_, s) => {
+          out[s] = s;
+        });
+        return segs.length;
+      },
+    });
+    g.segOverlay[holder] = 0;
+    const gg = g as unknown as G;
+    expect(putBackOf(gg, 0, holder, 1)).toEqual([1]);
+    const across = (W / 2) * (1 + WOBBLE) + WALL + 1;
+    const rc = bridgeSpan(gg, 0, WALL) + across;
+    const rd = bridgeSpan(gg, 1, WALL) + across;
+    // a clip d's span reaches, past c's own span and twice 4 w + 18
+    const x = 205 + rd - 1;
+    expect(x).toBeGreaterThan(rc + 2 * (4 * W + 18));
+    const m = fakeCtx();
+    repaint(
+      m.ctx,
+      fakeCtx().ctx,
+      gg,
+      [x, 0, x, 0, 0],
+      segs.length,
+      palette,
+      1,
+      [],
+    );
+    // only the holder's bridges draw walls source-over
     expect(
       m.strokes.some(
         (k) =>
