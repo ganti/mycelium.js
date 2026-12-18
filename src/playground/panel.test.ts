@@ -176,7 +176,7 @@ describe('panel F structure', () => {
     const slots = () => [...strip.querySelectorAll('.sw')] as HTMLElement[];
     const filled = () =>
       slots()
-        .filter((x) => !x.classList.contains('empty'))
+        .filter((x) => x.className === 'sw')
         .map((x) => (x.querySelector('input') as HTMLInputElement).value);
     // Classic's ground: four colors, deep to light, captioned like the colors
     expect(slots()).toHaveLength(4);
@@ -205,7 +205,7 @@ describe('panel F structure', () => {
     );
     p.refresh({ seed: 1, 'colors.background': '#221100' });
     expect(filled()).toEqual(['#221100']);
-    expect(slots()[0].querySelector('.cap')?.textContent).toBe('bg');
+    expect(slots()[0].querySelector('.cap')?.textContent).toBe('background');
     expect(slots().filter((x) => x.classList.contains('empty'))).toHaveLength(
       3,
     );
@@ -218,7 +218,14 @@ describe('panel F structure', () => {
       true,
     );
     p.refresh({ seed: 1, 'colors.background': 'transparent' });
-    expect(filled()).toEqual([]);
+    // none: the first bucket shows the transparency, captioned background
+    expect(slots().map((x) => x.className)).toEqual([
+      'sw none',
+      'sw empty',
+      'sw empty',
+      'sw empty',
+    ]);
+    expect(slots()[0].querySelector('.cap')?.textContent).toBe('background');
     // an empty bucket adds its pick at the end
     const add = slots()[2].querySelector('input') as HTMLInputElement;
     add.value = '#334455';

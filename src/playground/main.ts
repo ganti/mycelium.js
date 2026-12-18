@@ -14,6 +14,7 @@ import { fit as fitTriggers } from './daw/fit';
 import { embedCode } from './embed';
 import { openEmbed } from './embed-dialog';
 import {
+  bgColors,
   clickToFocus,
   decodeHash,
   encodeHash,
@@ -73,7 +74,11 @@ function writeHash() {
   hashTimer = setTimeout(flushHash, 250);
 }
 
+// a transparent background shows a checkerboard behind the mycelium, as image editors do
+const markClear = () => app.classList.toggle('clear', bgColors(v).length === 0);
+
 function start() {
+  markClear();
   clearTimeout(regrowTimer);
   m?.destroy();
   m = createMycelium(app, toOptions(v));
@@ -112,6 +117,7 @@ function change(key: string, value: Value | undefined, final: boolean) {
     m.set(toOptions(v));
     if (key === 'drift') sendModulate(); // Drift releases or holds the unset sliders
   }
+  markClear();
   panel.refresh(v);
   writeHash();
 }

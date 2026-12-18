@@ -577,11 +577,21 @@ export function createPanel(
       const slots: HTMLElement[] = [];
       for (let i = 0; i < SLOTS; i++) {
         const filled = i < cols.length;
-        const name = cols.length === 1 ? 'background' : `background ${i + 1}`;
+        // no colors: the first bucket shows the transparency
+        const none = cols.length === 0 && i === 0;
+        const name = cols.length <= 1 ? 'background' : `background ${i + 1}`;
         const s = h('input', {
           type: 'color',
-          ariaLabel: filled ? name : 'Add a background color',
-          title: filled ? '' : 'Add a color',
+          ariaLabel: filled
+            ? name
+            : none
+              ? 'Background: transparent; pick a color'
+              : 'Add a background color',
+          title: filled
+            ? ''
+            : none
+              ? 'Transparent: pick a color'
+              : 'Add a color',
         });
         s.setAttribute('aria-describedby', 'help-colors');
         if (filled) {
@@ -598,17 +608,19 @@ export function createPanel(
         }
         const el = h(
           'div',
-          { className: `sw${filled ? '' : ' empty'}` },
+          { className: `sw${filled ? '' : none ? ' none' : ' empty'}` },
           s,
-          filled ? '' : icon('plus'),
+          filled || none ? '' : icon('plus'),
           h('span', {
             className: 'cap',
-            textContent: filled
-              ? cols.length === 1
-                ? 'bg'
-                : `bg ${i + 1}`
-              : '',
-            title: filled ? name : '',
+            // one color, or none: the full word; with more, bg 1–4 fit under the swatch
+            textContent:
+              filled || none
+                ? cols.length <= 1
+                  ? 'background'
+                  : `bg ${i + 1}`
+                : '',
+            title: filled ? name : none ? 'transparent' : '',
           }),
         );
         if (filled)
