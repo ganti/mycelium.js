@@ -795,16 +795,20 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     else audio.pause();
   };
   playBtn.onclick = toggle;
+  // emptied fires on a track swap with no pause event, so the key reads paused instead of trusting the event
+  const playKey = () => {
+    playBtn.textContent = audio.paused ? '▶' : '❚❚';
+    playBtn.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+  };
   audio.addEventListener('play', () => {
-    playBtn.textContent = '❚❚';
-    playBtn.setAttribute('aria-label', 'Pause');
+    playKey();
     if (!root.hidden) startTick();
   });
   audio.addEventListener('pause', () => {
-    playBtn.textContent = '▶';
-    playBtn.setAttribute('aria-label', 'Play');
+    playKey();
     if (!root.hidden) drawOver();
   });
+  audio.addEventListener('emptied', playKey);
   // a seek, or time that moved while the DAW was hidden, brings the playhead back into view
   const follow = () => {
     const t = head();

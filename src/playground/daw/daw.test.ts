@@ -160,6 +160,18 @@ const cv = {
 } as const;
 
 describe('createDaw', () => {
+  it('the play key shows play once a new track empties the audio', () => {
+    const { root, audio } = setup();
+    const key = root.querySelector('.play') as HTMLButtonElement;
+    audio.paused = false;
+    audio.dispatchEvent(new Event('play'));
+    expect(key.getAttribute('aria-label')).toBe('Pause');
+    audio.paused = true; // the load algorithm sets paused and fires emptied, no pause event
+    audio.dispatchEvent(new Event('emptied'));
+    expect(key.textContent).toBe('▶');
+    expect(key.getAttribute('aria-label')).toBe('Play');
+  });
+
   it('builds one module row per source and one trigger row per trigger', () => {
     const { root } = setup();
     // the overview carries the beats; then onsets, loud, low, mid, high, bright, flux
