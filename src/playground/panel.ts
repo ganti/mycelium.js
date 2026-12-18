@@ -557,14 +557,44 @@ export function createPanel(
   const swatches = rows
     .filter((r) => r.f.kind === 'color' && r.f.key !== 'colors.background')
     .map((r) => r.el);
+  // Background: a normal row (help label, swatch, row reset), not a strip swatch
   const bgSwatch = byKey('colors.background');
+  const bgField = byField('colors.background');
+  const [bgHead, bgNote] = help(
+    'help-background',
+    'Background',
+    bgField.help,
+    'Default from theme · Applies live',
+  );
+  const bgReset = h(
+    'button',
+    {
+      type: 'button',
+      className: 'reset',
+      title: 'Back to the theme color',
+      ariaLabel: 'Reset background color',
+      onclick: () => emit(bgField.key, undefined, true),
+    },
+    icon('reset'),
+  );
+  const bgInput = bgSwatch.querySelector('input') as HTMLInputElement;
   const bgRow = h(
     'div',
-    { className: 'row bgrow' },
-    h('span', { className: 'lbl', textContent: 'Background' }),
-    bgSwatch,
+    { className: 'row color bgrow' },
+    bgHead,
+    bgInput,
+    bgReset,
+    bgNote,
   );
   bgRow.dataset.key = 'background';
+  const bgRowSync = rows.find((r) => r.f.key === bgField.key) as Row;
+  const swatchSync = bgRowSync.sync;
+  bgRowSync.sync = (v) => {
+    swatchSync(v);
+    const set = bgField.key in v;
+    bgReset.hidden = !set;
+    bgRow.classList.toggle('set', set);
+  };
 
   const [cHead, cPop] = help(
     'help-colors',

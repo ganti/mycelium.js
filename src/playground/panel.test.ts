@@ -128,10 +128,25 @@ describe('panel F structure', () => {
     p.setTier(2);
     expect(dot()).toEqual([false, false, false]);
   });
-  it('Background is its own row on Simple', () => {
-    const p = createPanel({ seed: 1 }, ev(), 0);
-    expect(shown(row(p, 'background'))).toBe(true);
+  it('Background is a normal row on Simple: help label, swatch, row reset', () => {
+    const e = ev();
+    const p = createPanel({ seed: 1 }, e, 0);
+    const r = row(p, 'background');
+    expect(shown(r)).toBe(true);
     expect(shown(row(p, 'colors'))).toBe(false);
+    expect((r.querySelector('button.lbl') as HTMLElement).textContent).toBe('Background');
+    expect(r.querySelector('.cap')).toBeNull();
+    const reset = r.querySelector(':scope > .reset') as HTMLButtonElement;
+    expect(reset.hidden).toBe(true);
+    const c = r.querySelector('input[type=color]') as HTMLInputElement;
+    c.value = '#102010';
+    c.dispatchEvent(new Event('input'));
+    expect(e.change).toHaveBeenLastCalledWith('colors.background', '#102010', true);
+    p.refresh({ seed: 1, 'colors.background': '#102010' });
+    expect(reset.hidden).toBe(false);
+    expect(r.classList.contains('set')).toBe(true);
+    reset.click();
+    expect(e.change).toHaveBeenLastCalledWith('colors.background', undefined, true);
   });
 });
 

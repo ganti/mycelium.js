@@ -329,9 +329,12 @@
       #mpanel .sw input::-webkit-color-swatch-wrapper { padding: 0; }
       #mpanel .sw input::-webkit-color-swatch { border: 0; border-radius: 5px; }
       #mpanel .sw input::-moz-color-swatch { border: 0; border-radius: 5px; }
-      #mpanel .bgrow > .sw { grid-column: 3; grid-template-columns: auto 48px; align-items: center; gap: 4px; }
-      #mpanel .bgrow > .sw > button.cap { order: -1; }
-      #mpanel .bgrow > .sw > span.cap { display: none; }
+      #mpanel .bgrow > input[type='color'] {
+        width: 56px; height: 28px; padding: 0; border: 1px solid var(--line-2); border-radius: 6px; background: none; cursor: pointer;
+      }
+      #mpanel .bgrow > input::-webkit-color-swatch-wrapper { padding: 0; }
+      #mpanel .bgrow > input::-webkit-color-swatch { border: 0; border-radius: 5px; }
+      #mpanel .bgrow > input::-moz-color-swatch { border: 0; border-radius: 5px; }
       #mpanel .cap { display: flex; align-items: center; gap: 2px; max-width: 100%; height: 24px; overflow: hidden; color: var(--text-3); font-size: 11px; white-space: nowrap; }
       #mpanel button.cap { padding: 0 4px; border: 0; border-radius: 6px; background: none; color: var(--text-1); cursor: pointer; }
       #mpanel button.cap:hover { background: var(--field-hover); }
