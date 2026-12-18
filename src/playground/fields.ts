@@ -350,7 +350,7 @@ export const FIELDS: Field[] = [
   range(
     'density',
     'Density',
-    'How many nuclei stream through the threads, from a sparse trickle to a busy crowd.',
+    'How many nuclei stream through the threads, from a sparse trickle to a busy crowd. With Drift on, the count breathes slowly below this; music can drive it too.',
     1,
     'modulation',
     true,

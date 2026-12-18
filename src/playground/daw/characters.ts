@@ -114,6 +114,20 @@ export const CHARACTERS: Characters = {
       min: 0.1,
       avoid: ['swell', 'glow'],
     },
+    // last: it takes a source the others left; slow, so it follows song sections, never beats
+    density: {
+      sources: ['loud', 'low', 'mid', 'bright'],
+      out: [
+        [0.3, 0.7],
+        [0.2, 1],
+      ],
+      rest: [0.3, 0.5],
+      peak: [0.05, 0.15],
+      perMin: [0.2, 1],
+      rise: [8, 4],
+      fall: [12, 6],
+      min: 0.1,
+    },
   },
   gate: {
     burst: {

@@ -184,6 +184,7 @@ export function createMycelium(
     (s) => tr?.burst(s) ?? false,
     o.autoBursts,
   );
+  mod.setDensity(o.density);
   // hue: −40…+40° in 0.25° steps; the filter stays unset until hue first leaves neutral (160)
   const hueFilters = Array.from(
     { length: 321 },
@@ -535,6 +536,7 @@ export function createMycelium(
       tr?.setParams(o);
       mod.setDrift(o.drift);
       mod.setAutoBursts(o.autoBursts);
+      mod.setDensity(o.density);
       clock.setFps(o.fps);
       const paletteChanged = JSON.stringify(o.palette) !== old;
       if (`${o.zoom} ${o.focus}` !== oldView) {

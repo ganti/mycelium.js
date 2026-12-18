@@ -133,17 +133,18 @@ Use opaque colors. A `'transparent'` background lets your page show through, whi
 
 `modulate(values)` changes the look while it runs, for example from audio levels. It takes any of these keys. CVs hold their value until you change it; gates fire once.
 
-| Key           | Kind | From 0 to 1                                                                           | At rest           |
-| ------------- | ---- | ------------------------------------------------------------------------------------- | ----------------- |
-| `flow`        | CV   | Nucleus speed, from a third of normal to double                                       | 0.5, normal speed |
-| `glow`        | CV   | Nucleus glow, from normal to full                                                     | 0                 |
-| `hue`         | CV   | Shifts the nuclei, tips and glows from −40° to +40°                                   | 0.5, no shift     |
-| `swell`       | CV   | Nucleus size, from normal to half again as big                                        | 0                 |
-| `cluster`     | CV   | Nuclei from evenly spread to bunched together                                         | 0.5               |
-| `burst`       | gate | Fires a burst; the value sets its strength                                            |                   |
-| `pulse`       | gate | Cluster jumps to 0.6, swell to 0.2, and both ease back over 1.5 s, like a breath      |                   |
-| `pulseBranch` | gate | The nuclei in a random fifth to third of the branches glow and swell briefly          |                   |
-| `flash`       | gate | A random fifth to third of the junctions (fusions, branch points, crossings) light up |                   |
+| Key           | Kind | From 0 to 1                                                                           | At rest              |
+| ------------- | ---- | ------------------------------------------------------------------------------------- | -------------------- |
+| `flow`        | CV   | Nucleus speed, from a third of normal to double                                       | 0.5, normal speed    |
+| `glow`        | CV   | Nucleus glow, from normal to full                                                     | 0                    |
+| `hue`         | CV   | Shifts the nuclei, tips and glows from −40° to +40°                                   | 0.5, no shift        |
+| `swell`       | CV   | Nucleus size, from normal to half again as big                                        | 0                    |
+| `cluster`     | CV   | Nuclei from evenly spread to bunched together                                         | 0.5                  |
+| `density`     | CV   | Number of nuclei, from hardly any to crowded; drift only lowers it, by up to 0.2      | the `density` option |
+| `burst`       | gate | Fires a burst; the value sets its strength                                            |                      |
+| `pulse`       | gate | Cluster jumps to 0.6, swell to 0.2, and both ease back over 1.5 s, like a breath      |                      |
+| `pulseBranch` | gate | The nuclei in a random fifth to third of the branches glow and swell briefly          |                      |
+| `flash`       | gate | A random fifth to third of the junctions (fusions, branch points, crossings) light up |                      |
 
 ```js
 m.modulate({ flow: 0.7, glow: bass, burst: kick ? 1 : 0 });

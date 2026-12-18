@@ -11,6 +11,7 @@ export const OUTPUTS: { kind: Trigger['output']; type: 'gate' | 'cv' }[] = [
   { kind: 'hue', type: 'cv' },
   { kind: 'swell', type: 'cv' },
   { kind: 'cluster', type: 'cv' },
+  { kind: 'density', type: 'cv' },
 ];
 
 export interface Outputs {
@@ -30,11 +31,12 @@ interface Slot {
   pk: number;
 }
 
-// the row height of all 8 outputs in one column while a row stays at least 38 px tall, else in as few columns as keep it
+// the row height of all outputs in one column while a row stays at least 38 px tall, else in as few columns as keep it
 export function evenRows(h: number): { r: number; rh: number } {
-  let r = 8;
+  const n = OUTPUTS.length;
+  let r = n;
   for (let c = 2; r > 1 && (h - (r - 1) * 7) / r < 38; c++)
-    r = Math.ceil(8 / c);
+    r = Math.ceil(n / c);
   return { r, rh: Math.floor((h - (r - 1) * 7) / r) };
 }
 
