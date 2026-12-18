@@ -20,10 +20,21 @@ A living mycelium for your canvas. Red threads (hyphae) grow from a single point
 
 ## Install
 
-No install needed: load it from the playground's site. The npm package is not published yet.
+No install needed: load it from the playground's site, as the examples below do.
 
 ```js
 import { createMycelium } from 'https://ganti.github.io/mycelium.js/mycelium.js';
+```
+
+Or from npm, for a bundler:
+
+```sh
+npm install mycelium
+```
+
+```js
+import { createMycelium } from 'mycelium';
+import { attachMusic } from 'mycelium/audio';
 ```
 
 ## Usage
@@ -55,7 +66,7 @@ In a plain HTML page, use a module script:
 </script>
 ```
 
-The API is not stable yet, and the site always serves the latest version. To keep one, copy `mycelium.js` (and `audio.js`) to your own server.
+The site always serves the latest version. To keep one, install a fixed version from npm or copy `mycelium.js` (and `audio.js`) to your own server. A seed grows the same mycelium within one version; a new minor version may grow it differently. Breaking API changes come only with a new major version.
 
 ### With music
 
