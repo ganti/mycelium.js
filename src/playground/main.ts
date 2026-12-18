@@ -303,7 +303,13 @@ function pick(t: Track | File) {
 }
 
 const drive = () =>
-  panel.setDriven(music ? [...connectedCvs(music)].map((k) => `mod.${k}`) : []);
+  panel.setDriven(
+    music
+      ? [...connectedCvs(music)].map((k) =>
+          k === 'density' ? 'density' : `mod.${k}`,
+        )
+      : [],
+  );
 const section = createMusicSection({
   stop() {
     if (view === 'daw') setView('mycelium');

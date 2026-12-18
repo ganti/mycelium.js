@@ -773,3 +773,21 @@ it('a threshold pinned at 0 is pinned', () => {
   expect(report[0].knobs).toMatch(/^thr 0\.0\d pinned$/);
   expect(report[0].ok).toBe(false);
 });
+
+it('density follows a slow loudness wave and stays out of the busy budget', () => {
+  // a 60 s rise and fall over four minutes: song sections, not beats
+  const frames = 12000;
+  const a = an(
+    { loud: wave((t) => 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 60), frames) },
+    frames,
+  );
+  const { config, track } = autofit(
+    a,
+    table({ density: CHARACTERS.cv.density as CvChar }),
+  );
+  expect(config.triggers.find((t) => t.output === 'density')).toMatchObject({
+    source: 'loud',
+    rule: 'cv',
+  });
+  expect(track.busy).toBe(0);
+});

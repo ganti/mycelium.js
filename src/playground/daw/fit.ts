@@ -448,6 +448,8 @@ function busyOf(
 ) {
   let away = 0;
   for (const k of Object.keys(curves) as CvKey[]) {
+    // density follows song sections, so it does not use up the fast CVs' budget
+    if (k === 'density') continue;
     const y = curves[k];
     const out = aims[k]?.out;
     if (!y || !out) continue;
