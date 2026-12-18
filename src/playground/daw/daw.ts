@@ -28,7 +28,7 @@ import {
   type Sig,
   sigOf,
 } from './model';
-import { createOutputs, evenRows, padJack } from './outputs';
+import { createOutputs, padJack } from './outputs';
 import { TV_BACK } from './tvback';
 
 type Track = { name: string; url: string };
@@ -169,10 +169,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     const bus = q('.obus');
     if (pv.classList.contains('dock')) pv.style.height = tall ? `${h}px` : '';
     app.classList.toggle('pvbig', tall);
-    const { r, rh } = evenRows(h);
     bus.style.setProperty('--bus', `${h}px`);
-    bus.style.setProperty('--rh', `${rh}px`);
-    bus.style.setProperty('--rows', String(r));
     outs.measure();
     paintScrub();
   };

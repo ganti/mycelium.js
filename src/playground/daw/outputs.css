@@ -40,15 +40,25 @@
   letter-spacing: 0.1em;
   color: var(--g2);
 }
-/* --rows rows of --rh stacked from the top column by column; --rh also sizes the lamps and tubes */
 #daw .app:not(.back) .obus {
-  display: grid;
-  grid-template-rows: repeat(var(--rows), var(--rh));
-  grid-auto-flow: column;
-  align-content: start;
+  display: flex;
+  gap: 10px;
   min-width: 0;
 }
+#daw .app.back .ogrp {
+  display: contents;
+}
+#daw .app:not(.back) .ogrp {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+#daw .app:not(.back) .ogrp[hidden] {
+  display: none;
+}
 #daw .app:not(.back) .obox {
+  position: relative;
   min-height: 0;
   align-items: center;
   gap: 10px;
@@ -56,25 +66,98 @@
 #daw .app:not(.back) .obox.empty {
   display: none;
 }
-/* the last resort, when even the rows do not fit */
-@media (width < 1200px) {
-  /* the strip's left padding joins the scroller, so the scroll clip does not cut the first lamps' glow */
-  #daw .app:not(.back) .obus {
-    overflow-x: auto;
-    margin-left: -14px;
-    padding-left: 14px;
-  }
+/* no GATE / CV words: a soft bar in the trigger modules' colours says which */
+#daw .app:not(.back) .obox .k em {
+  display: none;
 }
-/* the type tag heads the name */
+#daw .app:not(.back) .ogate {
+  --ind: #f2a541;
+}
+#daw .app:not(.back) .ocv {
+  --ind: #62c9f2;
+}
+#daw .app:not(.back) .obox::before {
+  content: "";
+  position: absolute;
+  border-radius: 3px;
+  background: var(--ind);
+  box-shadow:
+    0 0 2px var(--ind),
+    0 0 10px color-mix(in srgb, var(--ind) 55%, transparent);
+  opacity: 0.9;
+}
+#daw .app:not(.back) .ocv::before {
+  left: 50%;
+  translate: -50% 0;
+  width: min(60%, 56px);
+  top: 0;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+}
+#daw .app:not(.back) .ogate::before {
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  height: min(60%, 72px);
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+}
 #daw .app:not(.back) .obox .k {
-  width: 52px;
-  flex: none;
-  flex-direction: column-reverse;
-  gap: 2px;
+  width: auto;
+  align-items: center;
   font-size: 12px;
 }
-#daw .app:not(.back) .obox .k em {
-  font-size: 9px;
+#daw .app.pvbig:not(.back) .obox .k {
+  font-size: 13px;
+}
+/* a CV stands: its name on top, a wide tube, the value well under it */
+#daw .app:not(.back) .ocv {
+  flex-direction: column;
+  align-items: center;
+  width: 60px;
+  padding: 12px 0 10px;
+  gap: 10px;
+}
+#daw .app:not(.back) .ocv .ofront {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+/* the gates stand in one column, sharing its height, one big lamp wide */
+#daw .app:not(.back) .ogates {
+  flex-direction: column;
+  width: 100px;
+}
+#daw .app:not(.back) .ogate {
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 12px;
+  --lamp: clamp(
+    26px,
+    calc((var(--bus) - 6px * (var(--ng) - 1)) / var(--ng) - 50px),
+    56px
+  );
+}
+#daw .app.pvbig:not(.back) .ogate {
+  --lamp: clamp(
+    26px,
+    calc((var(--bus) - 6px * (var(--ng) - 1)) / var(--ng) - 56px),
+    72px
+  );
+}
+#daw .app:not(.back) .ogate .ofront {
+  flex: none;
+}
+#daw .app:not(.back) .ogate .lights {
+  gap: 6px;
+}
+#daw .app:not(.back) .ogate .jl {
+  --s: var(--lamp);
 }
 #daw .ofront {
   flex: 1;
@@ -82,14 +165,13 @@
   align-items: center;
   gap: 10px;
 }
-/* one lamp size and gap whatever the count: lamp k stands under lamp k of the row above */
 #daw .lights {
   display: flex;
   gap: 10px;
 }
 #daw .jl {
   --on: 0;
-  --s: min(36px, var(--rh) - 14px);
+  --s: 36px;
   position: relative;
   width: var(--s);
   height: var(--s);
@@ -194,17 +276,22 @@
   pointer-events: none;
   filter: blur(0.6px);
 }
-/* the gradient is sized to the tube, so high levels look hotter */
+/* an upright tube filling from the bottom; the gradient is sized to the tube, so high levels look hotter */
 #daw .meter {
   --v: 0;
   --pk: 0;
-  flex: none;
+  flex: 1;
   position: relative;
-  width: 80px;
-  height: clamp(16px, calc(var(--rh) * 0.4), 40px);
+  width: 90%;
   border-radius: 4px;
   overflow: hidden;
-  background: linear-gradient(180deg, #08090a, #121416 50%, #08090a);
+  background:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 calc(25% - 1px),
+      rgb(255 255 255 / 0.08) calc(25% - 1px) 25%
+    ),
+    linear-gradient(90deg, #08090a, #121416 50%, #08090a);
   box-shadow:
     inset 0 2px 6px #000,
     0 0 0 1px #050606,
@@ -214,12 +301,12 @@
   content: "";
   position: absolute;
   left: 0;
-  top: 0;
+  right: 0;
   bottom: 0;
-  width: calc(var(--v) * 100%);
+  height: calc(var(--v) * 100%);
   background:
     linear-gradient(
-      180deg,
+      90deg,
       rgb(0 0 0 / 0.35),
       transparent 30%,
       rgb(255 255 255 / 0.1) 55%,
@@ -227,32 +314,31 @@
       rgb(0 0 0 / 0.35)
     ),
     linear-gradient(
-      90deg,
+      0deg,
       var(--g0) 0%,
       var(--g1) 35%,
       var(--g2) 70%,
       var(--g3) 100%
     )
-    left / var(--len, 200px) 100% no-repeat;
+    bottom / 100% var(--len, 200px) no-repeat;
   box-shadow:
-    1px 0 0 var(--g3),
-    6px 0 14px color-mix(in srgb, var(--g2) 55%, transparent);
+    0 -1px 0 var(--g3),
+    0 -6px 14px color-mix(in srgb, var(--g2) 55%, transparent);
 }
 #daw .meter::after {
   content: "";
   position: absolute;
-  left: calc(var(--pk) * 100%);
-  top: 3px;
-  bottom: 3px;
-  width: 2px;
+  left: 3px;
+  right: 3px;
+  bottom: calc(var(--pk) * 100%);
+  height: 2px;
   background: var(--g3);
   opacity: 0.7;
   box-shadow: 0 0 6px var(--g2);
 }
 #daw .obox .val {
-  width: 36px;
-  text-align: right;
-  font: 700 13px var(--mono);
+  text-align: center;
+  font: 700 12px var(--mono);
   color: #eee;
 }
 #daw .orear {

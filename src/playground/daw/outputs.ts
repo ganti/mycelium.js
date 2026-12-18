@@ -31,15 +31,6 @@ interface Slot {
   pk: number;
 }
 
-// the row height of all outputs in one column while a row stays at least 38 px tall, else in as few columns as keep it
-export function evenRows(h: number): { r: number; rh: number } {
-  const n = OUTPUTS.length;
-  let r = n;
-  for (let c = 2; r > 1 && (h - (r - 1) * 7) / r < 38; c++)
-    r = Math.ceil(n / c);
-  return { r, rh: Math.floor((h - (r - 1) * 7) / r) };
-}
-
 export const padJack = (devs: Pick<Dev, 't'>[], d: Pick<Dev, 't'>) =>
   `pad-${d.t.output}-${devs.filter((x) => x.t.output === d.t.output).indexOf(d)}`;
 
@@ -110,9 +101,17 @@ export function createOutputs(
   return {
     build(devs) {
       const per = OUTPUTS.map((o) => devs.filter((d) => d.t.output === o.kind));
-      bus.innerHTML = OUTPUTS.map((o, n) =>
-        box(o.kind, o.type === 'gate', per[n].length),
-      ).join('');
+      const cells = (gate: boolean) =>
+        OUTPUTS.map((o, n) =>
+          o.type === (gate ? 'gate' : 'cv')
+            ? box(o.kind, gate, per[n].length)
+            : '',
+        ).join('');
+      const ng = OUTPUTS.filter(
+        (o, n) => o.type === 'gate' && per[n].length,
+      ).length;
+      // display: contents on the back, so its boxes sit in one row as before
+      bus.innerHTML = `<div class="ogrp ogates" style="--ng:${ng}"${ng ? '' : ' hidden'}>${cells(true)}</div><div class="ogrp ocvs">${cells(false)}</div>`;
       boxes = OUTPUTS.map((o, n) => {
         const b = bus.querySelector(`[data-out="${o.kind}"]`) as HTMLElement;
         const fronts = b.querySelectorAll<HTMLElement>('.ofront .jl, .meter');
@@ -138,8 +137,8 @@ export function createOutputs(
     // the tube's gradient spans the whole tube
     measure() {
       for (const m of bus.querySelectorAll<HTMLElement>('.meter')) {
-        if (!m.clientWidth) continue;
-        m.style.setProperty('--len', `${m.clientWidth}px`);
+        if (!m.clientHeight) continue;
+        m.style.setProperty('--len', `${m.clientHeight}px`);
       }
     },
     live(t, A, devs) {

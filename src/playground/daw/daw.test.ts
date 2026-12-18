@@ -15,7 +15,7 @@ import { createDaw } from './daw';
 import { drawLane } from './draw';
 import { createFront, detentDrag, knob } from './front';
 import { beatsText, gapText, RULES, SIGNALS, swapOutput } from './model';
-import { createOutputs, drumStep, evenRows, padJack } from './outputs';
+import { createOutputs, drumStep, padJack } from './outputs';
 
 // happy-dom has no 2D canvas
 vi.mock('../id3', () => ({ fallbackCover: () => '' }));
@@ -496,11 +496,7 @@ describe('createDaw', () => {
       expect(grow.title).toBe('Make the preview small');
       expect(h()).toBe(360);
       const bus = root.querySelector('.obus') as HTMLElement;
-      // 9 rows would be under 38 px: two columns of 5
-      expect(bus.style.getPropertyValue('--rh')).toBe(
-        `${Math.floor((360 - 4 * 7) / 5)}px`,
-      );
-      expect(bus.style.getPropertyValue('--rows')).toBe('5');
+      expect(bus.style.getPropertyValue('--bus')).toBe('360px');
       expect(root.querySelector('.app')?.classList.contains('pvbig')).toBe(
         true,
       );
@@ -510,8 +506,7 @@ describe('createDaw', () => {
       );
       expect(grow.textContent).toBe('big');
       expect(pv.style.height).toBe('');
-      expect(bus.style.getPropertyValue('--rh')).toBe('48px');
-      expect(bus.style.getPropertyValue('--rows')).toBe('5');
+      expect(bus.style.getPropertyValue('--bus')).toBe('270px');
       window.innerHeight = 500;
       grow.click();
       // the strip adds 10 px padding above and below and a 1 px border
@@ -549,17 +544,20 @@ describe('createDaw', () => {
     expect(rows()).toBe(false);
   });
 
-  it('the front is a grid of equal rows without the untriggered outputs; lamps share one size and gap', () => {
+  it('the front says gate or CV by a coloured bar, not words; the back keeps its boxes', () => {
     const css = readFileSync('src/playground/daw/outputs.css', 'utf8');
+    expect(css).toMatch(/\.ogate \{[^}]*--ind: #f2a541/);
+    expect(css).toMatch(/\.ocv \{[^}]*--ind: #62c9f2/);
     expect(css).toMatch(
-      /#daw \.app:not\(\.back\) \.obus \{[^}]*grid-template-rows: repeat\(var\(--rows\), var\(--rh\)\)/,
+      /#daw \.app:not\(\.back\) \.obox \.k em \{[^}]*display: none/,
     );
+    expect(css).toMatch(/#daw \.app\.back \.ogrp \{[^}]*display: contents/);
     expect(css).toMatch(
       /#daw \.app:not\(\.back\) \.obox\.empty \{[^}]*display: none/,
     );
-    expect(css).toMatch(/#daw \.lights \{[^}]*gap: 10px/);
-    expect(css).not.toMatch(/\.jl\.n\d/);
-    // the player keeps its width whatever the strip holds
+    expect(css).not.toMatch(/--rh|--rows/);
+    // as wide big as small, so docking cannot flip
+    expect(css).not.toMatch(/pvbig[^{]*\.(ogates|ocv)\b[^{]*\{[^}]*width/);
     expect(css).not.toMatch(/:has\(\.obus/);
   });
 
@@ -1596,30 +1594,31 @@ describe('output strip', () => {
     expect(root.querySelector('.obox.empty .ofront')).toBeNull();
   });
 
-  it('small rows: 5 to a column, so 6 and 9 outputs take two columns', () => {
-    const outs = [
-      'burst',
-      'pulse',
-      'flash',
-      'flow',
-      'glow',
-      'hue',
-      'swell',
-      'cluster',
-      'density',
-    ] as const;
-    const t = (o: (typeof outs)[number]) =>
-      ({
-        ...(o === 'burst' || o === 'pulse' || o === 'flash' ? cross : cv),
-        output: o,
-      }) as Trigger;
-    for (const n of [6, 9]) {
-      const { root } = using(outs.slice(0, n).map(t));
-      const bus = root.querySelector('.obus') as HTMLElement;
-      expect(bus.querySelectorAll('.obox:not(.empty)').length).toBe(n);
-      expect(bus.style.getPropertyValue('--rows')).toBe('5');
-      expect(bus.style.getPropertyValue('--rh')).toBe('48px');
-    }
+  it('gates stand in one column and the CVs beside it, in output order', () => {
+    const { root } = using([
+      { ...cv, output: 'hue' },
+      { ...cross, output: 'flash' },
+      { ...cv, output: 'flow' },
+      cross,
+    ]);
+    const outs = (sel: string) =>
+      [
+        ...root.querySelectorAll<HTMLElement>(
+          `.obus > ${sel} .obox:not(.empty)`,
+        ),
+      ].map((b) => b.dataset.out);
+    expect(outs('.ogates')).toEqual(['burst', 'flash']);
+    expect(outs('.ocvs')).toEqual(['flow', 'hue']);
+    expect(
+      (root.querySelector('.ogates') as HTMLElement).style.getPropertyValue(
+        '--ng',
+      ),
+    ).toBe('2');
+  });
+
+  it('with no gate in use the gate column is gone', () => {
+    const { root } = using([cv]);
+    expect((root.querySelector('.ogates') as HTMLElement).hidden).toBe(true);
   });
 
   it('adding a trigger makes its row appear', () => {
@@ -1678,26 +1677,6 @@ describe('output boxes', () => {
     expect(el.querySelector('[data-out="cluster"] .k')?.innerHTML).toBe(
       'cluster <em>CV</em>',
     );
-  });
-});
-
-describe('evenRows', () => {
-  it('one column of 9 while a row stays at least 38 px, else as few columns as keep it', () => {
-    expect(evenRows(500)).toEqual({ r: 9, rh: 49 });
-    expect(evenRows(540)).toEqual({ r: 9, rh: 53 });
-    expect(evenRows(320)).toEqual({ r: 5, rh: 58 });
-  });
-
-  it('the small strip holds 5 rows', () => {
-    expect(evenRows(270)).toEqual({ r: 5, rh: 48 });
-  });
-
-  it('the rows and their gaps always fit the strip', () => {
-    for (let h = 150; h <= 600; h += 7) {
-      const { r, rh } = evenRows(h);
-      expect(r * rh + (r - 1) * 7).toBeLessThanOrEqual(h);
-      expect(rh).toBeGreaterThanOrEqual(Math.min(38, h));
-    }
   });
 });
 
