@@ -555,7 +555,6 @@ export function createMycelium(
     due.length = orphans.length = 0;
     if (reduced || o.instant) {
       for (let i = 0; i < MAX_SETTLE_STEPS && !g.done; i++) g.step(STEP);
-      seen = g.cohortsStarted; // deaths before the first frame are gone, not fading
       tr.step(0);
     }
     draw();

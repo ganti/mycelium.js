@@ -348,6 +348,10 @@
       #mpanel .row.bgcolors { padding-top: 2px; }
       #mpanel .row.bgstyle > .seg > * { padding: 0 5px; font-size: 11.5px; }
       #mpanel .row.range[data-key='backgroundMotion'] { grid-template-columns: 112px minmax(0, 1fr) auto; }
+      #mpanel .row[data-key^='instant'] { grid-template-columns: 112px minmax(0, 1fr); }
+      #mpanel .row[data-key^='instant'] > .seg { grid-column: 2; justify-self: stretch; }
+      #mpanel .row[data-key^='instant'] > .seg > * { min-height: 30px; font-size: 13px; }
+      #mpanel .row.rest > input, #mpanel .row.rest > .valw { opacity: 0.4; }
       #mpanel .bgstrip .sw { position: relative; }
       #mpanel .bgdel {
         position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 16px; height: 16px; padding: 0;

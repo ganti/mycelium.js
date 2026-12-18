@@ -1817,7 +1817,7 @@ export function createTransport(
   function turnoverStep(target: number, dt: number) {
     // beads refill the rows (beadStep); while the network grows (also while regrowing) the
     // division below also runs and its children are runners, so the growing front is fed
-    if (filling && nReg >= target) filling = false;
+    if (filling && (nReg >= target || tr.count >= MAX_NUCLEI)) filling = false;
     if (nReg < target && target > 0 && (g.tips.length > 0 || filling)) {
       divAcc += GROW_DIVIDE * DIVIDE_RATE * (1 - nReg / target) * nReg * dt;
       let miss = 0;

@@ -134,14 +134,29 @@ describe('panel F structure', () => {
     pick('still');
     expect(e.change).toHaveBeenLastCalledWith('drift', undefined, true);
   });
-  it('On load: grown sets instant, grow clears it', () => {
+  it('Instant branches rest the speed rows and show Instant nuclei', () => {
+    const p = createPanel({ seed: 1 }, ev(), 2);
+    const speed = () =>
+      (row(p, 'growth').querySelector('input') as HTMLInputElement).disabled;
+    expect(speed()).toBe(false);
+    expect(row(p, 'instantNuclei').hidden).toBe(true);
+    p.refresh({ seed: 1, instant: 1 });
+    expect(speed()).toBe(true);
+    expect(
+      (row(p, 'tipSpeed').querySelector('input') as HTMLInputElement).disabled,
+    ).toBe(true);
+    expect(row(p, 'instantNuclei').hidden).toBe(false);
+    p.refresh({ seed: 1, instant: 1, renewal: 0.3 }); // regrowth still grows
+    expect(speed()).toBe(false);
+  });
+  it('Instant branches: instant sets it, grow clears it', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 0);
     const pick = (c: string) =>
       radio(p, `input[name=seg-instant][value=${c}]`).dispatchEvent(
         new Event('change'),
       );
-    pick('grown');
+    pick('instant');
     expect(e.change).toHaveBeenLastCalledWith('instant', 1, true);
     pick('grow');
     expect(e.change).toHaveBeenLastCalledWith('instant', undefined, true);

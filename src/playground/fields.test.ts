@@ -99,9 +99,9 @@ describe('toOptions', () => {
   });
   it('reads a background list of 1–4 colors from the link', () => {
     const d = (s: string) =>
-      decodeHash(
-        `seed=1&colors.background=${encodeURIComponent(s)}`,
-      )['colors.background'];
+      decodeHash(`seed=1&colors.background=${encodeURIComponent(s)}`)[
+        'colors.background'
+      ];
     expect(d('#111111')).toBe('#111111');
     expect(d('#111111,#222222,#333333,#444444')).toBe(
       '#111111,#222222,#333333,#444444',
@@ -363,10 +363,10 @@ describe('sidebar F field table', () => {
       ['grows', 'Shape'],
       ['targets', 'Shape'],
       ['tips', 'Shape'],
-      ['growth', 'Speed'],
-      ['tipSpeed', 'Speed'],
       ['instant', 'Speed'],
       ['instantNuclei', 'Speed'],
+      ['growth', 'Speed'],
+      ['tipSpeed', 'Speed'],
       ['branching', 'Branches'],
       ['branchSpacing', 'Branches'],
       ['branchAngle', 'Branches'],
