@@ -156,7 +156,7 @@ describe('panel F structure', () => {
       false,
     );
   });
-  it('Background: colors under Colors, then Background style and Background motion', () => {
+  it('Background: colors under Colors, then Background pattern and Background motion', () => {
     const e = ev();
     const p = createPanel({ seed: 1 }, e, 1);
     const look = p.el.querySelector('details[data-group=look]') as HTMLElement;

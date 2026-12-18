@@ -112,8 +112,8 @@ export const FIELDS: Field[] = [
     group: 'look',
     kind: 'select',
     live: true,
-    choices: ['plain', 'humus', 'cellar'],
-    def: 'humus',
+    choices: ['plain', 'glow', 'lamp'],
+    def: 'glow',
   },
   range(
     'groundMotion',
@@ -458,7 +458,7 @@ export function toOptions(v: Values): MyceliumOptions {
   const e = EXTRA[t];
   o.theme = e ? 'cyan' : t;
   o.colors = { ...(e ?? {}), ...set, background: backgroundOf(v) };
-  o.ground = v.ground === 'cellar' ? 'cellar' : 'humus';
+  o.ground = v.ground === 'lamp' ? 'lamp' : 'glow';
   return o as MyceliumOptions;
 }
 

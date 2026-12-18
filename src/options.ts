@@ -42,7 +42,7 @@ export interface MyceliumOptions {
     /** 1–4 colors: one is a plain background ('transparent' for none), 2–4 a moving ground, deepest first. */
     background?: string[];
   };
-  /** How 2–4 background colors are laid out (default 'humus'). */
+  /** How 2–4 background colors are laid out (default 'glow'). */
   ground?: GroundMode;
   /** How fast the ground drifts, 0 (still) to 20. */
   groundMotion?: number;
@@ -322,7 +322,7 @@ export function resolveOptions(
     scale,
     zoom: num(i.zoom, 1, 1, 8),
     focus: vec(i.focus, [0.5, 0.5]),
-    ground: i.ground === 'cellar' ? 'cellar' : 'humus',
+    ground: i.ground === 'lamp' ? 'lamp' : 'glow',
     groundMotion: num(i.groundMotion, 1, 0, 20),
     palette: buildPalette(theme, colors),
     input: i,

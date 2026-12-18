@@ -12,7 +12,7 @@ const frame = (mode: GroundMode, rgb: number[], seed: number, t: number) => {
 describe('ground', () => {
   it('stays inside the colors it is given, opaque', () => {
     const rgb = [10, 20, 30, 200, 120, 60];
-    for (const mode of ['humus', 'cellar'] as const) {
+    for (const mode of ['glow', 'lamp'] as const) {
       const px = frame(mode, rgb, 1, 5);
       for (let i = 0; i < px.length; i += 4) {
         expect(px[i]).toBeGreaterThanOrEqual(10);
@@ -30,7 +30,7 @@ describe('ground', () => {
     let lo = 255;
     let hi = 0;
     for (const t of [0, 40, 80]) {
-      const px = frame('humus', rgb, 3, t);
+      const px = frame('glow', rgb, 3, t);
       for (let i = 0; i < px.length; i += 4) {
         lo = Math.min(lo, px[i]);
         hi = Math.max(hi, px[i]);
@@ -42,17 +42,17 @@ describe('ground', () => {
 
   it('a seed and a time always give the same ground; time and seed move it', () => {
     const rgb = [0, 0, 0, 255, 255, 255];
-    for (const mode of ['humus', 'cellar'] as const) {
+    for (const mode of ['glow', 'lamp'] as const) {
       const a = frame(mode, rgb, 7, 12);
       expect(frame(mode, rgb, 7, 12)).toEqual(a);
       expect(frame(mode, rgb, 7, 30)).not.toEqual(a);
       expect(frame(mode, rgb, 8, 12)).not.toEqual(a);
     }
-    expect(frame('cellar', rgb, 7, 12)).not.toEqual(frame('humus', rgb, 7, 12));
+    expect(frame('lamp', rgb, 7, 12)).not.toEqual(frame('glow', rgb, 7, 12));
   });
 
   it('fill allocates nothing', async () => {
-    const g = createGround('cellar', [0, 0, 0, 90, 60, 30, 200, 150, 90], 1);
+    const g = createGround('lamp', [0, 0, 0, 90, 60, 30, 200, 150, 90], 1);
     const px = new Uint8ClampedArray(64 * 40 * 4);
     let t = 0;
     const run = (n: number) => {

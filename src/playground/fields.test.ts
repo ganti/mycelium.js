@@ -38,7 +38,7 @@ describe('toOptions', () => {
       seed: 7,
       theme: 'cyan',
       colors: { background: BASE.cyan.background },
-      ground: 'humus',
+      ground: 'glow',
       groundMotion: 1,
       fps: 40,
       from: [0.5, 0.5],
@@ -93,8 +93,8 @@ describe('toOptions', () => {
     expect(bg({ 'colors.background': '#333333' })).toEqual(
       BASE.cyan.background,
     );
-    expect(toOptions({ seed: 7, ground: 'cellar' }).ground).toBe('cellar');
-    expect(toOptions({ seed: 7, ground: 'plain' }).ground).toBe('humus');
+    expect(toOptions({ seed: 7, ground: 'lamp' }).ground).toBe('lamp');
+    expect(toOptions({ seed: 7, ground: 'plain' }).ground).toBe('glow');
   });
   it('reads a background list of 1–4 colors from the link', () => {
     const d = (s: string) =>

@@ -160,20 +160,18 @@ describe('options', () => {
     expect(shade(['#102030', '#ffffff'])).toBe(shade(['#102030']));
     expect(shade(['#102030'])).not.toBe(shade(['#ffffff']));
   });
-  it('ground defaults to humus, motion to 1, clamped to 0–20', () => {
+  it('ground defaults to glow, motion to 1, clamped to 0–20', () => {
     expect(resolveOptions({}, 1)).toMatchObject({
-      ground: 'humus',
+      ground: 'glow',
       groundMotion: 1,
     });
     expect(
-      resolveOptions({ ground: 'cellar', groundMotion: 99 }, 1),
+      resolveOptions({ ground: 'lamp', groundMotion: 99 }, 1),
     ).toMatchObject({
-      ground: 'cellar',
+      ground: 'lamp',
       groundMotion: 20,
     });
-    expect(resolveOptions({ ground: 'bogus' as never }, 1).ground).toBe(
-      'humus',
-    );
+    expect(resolveOptions({ ground: 'bogus' as never }, 1).ground).toBe('glow');
   });
   it('floors tipSpeed and branchSpacing at one segment (4 px) before scale', () => {
     for (const v of [0, -10, 3])

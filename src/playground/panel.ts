@@ -651,13 +651,13 @@ export function createPanel(
   }
   rows.push({ f: bgField, el: bgStrip, sync: syncBg });
 
-  // Background style: Plain is one color; Humus and Cellar use the 2–4 colors and drift
+  // Background pattern: Plain is one color; Glow and Lamp lay the 2–4 colors out as a moving pattern
   const groundField = byField('ground');
   const [styleHead, styleNote] = help(
     'help-ground',
-    'Background style',
-    'Plain is one color. Humus, a soft light wandering over the earth, and Cellar, a lamp over grimy ground, use 2–4 colors from deep to light and drift slowly.',
-    'Default Humus',
+    'Background pattern',
+    'How the background colors are laid out. Plain is one color. Glow is a soft, wide light drifting over the whole picture; Lamp is a small pool of light sliding over a dark, grimy ground. Both use the 2–4 colors from deep to light.',
+    'Default Glow',
   );
   const styleReset = h(
     'button',
@@ -665,25 +665,25 @@ export function createPanel(
       type: 'button',
       className: 'reset',
       title: 'Back to the default',
-      ariaLabel: 'Reset background style',
+      ariaLabel: 'Reset background pattern',
       onclick: resetBg,
     },
     icon('reset'),
   );
   const [bgSeg, bgRadios] = seg(
     'ground',
-    'Background style',
-    ['plain', 'humus', 'cellar'],
+    'Background pattern',
+    ['plain', 'glow', 'lamp'],
     (m) => {
       const list = backgroundOf(lastV);
       const wasPlain = lastV.ground === 'plain';
-      emit('ground', m === 'humus' ? undefined : m, true);
+      emit('ground', m === 'glow' ? undefined : m, true);
       // Plain keeps the deepest color; a ground starts again from the theme's colors
       if (m === 'plain') {
         if (bgField.key in lastV) emit(bgField.key, list[0], true);
       } else if (wasPlain) emit(bgField.key, undefined, true);
     },
-    ['Plain', 'Humus', 'Cellar'],
+    ['Plain', 'Glow', 'Lamp'],
   );
   const styleRow = h(
     'div',
@@ -698,7 +698,7 @@ export function createPanel(
     f: groundField,
     el: styleRow,
     sync(v) {
-      for (const r of bgRadios) r.checked = r.value === (v.ground ?? 'humus');
+      for (const r of bgRadios) r.checked = r.value === (v.ground ?? 'glow');
       const set = 'ground' in v;
       styleReset.hidden = !set;
       styleRow.classList.toggle('set', set);

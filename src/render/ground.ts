@@ -1,10 +1,10 @@
 /** A slowly moving ground behind the mycelium, drawn at a low resolution and scaled up. */
-export type GroundMode = 'humus' | 'cellar';
+export type GroundMode = 'glow' | 'lamp';
 
 /** Long side of the ground's bitmap: it is all soft shapes, so it needs no more. */
 export const GROUND_PX = 128;
 /** Grain over the ground, by mode (overlay opacity). */
-export const GRAIN: Record<GroundMode, number> = { humus: 0.2, cellar: 0.4 };
+export const GRAIN: Record<GroundMode, number> = { glow: 0.2, lamp: 0.4 };
 
 export interface Ground {
   /** Fills `px` (RGBA, w × h, alpha 255) at ground time `t` (s). */
@@ -71,7 +71,7 @@ export function createGround(
   const ph = [0, 1, 2, 3].map((k) => 100 * hash(k, 7, 11, s));
 
   function field(u: number, v: number, t: number, asp: number): number {
-    if (mode === 'cellar') {
+    if (mode === 'lamp') {
       const lx = 0.5 + 0.35 * Math.sin(t * 0.019 + ph[0]);
       const ly = 0.45 + 0.22 * Math.sin(t * 0.013 + ph[1]);
       const dx = (u - lx) * asp;
