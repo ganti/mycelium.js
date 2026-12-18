@@ -1,9 +1,12 @@
+// .js: a public type's import, which node16 consumers resolve literally
+import type { GroundMode } from './render/ground.js';
 export const NUCLEUS_VARIANTS = 12;
 
 export type Vec2 = [number, number];
 export type ThemeName = 'cyan' | 'green';
 export type Grows = 'toward' | 'radial' | 'inward';
 export type Targets = 'one' | 'random';
+export type { GroundMode } from './render/ground.js';
 
 export interface MyceliumOptions {
   seed?: number;
@@ -36,8 +39,13 @@ export interface MyceliumOptions {
     tip?: string;
     nucleus?: string;
     glow?: string;
-    background?: string;
+    /** 1–4 colors: one is a plain background ('transparent' for none), 2–4 a moving ground, deepest first. */
+    background?: string[];
   };
+  /** How 2–4 background colors are laid out (default 'humus'). */
+  ground?: GroundMode;
+  /** How fast the ground drifts, 0 (still) to 20. */
+  groundMotion?: number;
 }
 
 export type LiveOptions = Pick<
@@ -57,6 +65,8 @@ export type LiveOptions = Pick<
   | 'colors'
   | 'zoom'
   | 'focus'
+  | 'ground'
+  | 'groundMotion'
 >;
 
 export interface Palette {
@@ -72,7 +82,8 @@ export interface Palette {
   nucleus: string[];
   nucleusAlpha: number[];
   burst: string;
-  background: string;
+  /** 1–4 colors, deepest first. */
+  background: string[];
 }
 
 export interface ResolvedOptions {
@@ -98,6 +109,8 @@ export interface ResolvedOptions {
   scale: number;
   zoom: number;
   focus: Vec2;
+  ground: GroundMode;
+  groundMotion: number;
   palette: Palette;
   /** Merged raw input, kept so applyLive can re-resolve. */
   input: MyceliumOptions;
@@ -119,23 +132,41 @@ export const LIVE_KEYS = [
   'colors',
   'zoom',
   'focus',
+  'ground',
+  'groundMotion',
 ] as const;
 
 const THEMES: Record<
   ThemeName,
-  { stops: [string, string, string]; tints: [string, string]; burst: string }
+  {
+    stops: [string, string, string];
+    tints: [string, string];
+    burst: string;
+    background: string[];
+  }
 > = {
   cyan: {
     stops: ['#2e608a', '#60a5cd', '#a1f5ff'],
     tints: ['#5fd4c8', '#7aa8ff'],
     burst: '#b7ffff',
+    background: ['#070504', '#160e09', '#2a1c12', '#46301c'], // umber
   },
   green: {
     stops: ['#178301', '#2eaf11', '#58f52a'],
     tints: ['#b8f03a', '#2ee59a'],
     burst: '#65eb23',
+    background: ['#060805', '#141a0f', '#26301c'], // moss
   },
 };
+
+/** 1–4 non-empty strings, else undefined. */
+const colorList = (v: unknown): string[] | undefined =>
+  Array.isArray(v) &&
+  v.length >= 1 &&
+  v.length <= 4 &&
+  v.every((c) => typeof c === 'string' && c !== '')
+    ? [...v]
+    : undefined;
 
 const mix = (a: string, pct: number, b: string) =>
   `color-mix(in oklch, ${a} ${+pct.toFixed(2)}%, ${b})`;
@@ -170,6 +201,7 @@ const srgb = (a: string, pct: number, b: string) =>
 
 /** Rim at effective alphas over the background, lumen at brightness 0.75–1.25: all opaque. */
 function tubeShades(body: string, rim: string, background: string) {
+  // the deepest color: the tubes sit on it at the ground's dark edges
   const bg = background === 'transparent' ? '#000' : background;
   const wallLevels: string[] = [];
   const lumenShades: string[] = [];
@@ -209,11 +241,11 @@ function buildPalette(
   // Opaque dark lumen; for a custom color, the same hue darkened.
   const hyphaBody = hypha ? srgb(hypha, 35, '#000') : '#3a0610';
   const hyphaRim = hypha ?? '#a50f30';
-  const background = c.background || '#000';
+  const background = colorList(c.background) ?? [...t.background];
   const glow = c.glow || undefined;
   return {
     hyphaRim,
-    ...tubeShades(hyphaBody, hyphaRim, background),
+    ...tubeShades(hyphaBody, hyphaRim, background[0]),
     // default: warmer (toward orange) and cooler (toward magenta) reds
     glow: glow
       ? [
@@ -290,6 +322,9 @@ export function resolveOptions(
     scale,
     zoom: num(i.zoom, 1, 1, 8),
     focus: vec(i.focus, [0.5, 0.5]),
+    ground: i.ground === 'cellar' ? 'cellar' : 'humus',
+    // shortcut: 10× while the sidebar has no motion slider (phase 2 of the ground); then 1
+    groundMotion: num(i.groundMotion, 10, 0, 20),
     palette: buildPalette(theme, colors),
     input: i,
   };

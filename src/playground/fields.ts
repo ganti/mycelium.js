@@ -425,10 +425,11 @@ export function toOptions(v: Values): MyceliumOptions {
   o.autoBursts = o.autoBursts === 1;
   o.to = [...toward(v)];
   o.seed = v.seed;
-  const set: Record<string, string> = {};
+  const set: Record<string, string | string[]> = {};
   for (const k of COLOR_KEYS) {
     const c = v[`colors.${k}`];
-    if (typeof c === 'string') set[k] = c;
+    // a picked background is one plain color
+    if (typeof c === 'string') set[k] = k === 'background' ? [c] : c;
   }
   const t = typeof v.theme === 'string' ? v.theme : 'cyan';
   const e = EXTRA[t];
@@ -547,11 +548,17 @@ export function overriddenBy(key: string, v: Values): string[] {
 
 export function pickerColor(key: `colors.${ColorKey}`, v: Values): string {
   const c = v[key];
+  const t =
+    themeColors(typeof v.theme === 'string' ? v.theme : 'cyan') ??
+    themeColors('cyan');
+  const theme = t?.[key.slice(7) as ColorKey];
+  // a ground shows its middle color
   const out =
     typeof c === 'string'
       ? c
-      : (themeColors(typeof v.theme === 'string' ? v.theme : 'cyan') ??
-          themeColors('cyan'))?.[key.slice(7) as ColorKey];
+      : Array.isArray(theme)
+        ? theme[Math.floor(theme.length / 2)]
+        : theme;
   return out === 'transparent' ? '#000000' : (out as string);
 }
 

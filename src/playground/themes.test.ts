@@ -39,15 +39,21 @@ describe('themes', () => {
 
   it('uses lowercase #rrggbb everywhere', () => {
     for (const p of [...Object.values(BASE), ...Object.values(EXTRA)])
-      for (const c of Object.values(p)) expect(c).toMatch(HEX);
+      for (const c of Object.values(p).flat()) expect(c).toMatch(HEX);
   });
 
-  it('keeps extra backgrounds dark and earthy', () => {
-    for (const { background } of Object.values(EXTRA)) {
-      expect(lum(background)).toBeLessThan(0.03);
-      const [r, g, b] = rgb(background);
-      expect(b).toBeLessThanOrEqual(r);
-      expect(g).toBeLessThanOrEqual(r + 8);
+  it('every theme has a dark ground of 2–4 colors, deepest first', () => {
+    for (const { background } of [
+      ...Object.values(BASE),
+      ...Object.values(EXTRA),
+    ]) {
+      expect(background.length).toBeGreaterThanOrEqual(2);
+      expect(background.length).toBeLessThanOrEqual(4);
+      expect(lum(background[0])).toBeLessThan(0.005);
+      for (let i = 1; i < background.length; i++) {
+        expect(lum(background[i])).toBeGreaterThan(lum(background[i - 1]));
+        expect(lum(background[i])).toBeLessThan(0.04); // the threads stay the brightest
+      }
     }
   });
 

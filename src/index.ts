@@ -6,6 +6,7 @@ import {
   resolveOptions,
 } from './options.js';
 import { createRandom } from './random';
+import { createGround, GRAIN, GROUND_PX, type Ground } from './render/ground';
 import {
   clipBox,
   deathClip,
@@ -27,6 +28,7 @@ import { createTransport, type Transport } from './sim/transport';
 
 // .js extensions on public types: node16 consumers resolve the emitted .d.ts imports literally.
 export type {
+  GroundMode,
   Grows,
   LiveOptions,
   MyceliumOptions,
@@ -107,7 +109,6 @@ export function createMycelium(
   const wrap = doc.createElement('div');
   wrap.style.cssText =
     'position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none';
-  wrap.style.backgroundColor = o.palette.background;
   const layer = (cssText: string) => {
     const c = makeCanvas(0, 0);
     c.style.cssText = cssText;
@@ -120,7 +121,11 @@ export function createMycelium(
   const [lc, lctx] = layer(full);
   // halo and soft wall band, under the hyphae; same size and transform as hctx
   const [bc, bctx] = layer(full);
-  wrap.append(bc, hc, lc);
+  // the ground: 2–4 background colors as a slowly moving low-resolution field, grain over it
+  const [gcv, gctx] = layer(full);
+  const grain = doc.createElement('div');
+  grain.style.cssText = `${full};mix-blend-mode:overlay`;
+  wrap.append(gcv, grain, bc, hc, lc);
 
   const pos = getComputedStyle(container).position;
   const oldPos =
@@ -200,6 +205,10 @@ export function createMycelium(
   let compactions = 0;
   let w = 0;
   let h = 0;
+  let ground: Ground | null = null;
+  let gimg: ImageData | null = null;
+  // object fields, not closure lets: a double stored in a closure slot allocates
+  const gs = { t: 0, steps: 0 }; // ground time (s), simulation steps since its last draw
   let raf = 0;
   let resizeRaf = 0;
   let paused = false;
@@ -413,6 +422,12 @@ export function createMycelium(
       mod.step(STEP);
       tr.step(STEP);
     }
+    // the ground moves slowly: about 15 redraws a second are plenty
+    if (ground && o.groundMotion > 0) {
+      gs.t += n * STEP * o.groundMotion;
+      gs.steps += n;
+      if (gs.steps >= 4) drawGround();
+    }
     const t1 = performance.now();
     draw();
     stats.simMs = t1 - t0;
@@ -444,9 +459,77 @@ export function createMycelium(
     }
   }
 
+  /** CSS colors to [r, g, b, …] through a 1 × 1 canvas, so any CSS color works. */
+  function toRgb(list: string[]): number[] {
+    const c = makeCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+    const out: number[] = [];
+    for (const col of list) {
+      if (!c) {
+        out.push(0, 0, 0);
+        continue;
+      }
+      c.clearRect(0, 0, 1, 1);
+      c.fillStyle = '#000';
+      c.fillStyle = col;
+      c.fillRect(0, 0, 1, 1);
+      const d = c.getImageData(0, 0, 1, 1).data;
+      out.push(d[0], d[1], d[2]);
+    }
+    return out;
+  }
+
+  let grainSet = false;
+  function setGround() {
+    const bg = o.palette.background;
+    wrap.style.backgroundColor = bg[0];
+    ground = bg.length > 1 ? createGround(o.ground, toRgb(bg), seed) : null;
+    gcv.style.display = grain.style.display = ground ? '' : 'none';
+    if (ground && !grainSet) {
+      grainSet = true;
+      grain.style.backgroundImage = `url(${grainTile()})`;
+    }
+    grain.style.opacity = String(GRAIN[o.ground]);
+    sizeGround();
+  }
+
+  /** A 160 px tile of grey noise with a few bright specks, for the grain layer. */
+  function grainTile(): string {
+    const S = 160;
+    const c = makeCanvas(S, S);
+    const x = c.getContext('2d');
+    if (!x || typeof c.toDataURL !== 'function') return '';
+    const r = createRandom(0x51ed);
+    const im = x.createImageData(S, S);
+    for (let i = 0; i < S * S; i++) {
+      const v = 128 + (r() - 0.5) * 120 + (r() < 0.012 ? 90 : 0);
+      im.data[4 * i] = im.data[4 * i + 1] = im.data[4 * i + 2] = v;
+      im.data[4 * i + 3] = 255;
+    }
+    x.putImageData(im, 0, 0);
+    return c.toDataURL();
+  }
+
+  function sizeGround() {
+    if (!ground || !w) return;
+    const k = GROUND_PX / Math.max(w, h);
+    gcv.width = Math.max(2, Math.round(w * k));
+    gcv.height = Math.max(2, Math.round(h * k));
+    gimg = gctx.createImageData(gcv.width, gcv.height);
+    drawGround();
+  }
+
+  function drawGround() {
+    gs.steps = 0;
+    if (!ground || !gimg) return;
+    ground.fill(gimg.data, gimg.width, gimg.height, gs.t);
+    gctx.putImageData(gimg, 0, 0);
+  }
+
   function grow() {
     gw = w;
     gh = h;
+    gs.t = 0;
+    setGround(); // seeded: a new seed drifts its own way
     setView();
     g = createGrowth(
       { ...o, width: w, height: h },
@@ -487,6 +570,7 @@ export function createMycelium(
     bc.width = hc.width = lc.width = Math.round(w * hpr);
     bc.height = hc.height = lc.height = Math.round(h * hpr);
     if (!g) return grow();
+    sizeGround();
     drawn = 0;
     draw();
   }
@@ -539,7 +623,7 @@ export function createMycelium(
     },
     set(live) {
       if (dead) return;
-      const old = JSON.stringify(o.palette);
+      const old = JSON.stringify(o.palette) + o.ground;
       const oldView = `${o.zoom} ${o.focus}`;
       o = applyLive(o, live);
       // setParams copies only finite numbers; non-live keys keep their values.
@@ -549,7 +633,7 @@ export function createMycelium(
       mod.setAutoBursts(o.autoBursts);
       mod.setDensity(o.density);
       clock.setFps(o.fps);
-      const paletteChanged = JSON.stringify(o.palette) !== old;
+      const paletteChanged = JSON.stringify(o.palette) + o.ground !== old;
       if (`${o.zoom} ${o.focus}` !== oldView) {
         setView();
         // Coalesced: a slider drag gives at most one full redraw per frame.
@@ -559,7 +643,7 @@ export function createMycelium(
       }
       if (paletteChanged) {
         syncSprites(true);
-        wrap.style.backgroundColor = o.palette.background;
+        setGround();
         drawn = 0;
         draw();
       }
@@ -591,7 +675,7 @@ export function createMycelium(
       globalThis.visualViewport?.removeEventListener('resize', onZoom);
       wrap.remove();
       // free the bitmaps now rather than at garbage collection
-      for (const c of [hc, bc, lc, ...slots.flatMap((q) => [q.b, q.m])])
+      for (const c of [hc, bc, lc, gcv, ...slots.flatMap((q) => [q.b, q.m])])
         c.width = c.height = 0;
       for (const c of [...sprites.nucleus, ...sprites.glow] as (
         | HTMLCanvasElement

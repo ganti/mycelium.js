@@ -129,14 +129,51 @@ describe('options', () => {
   });
   it('treats empty-string colors as absent', () => {
     const p = resolveOptions(
-      { colors: { hypha: '', tip: '', background: '' } },
+      { colors: { hypha: '', tip: '', background: [''] } },
       1,
     ).palette;
     expect(p).toMatchObject({
       hyphaRim: '#a50f30',
       tip: '#ff2a55',
-      background: '#000',
+      background: ['#070504', '#160e09', '#2a1c12', '#46301c'],
     });
+  });
+  it('background is a list of 1–4 colors, else the theme ground', () => {
+    const bg = (b: unknown, theme?: 'green') =>
+      resolveOptions({ theme, colors: { background: b as string[] } }, 1)
+        .palette.background;
+    expect(bg(['#123'])).toEqual(['#123']);
+    expect(bg(['transparent'])).toEqual(['transparent']);
+    expect(bg(['#1', '#2', '#3', '#4'])).toEqual(['#1', '#2', '#3', '#4']);
+    for (const b of [
+      [],
+      ['#1', '#2', '#3', '#4', '#5'],
+      '#123',
+      [1],
+      undefined,
+    ])
+      expect(bg(b, 'green')).toEqual(['#060805', '#141a0f', '#26301c']);
+  });
+  it('the tubes are shaded against the deepest background color', () => {
+    const shade = (b: string[]) =>
+      resolveOptions({ colors: { background: b } }, 1).palette.halo;
+    expect(shade(['#102030', '#ffffff'])).toBe(shade(['#102030']));
+    expect(shade(['#102030'])).not.toBe(shade(['#ffffff']));
+  });
+  it('ground defaults to humus, motion to 10 for now, clamped to 0–20', () => {
+    expect(resolveOptions({}, 1)).toMatchObject({
+      ground: 'humus',
+      groundMotion: 10,
+    });
+    expect(
+      resolveOptions({ ground: 'cellar', groundMotion: 99 }, 1),
+    ).toMatchObject({
+      ground: 'cellar',
+      groundMotion: 20,
+    });
+    expect(resolveOptions({ ground: 'bogus' as never }, 1).ground).toBe(
+      'humus',
+    );
   });
   it('floors tipSpeed and branchSpacing at one segment (4 px) before scale', () => {
     for (const v of [0, -10, 3])
@@ -180,10 +217,11 @@ describe('options', () => {
       hyphaRim: '#a50f30',
       tip: '#ff2a55',
       burst: '#b7ffff',
-      background: '#000',
+      background: ['#070504', '#160e09', '#2a1c12', '#46301c'],
     });
     expect(resolveOptions({ theme: 'green' }, 1).palette).toMatchObject({
       burst: '#65eb23',
+      background: ['#060805', '#141a0f', '#26301c'],
     });
   });
   it('derives 4 opaque glow shades from colors.glow', () => {
@@ -199,7 +237,7 @@ describe('options', () => {
       resolveOptions({}, 1).palette.glow,
     );
   });
-  it('builds a range of nucleus colours per theme', () => {
+  it('builds a range of nucleus colors per theme', () => {
     for (const o of [
       { theme: 'cyan' as const },
       { theme: 'green' as const },
@@ -219,7 +257,7 @@ describe('options', () => {
     for (const o of [
       {},
       { theme: 'green' as const },
-      { colors: { hypha: '#3080ff', background: 'transparent' } },
+      { colors: { hypha: '#3080ff', background: ['transparent'] } },
     ]) {
       const p = resolveOptions(o, 1).palette;
       expect(p.wallLevels).toHaveLength(8);
@@ -238,7 +276,7 @@ describe('options', () => {
           hypha: 'red',
           nucleus: 'blue',
           tip: 'pink',
-          background: 'transparent',
+          background: ['transparent'],
         },
       },
       1,
@@ -247,7 +285,7 @@ describe('options', () => {
       hyphaRim: 'red',
       burst: 'blue',
       tip: 'pink',
-      background: 'transparent',
+      background: ['transparent'],
     });
   });
   it('applyLive changes live keys only', () => {

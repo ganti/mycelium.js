@@ -95,6 +95,8 @@ All options are optional. Live options can change while it runs, with `set()`; t
 | `autoBursts`                               | `false`                         | yes            | Fires a burst now and then on its own, about every 7 seconds.                                                                                                                                                                                          |
 | `theme`                                    | `'cyan'`                        | yes            | Nucleus color, `'cyan'` or `'green'`.                                                                                                                                                                                                                  |
 | `colors`                                   | from `theme`                    | yes            | Your own colors, see [Your own theme](#your-own-theme).                                                                                                                                                                                                |
+| `ground`                                   | `'humus'`                       | yes            | How a background of 2–4 colors moves: `'humus'`, a soft light that wanders, or `'cellar'`, a lamp over grimy earth.                                                                                                                                    |
+| `groundMotion`                             | `10`                            | yes            | How fast the ground drifts, 0 (still) to 20. The default drops to 1 once the playground has its slider.                                                                                                                                                |
 | `scale`                                    | `1`                             | no             | Size of everything (hyphae, nuclei, spacing, speed), from a quarter (0.25) to four times (4).                                                                                                                                                          |
 | `zoom`                                     | `1`                             | yes            | Zooms into the network, 1 to 8 times, and keeps it sharp.                                                                                                                                                                                              |
 | `focus`                                    | `[0.5, 0.5]`                    | yes            | The point to zoom into, as `[x, y]` like `from`.                                                                                                                                                                                                       |
@@ -110,12 +112,12 @@ createMycelium(document.getElementById('hero'), {
     tip: '#ff7a1a', // the growing tips
     nucleus: '#ffe0b0', // the nuclei streaming through
     glow: '#ffb04a', // where hyphae fuse
-    background: '#120805', // behind it all
+    background: ['#0a0605', '#2a1410', '#4a2418'], // behind it all
   },
 });
 ```
 
-Use opaque colors. A `'transparent'` background lets your page show through, which suits dark pages: the glow adds light and fades out on light ones.
+`background` is a list of 1 to 4 colors. One color is a plain background; `['transparent']` lets your page show through, which suits dark pages: the glow adds light and fades out on light ones. Two to four colors, deepest first, make a ground that drifts slowly behind the network (see `ground`). The other colors should be opaque.
 
 ## API
 

@@ -81,7 +81,15 @@ const fakeCtx = new Proxy(
     get: (_, key) =>
       key === 'createLinearGradient' || key === 'createRadialGradient'
         ? () => ({ addColorStop() {} })
-        : () => {},
+        : key === 'getImageData'
+          ? () => ({ data: new Uint8ClampedArray(4) })
+          : key === 'createImageData'
+            ? (w: number, h: number) => ({
+                width: w,
+                height: h,
+                data: new Uint8ClampedArray(w * h * 4),
+              })
+            : () => {},
     set: () => true,
   },
 );
@@ -99,6 +107,12 @@ function size(w: number, h: number) {
   Object.defineProperty(el, 'clientWidth', { value: w, configurable: true });
   Object.defineProperty(el, 'clientHeight', { value: h, configurable: true });
 }
+
+/** The wrapper's band, slot, hyphae and live canvases: after the ground canvas and its grain. */
+const layers = () =>
+  [...(el.firstElementChild as HTMLElement).children].slice(
+    2,
+  ) as HTMLCanvasElement[];
 
 function runFrame(now: number) {
   const cbs = [...frames.values()];
@@ -180,8 +194,9 @@ describe('createMycelium', () => {
   it('mounts one wrapper with three canvases and cleans up', () => {
     const m = createMycelium(el);
     expect(el.children.length).toBe(1);
-    // band (halo, soft wall) under the hyphae, live layer on top
-    expect(el.querySelectorAll('canvas').length).toBe(3);
+    // ground, then band (halo, soft wall) under the hyphae, live layer on top
+    expect(el.querySelectorAll('canvas').length).toBe(4);
+    expect(layers()).toHaveLength(3);
     expect(el.style.position).toBe('relative');
     expect(el.style.isolation).toBe('isolate');
     expect((el.firstElementChild as HTMLElement).style.zIndex).toBe('-1');
@@ -225,7 +240,7 @@ describe('createMycelium', () => {
     );
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const m = createMycelium(el);
-    const [bc, hc, lc] = el.querySelectorAll('canvas');
+    const [bc, hc, lc] = layers();
     expect(hc.width).toBe(Math.round(400 * 3));
     expect(bc.width).toBe(hc.width);
     expect(bc.height).toBe(hc.height);
@@ -309,22 +324,37 @@ describe('createMycelium', () => {
 
   it('applies a palette change to the wrapper', () => {
     const m = createMycelium(el);
-    m.set({ colors: { background: 'rgb(1, 2, 3)' } });
+    m.set({ colors: { background: ['rgb(1, 2, 3)'] } });
     expect((el.firstChild as HTMLElement).style.backgroundColor).toBe(
       'rgb(1, 2, 3)',
     );
   });
 
-  it('a background colour cannot inject CSS into the wrapper', () => {
+  it('one background color is plain; 2–4 show the ground and its grain', () => {
+    const m = createMycelium(el, { colors: { background: ['#102030'] } });
+    const wrap = el.firstElementChild as HTMLElement;
+    const [gcv, grain] = wrap.children as unknown as HTMLElement[];
+    expect(wrap.style.backgroundColor).toBe('#102030');
+    expect(gcv.style.display).toBe('none');
+    expect(grain.style.display).toBe('none');
+    m.set({ colors: { background: ['#000', '#222', '#444'] } });
+    expect(wrap.style.backgroundColor).toBe('#000');
+    expect(gcv.style.display).toBe('');
+    expect(grain.style.display).toBe('');
+    expect((gcv as HTMLCanvasElement).width).toBeLessThanOrEqual(128); // low resolution, scaled up
+    m.destroy();
+  });
+
+  it('a background color cannot inject CSS into the wrapper', () => {
     const bad = 'red;z-index:9999;pointer-events:auto';
-    const m = createMycelium(el, { colors: { background: bad } });
+    const m = createMycelium(el, { colors: { background: [bad] } });
     const wrap = el.firstElementChild as HTMLElement;
     expect(wrap.style.zIndex).toBe('-1');
     expect(wrap.style.pointerEvents).toBe('none');
-    m.set({ colors: { background: bad } });
+    m.set({ colors: { background: [bad] } });
     expect(wrap.style.zIndex).toBe('-1');
     expect(wrap.style.pointerEvents).toBe('none');
-    m.set({ colors: { background: 'url(https://example.com/x.png)' } });
+    m.set({ colors: { background: ['url(https://example.com/x.png)'] } });
     expect(wrap.style.backgroundImage).toBe('');
     m.destroy();
   });
@@ -552,13 +582,13 @@ describe('createMycelium', () => {
   it('follows any pixel ratio up to 16 MP per layer', () => {
     vi.stubGlobal('devicePixelRatio', 4); // browser zoom 200 % on a 2× screen
     createMycelium(el);
-    const [bc, hc, lc] = el.querySelectorAll('canvas');
+    const [bc, hc, lc] = layers();
     expect([hc.width, bc.width, lc.width]).toEqual([1600, 1600, 1600]);
     el.replaceChildren();
     size(2000, 2000);
     vi.stubGlobal('devicePixelRatio', 10); // a deep pinch: 40 MP wanted
     createMycelium(el);
-    const [, h2, l2] = el.querySelectorAll('canvas');
+    const [, h2, l2] = layers();
     expect(h2.width * h2.height).toBeLessThanOrEqual(16e6);
     expect(h2.width).toBe(4000);
     expect(l2.width).toBe(4000);
@@ -662,10 +692,7 @@ describe('createMycelium', () => {
       runFrame(now);
     };
     // wrap's children: happy-dom's querySelectorAll does not keep document order after a prepend
-    const canvases = () =>
-      [
-        ...(el.firstElementChild as HTMLElement).children,
-      ] as HTMLCanvasElement[];
+    const canvases = layers;
     /** Slot canvases: between the band (first) and the hyphae and live layers (last two). */
     const slots = () => canvases().slice(1, -2);
     const shown = () => slots().filter((c) => c.style.display !== 'none');
@@ -1004,8 +1031,7 @@ describe('createMycelium', () => {
     const hueRig = () => {
       const m = begin({ seed: 1 });
       vi.spyOn(made.mod as Modulation, 'step').mockImplementation(() => {});
-      const lc = (el.firstElementChild as HTMLElement)
-        .children[2] as HTMLElement;
+      const lc = layers()[2] as HTMLElement;
       const writes: string[] = [];
       const style = {
         get filter() {
