@@ -40,7 +40,7 @@
   "scripts": {
     "dev": "vite -c vite.pages.config.ts --open",
     "build": "vite build && vite build -c vite.iife.config.ts && tsc -p tsconfig.build.json",
-    "build:playground": "vite build && vite build -c vite.pages.config.ts && cp dist/*.js playground/",
+    "build:playground": "vite build && vite build -c vite.pages.config.ts && rolldown dist/mycelium.js -m -o playground/mycelium.js && rolldown dist/audio.js -m -o playground/audio.js",
     "test": "vitest run",
     "check": "biome check . && tsc --noEmit",
     "fix": "biome check --write .",
