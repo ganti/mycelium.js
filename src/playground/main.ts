@@ -11,6 +11,7 @@ import { createMycelium, type Mycelium } from '../index';
 import { trackTags } from './covers';
 import { createDaw, type DawTrack } from './daw/daw';
 import { fit as fitTriggers } from './daw/fit';
+import { loopText, parseLoop } from './daw/model';
 import { embedCode } from './embed';
 import { openEmbed } from './embed-dialog';
 import {
@@ -380,6 +381,16 @@ const daw = createDaw(dawEl, {
   random: randomize,
   onReady: () => {
     if (view === 'daw') dock();
+  },
+  loop: () =>
+    v.music === '1' && TRACKS.some((t) => t.name === v['daw.track'])
+      ? parseLoop(v['daw.loop'])
+      : null,
+  setLoop(l) {
+    v = { ...v };
+    if (l) v['daw.loop'] = loopText(l);
+    else delete v['daw.loop'];
+    writeHash();
   },
 });
 

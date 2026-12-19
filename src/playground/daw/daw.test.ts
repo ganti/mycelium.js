@@ -84,7 +84,11 @@ function fakeAudio() {
 
 // every DAW keeps its window listeners; hidden, an old one skips the rebuild each resize asks for, which ran the file out of memory
 let lastDaw: Daw | null = null;
-function setup(duration = N * DT, ready = true) {
+function setup(
+  duration = N * DT,
+  ready = true,
+  loop: [number, number] | null = null,
+) {
   lastDaw?.hide();
   let a: Analysis | null = ready ? { ...analysis(), duration } : null;
   let cfg: MusicConfig = DEFAULT_CONFIG;
@@ -103,6 +107,7 @@ function setup(duration = N * DT, ready = true) {
   const setConfig = vi.fn((c: MusicConfig) => {
     cfg = normalizeConfig(c);
   });
+  const setLoop = vi.fn();
   const audio = fakeAudio();
   const root = document.createElement('section');
   root.hidden = true;
@@ -117,6 +122,8 @@ function setup(duration = N * DT, ready = true) {
     onBack,
     onReady,
     random,
+    loop: () => loop,
+    setLoop,
   });
   daw.show();
   lastDaw = daw;
@@ -134,6 +141,7 @@ function setup(duration = N * DT, ready = true) {
     random,
     handle,
     analysed,
+    setLoop,
   };
 }
 
@@ -2062,4 +2070,95 @@ it("measure arranges a gate's three lamps to fit its cell", () => {
   const l = cell.querySelector('.lights') as HTMLElement;
   expect(l.className).toBe('lights tri');
   expect(l.style.getPropertyValue('--ms')).toBe('33px');
+});
+
+describe('loop', () => {
+  const btn = (root: HTMLElement) =>
+    root.querySelector('.loop') as HTMLButtonElement;
+  const tick = (
+    audio: { dispatchEvent(e: Event): boolean },
+    ev = 'timeupdate',
+  ) => audio.dispatchEvent(new Event(ev));
+
+  it('repeats the visible window and puts it in the link', () => {
+    const { root, audio, setLoop } = setup(300);
+    btn(root).click();
+    expect(btn(root).getAttribute('aria-pressed')).toBe('true');
+    expect(setLoop).toHaveBeenLastCalledWith([0, 25]);
+    audio.currentTime = 25.1;
+    tick(audio);
+    expect(audio.currentTime).toBe(0);
+  });
+  it('a link loop opens on it, looping', () => {
+    const { root, audio } = setup(300, true, [100, 110]);
+    expect(btn(root).getAttribute('aria-pressed')).toBe('true');
+    expect(audio.currentTime).toBe(100);
+    audio.currentTime = 110.2;
+    tick(audio);
+    expect(audio.currentTime).toBe(100);
+  });
+  it('turning it off drops it from the link and stops wrapping', () => {
+    const { root, audio, setLoop } = setup(300);
+    btn(root).click();
+    btn(root).click();
+    expect(setLoop).toHaveBeenLastCalledWith(null);
+    audio.currentTime = 30;
+    tick(audio);
+    expect(audio.currentTime).toBe(30);
+    btn(root).click();
+    expect(setLoop).toHaveBeenLastCalledWith([0, 25]);
+  });
+  it('a loop outside the track is dropped', () => {
+    const { root, setLoop } = setup(300, true, [400, 500]);
+    expect(btn(root).getAttribute('aria-pressed')).toBe('false');
+    expect(setLoop).toHaveBeenLastCalledWith(null);
+  });
+  it('a new track turns the loop off', () => {
+    const s = setup(300, true, [100, 110]);
+    s.analysed();
+    expect(btn(s.root).getAttribute('aria-pressed')).toBe('false');
+    expect(s.setLoop).toHaveBeenLastCalledWith(null);
+  });
+  it('stop goes to the loop start and keeps the window', () => {
+    const { root, audio, setLoop } = setup(300, true, [100, 110]);
+    audio.currentTime = 105;
+    (root.querySelector('.stop') as HTMLElement).click();
+    expect(audio.currentTime).toBe(100);
+    expect(setLoop).toHaveBeenLastCalledWith([100, 110]);
+  });
+  it('a seek outside moves the loop', () => {
+    const { audio, setLoop } = setup(300, true, [100, 110]);
+    audio.currentTime = 200;
+    // browsers fire timeupdate before seeked: it must not wrap a seek back
+    tick(audio);
+    expect(audio.currentTime).toBe(200);
+    tick(audio, 'seeked');
+    const [a, b] = setLoop.mock.calls.at(-1)?.[0] ?? [0, 0];
+    expect(a).toBeLessThan(200);
+    expect(b).toBeGreaterThan(200);
+    expect(b - a).toBeCloseTo(10, 1);
+  });
+  it('a loop at the track end plays on from its start', () => {
+    const { audio } = setup(300, true, [290, 300]);
+    audio.currentTime = 300;
+    audio.paused = true;
+    tick(audio, 'ended');
+    expect(audio.currentTime).toBe(290);
+    expect(audio.play).toHaveBeenCalled();
+  });
+  it('the loop snaps to whole beats', () => {
+    // the test analysis has a beat every 0.5 s up to 3.5 s
+    const { audio, setLoop } = setup(300, true, [1.2, 3.1]);
+    expect(setLoop).toHaveBeenLastCalledWith([1, 3]);
+    expect(audio.currentTime).toBe(1);
+    audio.currentTime = 3.05;
+    tick(audio);
+    expect(audio.currentTime).toBe(1);
+  });
+  it('turning it on with the playhead elsewhere goes to the window', () => {
+    const { root, audio } = setup(300);
+    audio.currentTime = 100;
+    btn(root).click();
+    expect(audio.currentTime).toBe(0);
+  });
 });

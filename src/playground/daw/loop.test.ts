@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loopText, parseLoop } from './model';
+import { loopText, parseLoop, snapLoop } from './model';
 
 describe('loop link text', () => {
   it('round-trips with one decimal', () => {
@@ -20,5 +20,19 @@ describe('loop link text', () => {
       '1-2-3',
     ])
       expect(parseLoop(s)).toBeNull();
+  });
+});
+
+describe('snapLoop', () => {
+  const beats = Float64Array.from({ length: 20 }, (_, i) => 1 + i * 0.5);
+  it('moves both ends to the nearest beat', () => {
+    expect(snapLoop([2.2, 4.8], beats)).toEqual([2, 5]);
+  });
+  it('keeps at least one beat', () => {
+    expect(snapLoop([2.1, 2.3], beats)).toEqual([2, 2.5]);
+  });
+  it('leaves ends the beat grid does not reach', () => {
+    expect(snapLoop([0.1, 30], beats)).toEqual([0.1, 30]);
+    expect(snapLoop([2.2, 4.8], new Float64Array(0))).toEqual([2.2, 4.8]);
   });
 });

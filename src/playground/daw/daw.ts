@@ -24,10 +24,12 @@ import {
   BLANK,
   type Dev,
   isBand,
+  loopText,
   RULES,
   SIGNALS,
   type Sig,
   sigOf,
+  snapLoop,
 } from './model';
 import { createOutputs, padJack } from './outputs';
 import { TV_BACK } from './tvback';
@@ -44,6 +46,9 @@ export interface DawDeps {
   onReady(): void;
   /** The sidebar's Random: a new seed, theme, background and shape. */
   random(): void;
+  /** The link's loop, read once at boot. */
+  loop(): [number, number] | null;
+  setLoop(l: [number, number] | null): void;
 }
 export interface DawTrack {
   title: string;
@@ -111,7 +116,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
         <span class="cvbox"><button tabindex="-1" class="coverbtn" aria-haspopup="listbox" aria-expanded="false" title="Choose a track"><img alt="" hidden /><i class="caret" aria-hidden="true">▾</i></button></span><input type="file" accept="audio/*" hidden />
         <div class="meta"><div class="title"></div><div class="artist"></div><div class="album"></div><div class="links"></div></div>
       </div>
-      <div class="tr2"><button tabindex="-1" class="btn big play" aria-label="Play" disabled>▶</button><button tabindex="-1" class="stop" aria-label="Stop" title="Stop: back to the start">■</button><span class="time">00:00.0</span></div>
+      <div class="tr2"><button tabindex="-1" class="btn big play" aria-label="Play" disabled>▶</button><button tabindex="-1" class="stop" aria-label="Stop" title="Stop: back to the start">■</button><span class="time">00:00.0</span><button tabindex="-1" class="loop" aria-pressed="false" title="Loop what you see" aria-label="Loop" disabled>⟲</button></div>
       <canvas class="scrub" title="The whole track: click to move around it, drag the window's edges to zoom, drag inside it to pan"></canvas><span class="spanlbl" hidden></span>
       <div class="dstatus" role="status" aria-live="polite"><div class="prog"><i></i></div><span class="msg"></span></div>
     </div>
@@ -126,6 +131,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   const grid = q('.lanes');
   const cablesSvg = q<SVGSVGElement>('#cables');
   const playBtn = q<HTMLButtonElement>('.play');
+  const loopBtn = q<HTMLButtonElement>('.loop');
   const libBtn = q<HTMLButtonElement>('.coverbtn');
   const fileIn = q<HTMLInputElement>('input[type=file]');
   const coverImg = q<HTMLImageElement>('.coverbtn img');
@@ -268,6 +274,12 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   let P: Program | null = null;
   let span = 25;
   let view: [number, number] = [0, span];
+  let looping = false;
+  // the window snapped to beats; the window itself stays free so zoom and pan stay smooth
+  let loop: [number, number] = [0, 0];
+  // the link's loop waits for its track's analysis; a pick of another track drops it
+  let pending = deps.loop();
+  let sent = '';
   const colors: Record<string, string> = {};
   let devs: Dev[] = [];
   let built = '';
@@ -369,6 +381,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     grid.innerHTML = '';
     bandRows.length = 0;
     playBtn.disabled = !A;
+    loopBtn.disabled = !A;
 
     const beatDevs = devs.filter((d) => d.t.source === 'beats');
     const oh = document.createElement('div');
@@ -519,6 +532,14 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   function drawOver() {
     scrub.dataset.span = String(Math.round(view[1] - view[0]));
     if (!A) return;
+    if (looping) {
+      const l = snapped();
+      if (loopText(l) !== sent) {
+        loop = l;
+        sent = loopText(l);
+        deps.setLoop([l[0], l[1]]);
+      }
+    }
     const t = head();
     drawScrub(A, t);
     for (const b of BANDS3) {
@@ -585,6 +606,11 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
         ? 'rgb(158 240 192 / 0.22)'
         : 'rgb(158 240 192 / 0.14)';
     g.fillRect(wa, 0, wb - wa, h);
+    if (looping) {
+      const la = (loop[0] / a.duration) * w;
+      g.fillStyle = 'rgb(240 181 74 / 0.35)';
+      g.fillRect(la, 0, Math.max(2, (loop[1] / a.duration) * w - la), h);
+    }
     g.fillStyle = '#9ef0c0';
     g.fillRect(wa, 0, 1, h);
     g.fillRect(wb - 1, 0, 1, h);
@@ -772,10 +798,11 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   function tick() {
     ticking = false;
     if (audio.paused || root.hidden || !A) return;
+    wrap();
     const t = head();
     const s = view[1] - view[0];
     const k = 1 / 3 - 40 / (laneBox()?.clientWidth || 1e9);
-    if (t > view[0] + s * k || t < view[0]) {
+    if (!looping && (t > view[0] + s * k || t < view[0])) {
       const v = clampView([t - s * k, t + s * (1 - k)]);
       if (v[0] !== view[0]) {
         view = v;
@@ -826,9 +853,37 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   });
   q('.stop').onclick = () => {
     audio.pause();
-    audio.currentTime = 0;
-    view = clampView([0, view[1] - view[0]]);
+    audio.currentTime = looping ? loop[0] : 0;
+    if (!looping) view = clampView([0, view[1] - view[0]]);
     redraw();
+  };
+  // only a playhead that just played past the end wraps: browsers fire timeupdate before seeked, so a seek elsewhere reaches follow()
+  function wrap() {
+    const t = head();
+    if (looping && t >= loop[1] && t - loop[1] < 0.5)
+      audio.currentTime = loop[0];
+  }
+  audio.addEventListener('timeupdate', wrap);
+  // a loop that ends at the track end never passes it: the audio ends instead
+  audio.addEventListener('ended', () => {
+    if (!looping) return;
+    audio.currentTime = loop[0];
+    audio.play().catch(() => {});
+  });
+  const snapped = () => (A ? snapLoop(view, A.beats) : view);
+  function setLooping(on: boolean) {
+    looping = on;
+    loopBtn.setAttribute('aria-pressed', String(on));
+    if (on) loop = snapped();
+    sent = on ? loopText(loop) : '';
+    deps.setLoop(on ? [loop[0], loop[1]] : null);
+  }
+  loopBtn.onclick = () => {
+    if (!A) return;
+    setLooping(!looping);
+    const t = head();
+    if (looping && (t < loop[0] || t >= loop[1])) seekTo(loop[0]);
+    paintScrub();
   };
 
   const ropes: Ropes = new Map();
@@ -1010,6 +1065,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
       });
       b.onclick = () => {
         closeList();
+        pending = null;
         deps.pickTrack(deps.tracks[Number(b.dataset.k)]);
       };
     }
@@ -1024,7 +1080,10 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   };
   fileIn.onchange = () => {
     const f = fileIn.files?.[0];
-    if (f) deps.pickTrack(f);
+    if (f) {
+      pending = null;
+      deps.pickTrack(f);
+    }
     fileIn.value = '';
   };
   addEventListener('pointerdown', (e) => {
@@ -1122,8 +1181,18 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     if (a !== A) {
       A = a;
       aId++;
-      if (A) view = around(head());
-      else sizeCv(scrub); // resizing clears the old waveform
+      const l = pending;
+      pending = null;
+      if (A && l && l[1] <= A.duration) {
+        view = clampView(l);
+        span = view[1] - view[0];
+        setLooping(true);
+        seekTo(loop[0]);
+      } else {
+        if (A) view = around(head());
+        else sizeCv(scrub); // resizing clears the old waveform
+        if (looping || l) setLooping(false);
+      }
     }
     showStatus();
     if (waiting && (A || status === 'error')) {

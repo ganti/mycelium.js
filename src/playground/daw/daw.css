@@ -336,7 +336,7 @@
 /* play and stop span the cover's width, so the time lines up with the track text */
 #daw .tr2 {
   display: grid;
-  grid-template-columns: var(--cv) 1fr;
+  grid-template-columns: var(--cv) 1fr auto;
   align-items: center;
   column-gap: 12px;
 }
@@ -1334,7 +1334,8 @@
   height: 40px;
   font-size: 15px;
 }
-#daw .stop {
+#daw .stop,
+#daw .loop {
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -1344,9 +1345,22 @@
   cursor: pointer;
   font-size: 10px;
 }
-#daw .stop:hover {
+#daw .stop:hover,
+#daw .loop:hover:not(:disabled) {
   color: var(--text-1);
   border-color: var(--text-2);
+}
+#daw .loop {
+  font-size: 19px;
+  line-height: 1;
+}
+#daw .loop:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#daw .loop[aria-pressed="true"] {
+  color: #f0b54a;
+  border-color: #f0b54a;
 }
 #daw .tracklist {
   position: absolute;
