@@ -11,7 +11,7 @@ import {
   normalizeConfig,
   type Trigger,
 } from '../../audio/index';
-import { createDaw } from './daw';
+import { createDaw, type Daw } from './daw';
 import { drawLane } from './draw';
 import { createFront, detentDrag, knob } from './front';
 import { beatsText, gapText, RULES, SIGNALS, swapOutput } from './model';
@@ -82,7 +82,10 @@ function fakeAudio() {
   return t;
 }
 
+// every DAW keeps its window listeners; hidden, an old one skips the rebuild each resize asks for, which ran the file out of memory
+let lastDaw: Daw | null = null;
 function setup(duration = N * DT, ready = true) {
+  lastDaw?.hide();
   let a: Analysis | null = ready ? { ...analysis(), duration } : null;
   let cfg: MusicConfig = DEFAULT_CONFIG;
   const handle = {
@@ -95,6 +98,7 @@ function setup(duration = N * DT, ready = true) {
     detach: vi.fn(),
   } as MusicHandle;
   const onBack = vi.fn();
+  const random = vi.fn();
   const onReady = vi.fn();
   const setConfig = vi.fn((c: MusicConfig) => {
     cfg = normalizeConfig(c);
@@ -112,8 +116,10 @@ function setup(duration = N * DT, ready = true) {
     pickTrack: vi.fn(),
     onBack,
     onReady,
+    random,
   });
   daw.show();
+  lastDaw = daw;
   const analysed = () => {
     a = { ...analysis(), duration };
     daw.refresh();
@@ -125,6 +131,7 @@ function setup(duration = N * DT, ready = true) {
     setConfig,
     onBack,
     onReady,
+    random,
     handle,
     analysed,
   };
@@ -360,32 +367,47 @@ describe('createDaw', () => {
     expect(svg?.textContent).toContain('ВИДЕОКОНТРОЛЬНОЕ');
   });
 
-  it('float and dock move the preview; Back to Mycelium always at the right', () => {
-    const { root, onBack } = setup();
+  it('float and dock move the preview; Random leads, the way back ends the bar', () => {
+    const { root, onBack, random } = setup();
     const pv = root.querySelector('.pv') as HTMLElement;
     const bar = () =>
       [...pv.querySelectorAll<HTMLButtonElement>('.bar button')].filter(
         (b) => !b.hidden,
       );
     expect(bar().map((b) => b.className)).toEqual([
+      'pvrand',
       'pvgrow',
       'pvfloat',
       'pvback',
     ]);
     const back = pv.querySelector('.pvback') as HTMLElement;
-    expect(back.textContent).toBe('Back to Mycelium');
+    expect(back.getAttribute('aria-label')).toBe('Back to mycelium');
+    const rand = pv.querySelector('.pvrand') as HTMLElement;
+    expect(rand.textContent).toBe('Random mycelium');
+    rand.click();
+    expect(random).toHaveBeenCalledTimes(1);
     back.click();
     expect(onBack).toHaveBeenCalledTimes(1);
     (pv.querySelector('.pvfloat') as HTMLElement).click();
     expect(pv.classList.contains('float')).toBe(true);
     expect(pv.closest('.topbar')).toBeNull();
-    expect(bar().map((b) => b.className)).toEqual(['pvdock', 'pvback']);
+    expect(bar().map((b) => b.className)).toEqual([
+      'pvrand',
+      'pvdock',
+      'pvback',
+    ]);
     back.click();
     expect(onBack).toHaveBeenCalledTimes(2);
+    // as in a video player, a double-click on the picture goes back too
+    pv.querySelector('.stage')?.dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true }),
+    );
+    expect(onBack).toHaveBeenCalledTimes(3);
     (pv.querySelector('.pvdock') as HTMLElement).click();
     expect(pv.classList.contains('dock')).toBe(true);
     expect(pv.parentElement?.classList.contains('outputs')).toBe(true);
     expect(bar().map((b) => b.className)).toEqual([
+      'pvrand',
       'pvgrow',
       'pvfloat',
       'pvback',
@@ -489,11 +511,9 @@ describe('createDaw', () => {
     window.innerHeight = 2000;
     try {
       // the key names what a click does, not the current size
-      expect(grow.textContent).toBe('big');
-      expect(grow.title).toBe('Make the preview big');
+      expect(grow.title).toBe('Make the preview taller');
       grow.click();
-      expect(grow.textContent).toBe('small');
-      expect(grow.title).toBe('Make the preview small');
+      expect(grow.title).toBe('Make the preview shorter');
       expect(h()).toBe(360);
       const bus = root.querySelector('.obus') as HTMLElement;
       expect(bus.style.getPropertyValue('--bus')).toBe('360px');
@@ -504,7 +524,7 @@ describe('createDaw', () => {
       expect(root.querySelector('.app')?.classList.contains('pvbig')).toBe(
         false,
       );
-      expect(grow.textContent).toBe('big');
+      expect(grow.title).toBe('Make the preview taller');
       expect(pv.style.height).toBe('');
       expect(bus.style.getPropertyValue('--bus')).toBe('270px');
       window.innerHeight = 500;

@@ -377,6 +377,7 @@ const daw = createDaw(dawEl, {
     pick(t);
   },
   onBack: () => setView('mycelium'),
+  random: randomize,
   onReady: () => {
     if (view === 'daw') dock();
   },

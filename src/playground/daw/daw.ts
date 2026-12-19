@@ -7,6 +7,7 @@ import type {
 } from '../../audio/index';
 import { trackTags } from '../covers';
 import { fallbackCover } from '../id3';
+import { type ICONS, icon } from '../panel';
 import {
   fmtHz,
   type Ropes,
@@ -41,6 +42,8 @@ export interface DawDeps {
   pickTrack(t: Track | File): void;
   onBack(): void;
   onReady(): void;
+  /** The sidebar's Random: a new seed, theme, background and shape. */
+  random(): void;
 }
 export interface DawTrack {
   title: string;
@@ -138,9 +141,10 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   const scrub = q<HTMLCanvasElement>('.scrub');
   const outsEl = q('.outputs');
   const outs = createOutputs(outsEl, { jump: (out) => jumpTo(out) });
+  const svg = (n: keyof typeof ICONS) => icon(n).outerHTML;
   outsEl.insertAdjacentHTML(
     'beforeend',
-    `<div class="pv dock"><div class="bar"><button tabindex="-1" class="pvgrow" title="Make the preview big">big</button><button tabindex="-1" class="pvfloat" title="Float the preview">float</button><button tabindex="-1" class="pvdock" title="Dock the preview in the top bar" hidden>dock</button><button tabindex="-1" class="pvback" title="Back to the mycelium (Esc)">Back to Mycelium</button></div><div class="stage"></div></div><div class="tvback">${TV_BACK}</div>`,
+    `<div class="pv dock"><div class="bar"><button tabindex="-1" class="pvrand" title="Surprise me: a new seed, theme, background and shape" aria-label="Random mycelium">${svg('die')}<span>Random mycelium</span></button><span class="pvkeys"><button tabindex="-1" class="pvgrow" title="Make the preview taller">${svg('taller')}</button><button tabindex="-1" class="pvfloat" title="Float the preview">${svg('float')}</button><button tabindex="-1" class="pvdock" title="Dock the preview in the top bar" hidden>${svg('dock')}</button><button tabindex="-1" class="pvback" title="Back to the mycelium (Esc)" aria-label="Back to mycelium"><span class="lbl">Back to mycelium <kbd>Esc</kbd></span>${svg('full')}</button></span></div><div class="stage"></div></div><div class="tvback">${TV_BACK}</div>`,
   );
   const pv = q('.pv');
   const tv = q('.tvback');
@@ -178,7 +182,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     pv.classList.toggle('dock', on);
     pv.classList.toggle('float', !on);
     for (const b of pv.querySelectorAll<HTMLElement>(
-      '.bar button:not(.pvback)',
+      '.bar button:not(.pvback, .pvrand)',
     ))
       b.hidden = b.matches('.pvgrow, .pvfloat') !== on;
     if (on) {
@@ -227,11 +231,13 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     dock(true);
   };
   q('.pvback').onclick = () => deps.onBack();
+  previewSlot.ondblclick = () => deps.onBack();
+  q('.pvrand').onclick = () => deps.random();
   growBtn.onclick = () => {
     if (!big) base = pv.getBoundingClientRect().height;
     big = !big;
-    growBtn.textContent = big ? 'small' : 'big';
-    growBtn.title = `Make the preview ${growBtn.textContent}`;
+    growBtn.title = `Make the preview ${big ? 'shorter' : 'taller'}`;
+    growBtn.replaceChildren(icon(big ? 'shorter' : 'taller'));
     sizeDock();
   };
   pv.addEventListener('pointerdown', (e) => {
@@ -1186,7 +1192,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
         .filter((l) => /^https?:\/\//.test(l.url))
         .map(({ url, label }) => {
           const [n, c] = linkName(url);
-          return `<a class="${c}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${esc(label || n)} ↗</a>`;
+          return `<a class="${c}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${esc(label || n)}</a>`;
         })
         .join('');
     },

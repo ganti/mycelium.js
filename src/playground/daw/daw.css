@@ -3682,7 +3682,10 @@
   height: 100%;
   cursor: inherit;
 }
-/* the way back always shows at the right; the other keys only while the pointer is on the preview */
+/* a video player's top bar: while the pointer is on the preview a dark fade comes down and the keys show; the way back stays faintly */
+#daw .pv {
+  container-type: inline-size;
+}
 #daw .pv .bar {
   position: absolute;
   left: 0;
@@ -3690,45 +3693,132 @@
   top: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: 2px;
+  padding: 8px 10px 26px;
   z-index: 2;
 }
-#daw .pv .bar button:not(.pvback) {
-  opacity: 0;
-  transition: opacity 0.15s;
+#daw .pv .bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    rgb(0 0 0 / 0.72),
+    rgb(0 0 0 / 0.35) 55%,
+    transparent
+  );
 }
+#daw .pv .bar::before,
+#daw .pv .bar button {
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    background-color 0.12s,
+    color 0.12s;
+}
+#daw .pv .bar .pvback {
+  opacity: 0.7;
+}
+#daw .pv:hover .bar::before,
+#daw .pv:focus-within .bar::before,
 #daw .pv:hover .bar button,
 #daw .pv:focus-within .bar button {
   opacity: 1;
 }
-#daw .pv .pvback {
+#daw .pv .pvkeys {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 #daw .pv .bar button {
   flex: none;
-  min-width: 60px;
-  height: 26px;
-  padding: 0 12px;
-  border-radius: 6px;
-  border: 1px solid rgb(255 255 255 / 0.2);
-  background: rgb(0 0 0 / 0.5);
-  color: var(--text-1);
-  font: 600 12px var(--font);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: rgb(255 255 255 / 0.86);
+  font: 600 12.5px var(--font);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
   cursor: pointer;
 }
-/* too narrow for one row: the way back takes the top row, the other keys the row below */
-#daw .pv {
-  container-type: inline-size;
+#daw .pv .bar [hidden] {
+  display: none;
 }
-@container (width < 280px) {
-  #daw .pv .bar {
-    display: grid;
-    grid-template-columns: auto auto 1fr;
+#daw .pv .bar button:hover {
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+#daw .pv .bar svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8));
+}
+#daw .pv .bar .pvrand {
+  padding: 0 8px;
+}
+/* the sidebar Random's drifting rainbow and rolling die (keyframes in index.html) */
+#daw .pv .bar .pvrand:hover {
+  color: #fff;
+  text-shadow: none;
+  animation: rainbow 2s linear infinite;
+  background:
+    linear-gradient(90deg, #a8323f, #a86a1f, #2f7a46, #2a6ea0, #6a44a8, #a8323f)
+    0 0 / 200% 100%;
+}
+#daw .pv .pvrand:hover svg {
+  filter: none;
+  animation: roll 3s ease-in-out infinite;
+}
+/* pointing at the way back slides out its words */
+#daw .pv .bar .pvback {
+  gap: 0;
+  padding: 0 6px;
+}
+#daw .pv .pvback .lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 0.22s ease;
+}
+#daw .pv .pvback:hover .lbl {
+  max-width: 170px;
+  margin-right: 6px;
+}
+#daw .pv kbd {
+  font: 600 10px var(--mono);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.16);
+  color: rgb(255 255 255 / 0.75);
+  text-shadow: none;
+}
+/* narrow, one row still: the way back keeps to its icon, then the die drops its words */
+@container (width < 420px) {
+  #daw .pv .pvback .lbl {
+    display: none;
   }
-  #daw .pv .pvback {
-    grid-area: 1 / 1 / 2 / -1;
-    justify-self: end;
+}
+@container (width < 260px) {
+  #daw .pv .pvrand span {
+    display: none;
+  }
+  #daw .pv .bar .pvrand {
+    padding: 0;
   }
 }
 /* breathing room under the cover row and the play row */
