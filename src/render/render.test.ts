@@ -2029,6 +2029,46 @@ describe('render', () => {
     expect(r.boxes[0].clips.length).toBe(0);
   });
 
+  it("a nucleus is cut about a device px outside the over tube's walls, at any zoom", () => {
+    const g = bent(0, 16);
+    // the over hypha's widest drawn outer half
+    const ow = Math.max(
+      ...[1, 2, 3].map(
+        (s) =>
+          4 *
+          (1 +
+            WOBBLE * noise1(g.hyphaKey[0], (g.segPos[s] - g.segLen[s]) / 40)),
+      ),
+    );
+    for (const zoom of [1, 8]) {
+      const r = clipRec();
+      const oy = 400 - 100 * zoom;
+      drawLive(
+        r.ctx,
+        g as unknown as Growth,
+        alongUnder(12, 2),
+        mkSprites(),
+        palette,
+        1200,
+        800,
+        1,
+        { zoom, ox: 100, oy },
+      );
+      expect(r.boxes.length).toBe(1);
+      const [clip] = r.boxes[0].clips;
+      // the band's widest reach from the centre line y = 100, past the walls, in device px
+      const past =
+        Math.max(
+          ...clip
+            .slice(1)
+            .flatMap((p) => p.map(([, y]) => Math.abs(y - oy - 100 * zoom))),
+        ) -
+        ow * zoom;
+      expect(past).toBeGreaterThan(0.5);
+      expect(past).toBeLessThan(1.5);
+    }
+  });
+
   it('a nucleus across a joint of the over hypha is drawn', () => {
     // over runs meet at (26, 100), turning 25°; this box reaches either side of the joint
     const r = liveClips(bent(25), 18.5, 0.4);

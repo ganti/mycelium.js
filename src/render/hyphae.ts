@@ -943,8 +943,9 @@ let ovAt = new Int32Array(64);
 let ovN = new Int32Array(64);
 let ovM = new Int32Array(64);
 let ovRuns = new Float64Array(RUN * 256);
-// tol: how far, in px, a merged run may leave the walk (the band is that much wider)
-const ov = { stamp: 0, used: 0, tol: 0 };
+// tol: how far, in px, a merged run may leave the walk; pad: how far the band lies outside the
+// outer half, an anti-alias device px + tol
+const ov = { stamp: 0, used: 0, tol: 0, pad: 0 };
 
 /**
  * Starts a drawLive call at device scale k: the over walks of the last one are stale. Its
@@ -955,6 +956,7 @@ export function overFrame(k: number): void {
   ov.stamp++;
   ov.used = 0;
   ov.tol = 0.25 / k;
+  ov.pad = AA / k + ov.tol;
 }
 
 /** Walks crossing c's over hypha within its bridge reach, once per overFrame. */
@@ -1035,7 +1037,7 @@ function straight(i: number, j: number): boolean {
 
 /**
  * The number of contours of crossing c's over band (its over hypha walked within the bridge
- * reach, padded by the anti-alias margin) if the band comes within r of (x, y), else 0.
+ * reach, padded by an anti-alias device px) if the band comes within r of (x, y), else 0.
  */
 export function overNear(
   g: Growth,
@@ -1056,8 +1058,7 @@ export function overNear(
       0,
       Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)),
     );
-    const half =
-      (g.segWidth[ovRuns[q + 4]] / 2) * (1 + WOBBLE) + AA * scale + ov.tol;
+    const half = (g.segWidth[ovRuns[q + 4]] / 2) * (1 + WOBBLE) + ov.pad;
     if (Math.hypot(x - ax - f * dx, y - ay - f * dy) <= half + r) return ovM[c];
   }
   return 0;
@@ -1106,9 +1107,8 @@ export function overBand(
 ): void {
   overWalk(g, c, scale);
   const a = ovAt[c];
-  const pad = AA * scale + ov.tol;
-  if (ovM[c] === 1) contour(ctx, ovRuns, a, a + ovN[c], g, pad, k, ex, ey);
-  else contour(ctx, ovRuns, a + i, a + i + 1, g, pad, k, ex, ey);
+  if (ovM[c] === 1) contour(ctx, ovRuns, a, a + ovN[c], g, ov.pad, k, ex, ey);
+  else contour(ctx, ovRuns, a + i, a + i + 1, g, ov.pad, k, ex, ey);
 }
 
 /** `band`'s contour round runs [i0, i1): one side forward, the end, the other side back, the start. */
