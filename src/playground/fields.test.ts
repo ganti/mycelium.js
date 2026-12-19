@@ -14,9 +14,10 @@ import {
   toOptions,
   toward,
   undone,
+  type Values,
   zoomAt,
 } from './fields';
-import { EXTRA } from './themes';
+import { BASE, EXTRA } from './themes';
 
 const exp = Object.keys(EXTRA)[0];
 
@@ -25,65 +26,104 @@ describe('toOptions', () => {
     const v = { seed: 1, grows: 'inward', targets: 'random' };
     expect(decodeHash(encodeHash(v))).toEqual(v);
     expect(toOptions(v)).toMatchObject({ grows: 'inward', targets: 'random' });
-    expect(toOptions({ seed: 1, grows: 'inward' }).to).toEqual([0.5, 0.5]);
+    expect(toOptions({ seed: 1, grows: 'inward' }).growTo).toEqual([0.5, 0.5]);
     expect(toward({ seed: 1, grows: 'inward' })).toEqual([0.5, 0.5]);
     expect(toward({ seed: 1 })).toEqual([0.5, 0]);
-    expect(toOptions({ seed: 1, grows: 'inward', to: [1, 0] }).to).toEqual([
-      1, 0,
-    ]);
+    expect(
+      toOptions({ seed: 1, grows: 'inward', growTo: [1, 0] }).growTo,
+    ).toEqual([1, 0]);
   });
   it('passes the playground defaults for unset fields, nothing for auto fields', () => {
     expect(toOptions({ seed: 7 })).toEqual({
       seed: 7,
       theme: 'cyan',
-      colors: {},
+      colors: { background: BASE.cyan.background },
+      backgroundPattern: 'glow',
+      backgroundMotion: 5,
       fps: 40,
-      from: [0.5, 0.5],
-      to: [0.5, 0],
+      growFrom: [0.5, 0.5],
+      growTo: [0.5, 0],
       spread: 1,
-      tips: 8,
+      tips: 5,
       scale: 1,
       growth: 0.1,
       branching: 0.3,
-      fusion: 0.5,
+      joins: 0.5,
       renewal: 0,
       density: 0.7,
       drift: false,
       autoBursts: false,
+      instantBranches: false,
+      instantNuclei: false,
       zoom: 1,
-      focus: [0.5, 0.5],
+      zoomFocus: [0.5, 0.5],
     });
     expect(toOptions({ seed: 1 })).not.toHaveProperty('grows');
     expect(toOptions({ seed: 1 })).not.toHaveProperty('targets');
-    expect(toOptions({ seed: 7, drift: 1, autoBursts: 1 })).toMatchObject({
+    expect(
+      toOptions({ seed: 7, drift: 1, autoBursts: 1, instantBranches: 1 }),
+    ).toMatchObject({
       drift: true,
       autoBursts: true,
+      instantBranches: true,
     });
   });
   it('keeps a set theme and set colors', () => {
     const o = toOptions({ seed: 7, theme: 'green', 'colors.tip': '#ffffff' });
     expect(o.theme).toBe('green');
-    expect(o.colors).toEqual({ tip: '#ffffff' });
+    expect(o.colors).toEqual({
+      tip: '#ffffff',
+      background: BASE.green.background,
+    });
   });
-  it('maps an extra theme to cyan plus its five colors, set ones on top', () => {
+  it('names an extra theme and writes its five colors, set ones on top', () => {
     const o = toOptions({ seed: 7, theme: exp });
-    expect(o.theme).toBe('cyan');
+    expect(o.theme).toBe(exp);
     expect(o.colors).toEqual(EXTRA[exp]);
-    const p = toOptions({ seed: 7, theme: exp, 'colors.glow': '#123456' });
-    expect(p.colors).toEqual({ ...EXTRA[exp], glow: '#123456' });
+    const p = toOptions({ seed: 7, theme: exp, 'colors.join': '#123456' });
+    expect(p.colors).toEqual({ ...EXTRA[exp], join: '#123456' });
+  });
+  it('the background: the theme ground or the set colors; one is plain, none transparent', () => {
+    const bg = (x: Values) => toOptions({ seed: 7, ...x }).colors?.background;
+    expect(bg({ theme: exp })).toEqual(EXTRA[exp].background);
+    expect(bg({ 'colors.background': '#111111,#222222' })).toEqual([
+      '#111111',
+      '#222222',
+    ]);
+    expect(bg({ 'colors.background': '#333333' })).toEqual(['#333333']);
+    expect(bg({ 'colors.background': 'transparent' })).toEqual(['transparent']);
+    expect(
+      toOptions({ seed: 7, backgroundPattern: 'lamp' }).backgroundPattern,
+    ).toBe('lamp');
+    expect(toOptions({ seed: 7 }).backgroundPattern).toBe('glow');
+  });
+  it('reads a background list of 1–4 colors from the link', () => {
+    const d = (s: string) =>
+      decodeHash(`seed=1&colors.background=${encodeURIComponent(s)}`)[
+        'colors.background'
+      ];
+    expect(d('#111111')).toBe('#111111');
+    expect(d('#111111,#222222,#333333,#444444')).toBe(
+      '#111111,#222222,#333333,#444444',
+    );
+    expect(d('#111111,#222222,#333333,#444444,#555555')).toBeUndefined();
+    expect(d('#111111,red')).toBeUndefined();
+    expect(d('transparent')).toBe('transparent');
+    const v: Values = { seed: 1, 'colors.background': '#111111,#222222' };
+    expect(decodeHash(encodeHash(v))).toEqual(v);
   });
   it('passes positions and numbers unchanged', () => {
     const o = toOptions({
       seed: 7,
-      from: [0.2, 0.9],
-      to: [0.1, 0.3],
-      focus: [0.3, 0.6],
+      growFrom: [0.2, 0.9],
+      growTo: [0.1, 0.3],
+      zoomFocus: [0.3, 0.6],
       spread: 0.4,
       tipSpeed: 80,
     });
-    expect(o.from).toEqual([0.2, 0.9]);
-    expect(o.to).toEqual([0.1, 0.3]);
-    expect(o.focus).toEqual([0.3, 0.6]);
+    expect(o.growFrom).toEqual([0.2, 0.9]);
+    expect(o.growTo).toEqual([0.1, 0.3]);
+    expect(o.zoomFocus).toEqual([0.3, 0.6]);
     expect(o.spread).toBe(0.4);
     expect(o.tipSpeed).toBe(80);
   });
@@ -142,16 +182,16 @@ describe('hash', () => {
       seed: 48213,
       theme: exp,
       branching: 0.6,
-      from: [0.5, 1] as [number, number],
+      growFrom: [0.5, 1] as [number, number],
       zoom: 2,
-      focus: [0.3, 0.6] as [number, number],
-      'colors.glow': '#ff8800',
+      zoomFocus: [0.3, 0.6] as [number, number],
+      'colors.join': '#ff8800',
     };
     const h = encodeHash(v);
     expect(decodeHash(h)).toEqual(v);
     expect(h).toContain('seed=48213');
-    expect(h).toMatch(/from=0\.5(%2C|,)1/);
-    expect(h).toContain('colors.glow=%23ff8800');
+    expect(h).toMatch(/growFrom=0\.5(%2C|,)1/);
+    expect(h).toContain('colors.join=%23ff8800');
   });
   it('rounds to 3 decimals', () => {
     expect(encodeHash({ seed: 1, growth: 0.07000000000000006 })).toContain(
@@ -163,7 +203,7 @@ describe('hash', () => {
     const v = decodeHash('from=abc&zoom=99&theme=gone&bogus=1&seed=');
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
-    expect(v).not.toHaveProperty('from');
+    expect(v).not.toHaveProperty('growFrom');
     expect(v).not.toHaveProperty('theme');
     expect(v).not.toHaveProperty('bogus');
     expect(v.zoom).toBe(8);
@@ -302,31 +342,35 @@ describe('sidebar F field table', () => {
     expect(tierFor({})).toBe(0);
     expect(tierFor({ seed: 1 })).toBe(0); // the seed is always there
     expect(tierFor({ tipSpeed: 80 })).toBe(2);
-    expect(tierFor({ fusion: 0.2, zoom: 2 })).toBe(1);
-    expect(tierFor({ 'colors.background': '#ffffff' })).toBe(0);
+    expect(tierFor({ joins: 0.2, zoom: 2 })).toBe(1);
+    // the background sits in the Colors palette, from Advanced
+    expect(tierFor({ 'colors.background': '#ffffff' })).toBe(1);
+    expect(tierFor({ backgroundPattern: 'plain' })).toBe(1);
   });
   it('relabels the clashing names', () => {
-    expect(by('fusion')?.label).toBe('Joins');
+    expect(by('joins')?.label).toBe('Joins');
     expect(by('growth')?.label).toBe('Growth speed');
-    expect(by('colors.glow')?.label).toBe('Join color');
+    expect(by('colors.join')?.label).toBe('Join color');
     expect(by('colors.hypha')?.label).toBe('Thread color');
   });
   it('orders Growth in sections', () => {
     expect(
       FIELDS.filter((f) => f.group === 'shape').map((f) => [f.key, f.section]),
     ).toEqual([
-      ['from', 'Shape'],
-      ['to', 'Shape'],
+      ['growFrom', 'Shape'],
+      ['growTo', 'Shape'],
       ['spread', 'Shape'],
       ['grows', 'Shape'],
       ['targets', 'Shape'],
       ['tips', 'Shape'],
+      ['instantBranches', 'Speed'],
+      ['instantNuclei', 'Speed'],
       ['growth', 'Speed'],
       ['tipSpeed', 'Speed'],
       ['branching', 'Branches'],
       ['branchSpacing', 'Branches'],
       ['branchAngle', 'Branches'],
-      ['fusion', 'Branches'],
+      ['joins', 'Branches'],
       ['renewal', 'Branches'],
       ['seed', 'Seed & scale'],
       ['scale', 'Seed & scale'],
@@ -334,17 +378,17 @@ describe('sidebar F field table', () => {
   });
   it('moves Density to Modulation and sets the new tiers', () => {
     expect(by('density')?.group).toBe('modulation');
-    expect(
-      ['seed', 'spread', 'colors.background', 'tips'].map((k) => by(k)?.tier),
-    ).toEqual([0, 0, 0, 0]);
+    expect(['seed', 'spread', 'tips'].map((k) => by(k)?.tier)).toEqual([
+      0, 0, 0,
+    ]);
   });
   it('shows cyan as Classic', () => {
     expect(themeLabel('cyan')).toBe('Classic');
     expect(themeLabel('exp_neon_moss')).toBe('Exp neon moss');
   });
-  it('help texts spell center and only CV help may not promise Drift', () => {
+  it('help texts spell center and none promises Drift, which has no row', () => {
     for (const f of FIELDS) expect(f.help).not.toMatch(/centre/);
-    for (const f of FIELDS.filter((f) => f.key.startsWith('mod.')))
+    for (const f of FIELDS.filter((f) => f.key !== 'drift'))
       expect(f.help).not.toMatch(/Drift/);
   });
 });

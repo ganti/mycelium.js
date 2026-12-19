@@ -14,6 +14,7 @@ import { fit as fitTriggers } from './daw/fit';
 import { embedCode } from './embed';
 import { openEmbed } from './embed-dialog';
 import {
+  bgColors,
   clickToFocus,
   decodeHash,
   encodeHash,
@@ -31,7 +32,7 @@ import { createMusicSection, sidebarModulate } from './music';
 import { createPanel } from './panel';
 import { THEME_NAMES } from './themes';
 import { TRACKS, type Track } from './tracks';
-import { flyTransform, type View, viewFromHash, withView } from './views';
+import { flyInto, type View, viewFromHash, withView } from './views';
 
 const app = document.getElementById('app') as HTMLElement;
 const dawEl = document.getElementById('daw') as HTMLElement;
@@ -73,7 +74,11 @@ function writeHash() {
   hashTimer = setTimeout(flushHash, 250);
 }
 
+// a transparent background shows a checkerboard behind the mycelium, as image editors do
+const markClear = () => app.classList.toggle('clear', bgColors(v).length === 0);
+
 function start() {
+  markClear();
   clearTimeout(regrowTimer);
   m?.destroy();
   m = createMycelium(app, toOptions(v));
@@ -90,11 +95,13 @@ function change(key: string, value: Value | undefined, final: boolean) {
   else v[key] = value;
   if (key === 'theme')
     for (const k of Object.keys(v)) if (k.startsWith('colors.')) delete v[k];
+  // Instant nuclei belongs to instant branches: back to growing, it starts over at flow in
+  if (key === 'instantBranches' && value === undefined) delete v.instantNuclei;
   if (key === 'zoom') {
     // back at 1× the focus goes too (same rule as the wheel)
     if (!(typeof v.zoom === 'number' && v.zoom > 1)) {
       delete v.zoom;
-      delete v.focus;
+      delete v.zoomFocus;
     }
     say(`Zoom ${typeof v.zoom === 'number' ? v.zoom : 1}×`);
   }
@@ -108,23 +115,26 @@ function change(key: string, value: Value | undefined, final: boolean) {
         say('Regrown');
       }, 200);
   } else if (key.startsWith('mod.')) sendModulate();
-  else {
-    m.set(toOptions(v));
-    if (key === 'drift') sendModulate(); // Drift releases or holds the unset sliders
-  }
+  else m.set(toOptions(v));
+  markClear();
   panel.refresh(v);
   writeHash();
 }
 
-/** Random seed, theme, tips and growth: radial from the centre, corner to opposite corner, or inward. */
+/** Random seed, theme, background pattern, tips and growth: radial from the centre, corner to opposite corner, or inward. */
 function randomize() {
   const r = Math.random;
   v.seed = Math.floor(r() * 2 ** 32);
   v.tips = 5 + Math.floor(r() * 5);
   v.theme = THEME_NAMES[Math.floor(r() * THEME_NAMES.length)];
   for (const k of Object.keys(v)) if (k.startsWith('colors.')) delete v[k];
-  delete v.from;
-  delete v.to;
+  // and one of the background patterns; the theme brings its own background colors
+  const patterns =
+    FIELDS.find((f) => f.key === 'backgroundPattern')?.choices ?? [];
+  v.backgroundPattern = patterns[Math.floor(r() * patterns.length)];
+  if (v.backgroundPattern === 'glow') delete v.backgroundPattern; // the default stays out of the link
+  delete v.growFrom;
+  delete v.growTo;
   delete v.spread;
   delete v.grows;
   delete v.targets;
@@ -132,13 +142,13 @@ function randomize() {
   if (mode === 1) {
     const x = Math.round(r());
     const y = Math.round(r());
-    v.from = [x, y];
-    v.to = [1 - x, 1 - y];
+    v.growFrom = [x, y];
+    v.growTo = [1 - x, 1 - y];
     v.spread = 0.35; // the panel's toward preset
   } else if (mode === 2) {
     v.grows = 'inward';
     if (r() < 0.5) v.targets = 'random';
-    v.to = [0.5, 0.5];
+    v.growTo = [0.5, 0.5];
   }
   start();
   panel.refresh(v);
@@ -188,6 +198,7 @@ const panel = createPanel(v, {
     flushHash();
     openEmbed({
       hasMusic: handle !== null,
+      fps: m.stats.fps,
       code: (on) =>
         embedCode(v, on ? (music ?? linkConfig()) : null, location.href),
     });
@@ -366,6 +377,7 @@ const daw = createDaw(dawEl, {
     pick(t);
   },
   onBack: () => setView('mycelium'),
+  random: randomize,
   onReady: () => {
     if (view === 'daw') dock();
   },
@@ -397,7 +409,7 @@ function dock() {
   app.style.cssText =
     'position:fixed;left:0;top:0;z-index:70;transform-origin:0 0';
   const a = app.animate(
-    [{ transform: 'none' }, { transform: flyTransform(to, from) }],
+    [{ transform: 'none', clipPath: 'inset(0px)' }, flyInto(from, to)],
     {
       duration: 900,
       easing: 'cubic-bezier(0.6, 0, 0.25, 1)',
@@ -459,9 +471,9 @@ app.addEventListener('click', (e) => {
   if (closingPop || view === 'daw') return;
   const r = app.getBoundingClientRect();
   const z = typeof v.zoom === 'number' ? v.zoom : zoomDef;
-  const [fx, fy] = (v.focus as [number, number] | undefined) ?? [0.5, 0.5];
+  const [fx, fy] = (v.zoomFocus as [number, number] | undefined) ?? [0.5, 0.5];
   change(
-    'focus',
+    'zoomFocus',
     [
       clickToFocus(e.clientX - r.left, r.width, z, fx),
       clickToFocus(e.clientY - r.top, r.height, z, fy),
@@ -489,15 +501,17 @@ app.addEventListener(
       Math.max(1, z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002))),
     );
     if (nz === z) return;
-    const [fx, fy] = (v.focus as [number, number] | undefined) ?? [0.5, 0.5];
+    const [fx, fy] = (v.zoomFocus as [number, number] | undefined) ?? [
+      0.5, 0.5,
+    ];
     const focus: [number, number] = [
       zoomAt(e.clientX - r.left, r.width, z, fx, nz),
       zoomAt(e.clientY - r.top, r.height, z, fy, nz),
     ];
-    v = { ...v, zoom: nz, focus };
+    v = { ...v, zoom: nz, zoomFocus: focus };
     if (nz === 1) {
       delete v.zoom; // same rule as change('zoom')
-      delete v.focus;
+      delete v.zoomFocus;
     }
     if (!viewFrame)
       viewFrame = requestAnimationFrame(() => {

@@ -234,13 +234,17 @@ it('beat confidence is high on a steady beat and low on random onsets', () => {
   expect(beatConfidence(randomOnsets())).toBeLessThan(1.3);
 });
 
-it('burst lands every 8 to 32 bars inside its rate', () => {
+it("burst lands on every 8 bars, the Every knob's top", () => {
   const { config, report } = autofit(onBeat(), gates({ burst: burst() }));
   const t = gateOf(config, 'burst');
   if (t?.rule !== 'every') throw new Error(`burst: ${t?.rule}`);
-  expect(t.every % 4).toBe(0);
-  expect(t.every).toBeGreaterThanOrEqual(32);
-  expect(t.every).toBeLessThanOrEqual(128);
+  expect(t.every).toBe(32);
+  const wide = autofit(
+    onBeat(),
+    gates({ burst: burst({ bars: [16, 32] }) }),
+  ).config.triggers.find((x) => x.output === 'burst');
+  if (wide?.rule !== 'every') throw new Error('burst: wide');
+  expect(wide.every).toBe(32);
   expect(120 / t.every).toBeGreaterThanOrEqual(1);
   expect(120 / t.every).toBeLessThanOrEqual(6);
   expect(report[0].ok).toBe(true);

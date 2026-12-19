@@ -168,8 +168,131 @@ describe('growth', () => {
     }
   });
 
+  it('going under changes no shape, only which tube is on top', () => {
+    const p = { ...base, width: 1200, height: 800, fusion: 0.5, spread: 0.7 };
+    let swapped = 0;
+    let downs = 0;
+    let total = 0;
+    for (const seed of [1, 5, 17]) {
+      const over = run({ ...p, under: 0 }, seed);
+      const half = run(p, seed);
+      const all = run({ ...p, under: 1 }, seed);
+      for (const g of [half, all]) {
+        for (const k of [
+          'nodeX',
+          'nodeY',
+          'segA',
+          'segB',
+          'segWidth',
+          'fusionNode',
+          'crossKey',
+          'crossX',
+          'crossY',
+        ] as const)
+          expect(g[k]).toEqual(over[k]);
+      }
+      for (let c = 0; c < all.crossOver.length; c++) {
+        const o = over.crossOver[c];
+        const u = over.crossUnder[c];
+        if (all.crossOver[c] === o) {
+          expect(all.crossUnder[c]).toBe(u);
+          continue;
+        }
+        // swapped: the tube that went over now lies under (a split may have moved either to its tail)
+        swapped++;
+        expect(all.segHypha[all.crossUnder[c]]).toBe(over.segHypha[o]);
+        expect(all.segHypha[all.crossOver[c]]).toBe(over.segHypha[u]);
+      }
+      half.crossDown.forEach((d) => {
+        downs += d;
+      });
+      total += half.crossDown.length;
+    }
+    expect(swapped).toBeGreaterThan(5);
+    // a fair coin: about half the crossings go under
+    expect(downs / total).toBeGreaterThan(0.4);
+    expect(downs / total).toBeLessThan(0.6);
+  });
+
+  it('an over crossing waits for the hypha it crossed before its bridge is held', () => {
+    // shapes the holder rule must keep: [segments, nodes, hash]
+    const shapes = [
+      [4593, 4579, -1496567489],
+      [5185, 5172, 1116312816],
+      [4544, 4526, 1204772916],
+    ];
+    let late = 0;
+    for (const seed of [1, 2, 3]) {
+      const g = run(
+        {
+          ...base,
+          width: 1200,
+          height: 800,
+          spread: 0.7,
+          fusion: 0.5,
+          under: 0,
+        },
+        seed,
+      );
+      let h = 0;
+      for (let s = 0; s < g.segA.length; s++)
+        h = (Math.imul(h, 31) + g.segA[s] * 7 + g.segB[s]) | 0;
+      for (let n = 0; n < g.nodeX.length; n++)
+        h =
+          (Math.imul(h, 31) +
+            Math.round(g.nodeX[n] * 100) * 3 +
+            Math.round(g.nodeY[n] * 100)) |
+          0;
+      expect([g.segA.length, g.nodeX.length, h]).toEqual(shapes[seed - 1]);
+      const first: number[] = [];
+      for (let s = g.segA.length - 1; s >= 0; s--) first[g.segHypha[s]] = s;
+      // a fusion split's tail starts at the fusion node; it is old hypha, not new growth
+      const split = new Set(g.fusionNode);
+      for (let by = 0; by < g.segA.length; by++)
+        for (let c = g.segOverlay[by]; c >= 0; c = g.overlayNext[c]) {
+          const u = g.crossUnder[c];
+          const hit = g.segHypha[u];
+          if (first[hit] > by) continue;
+          const at =
+            g.segPos[u] -
+            Math.hypot(
+              g.crossX[c] - g.nodeX[g.segB[u]],
+              g.crossY[c] - g.nodeY[g.segB[u]],
+            );
+          const o = g.crossOver[c];
+          const ux = g.nodeX[g.segB[u]] - g.nodeX[g.segA[u]];
+          const uy = g.nodeY[g.segB[u]] - g.nodeY[g.segA[u]];
+          const ox = g.nodeX[g.segB[o]] - g.nodeX[g.segA[o]];
+          const oy = g.nodeY[g.segB[o]] - g.nodeY[g.segA[o]];
+          const sin = Math.min(
+            1,
+            Math.abs(ux * oy - uy * ox) /
+              Math.hypot(ux, uy) /
+              Math.hypot(ox, oy),
+          );
+          // the bridge's reach along the hit hypha, shrunk by the most a width thickens since
+          const reach =
+            ((0.75 *
+              (g.segWidth[o] + g.segWidth[u]) *
+              (1 + Math.sqrt(1 - sin ** 2)) +
+              3) /
+              Math.max(sin, 0.3) +
+              2) /
+            1.3;
+          for (let s = by + 1; s < g.segA.length; s++)
+            if (
+              g.segHypha[s] === hit &&
+              !split.has(g.segA[s]) &&
+              Math.abs(g.segPos[s] - g.segLen[s] - at) < reach
+            )
+              late++;
+        }
+    }
+    expect(late).toBe(0);
+  });
+
   it('records crossings', () => {
-    const g = run({ ...base, fusion: 0, spread: 0.7 }, 5);
+    const g = run({ ...base, fusion: 0, spread: 0.7, under: 0 }, 5);
     expect(g.crossOver.length).toBeGreaterThan(0);
     const dist = (s: number, x: number, y: number) => {
       const ax = g.nodeX[g.segA[s]];

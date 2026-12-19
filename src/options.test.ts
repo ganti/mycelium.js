@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyLive, LIVE_KEYS, resolveOptions } from './options';
+import { applyLive, EXTRA_THEMES, LIVE_KEYS, resolveOptions } from './options';
 import { createRandom } from './random';
 import { createGrowth } from './sim/growth';
 import { base } from './sim/test-utils';
@@ -20,7 +20,7 @@ describe('options', () => {
       from: [0.5, 1],
       to: [0.5, 0],
       spread: 0.35,
-      tips: 3,
+      tips: 5,
       growth: 0.5,
       fusion: 0.5,
       density: 0.5,
@@ -73,8 +73,9 @@ describe('options', () => {
     );
     for (let i = 1; i < sp.length; i++) expect(sp[i]).toBeLessThan(sp[i - 1]);
   });
-  it('starts from three tips by default', () => {
-    expect(resolveOptions({}, 1).tips).toBe(3);
+  it('starts from five tips by default, at most 16', () => {
+    expect(resolveOptions({}, 1).tips).toBe(5);
+    expect(resolveOptions({ tips: 40 }, 1).tips).toBe(16);
   });
   it('branching 0 applies live', () => {
     const sp = applyLive(resolveOptions({}, 1), { branching: 0 }).branchSpacing;
@@ -129,14 +130,56 @@ describe('options', () => {
   });
   it('treats empty-string colors as absent', () => {
     const p = resolveOptions(
-      { colors: { hypha: '', tip: '', background: '' } },
+      { colors: { hypha: '', tip: '', background: [''] } },
       1,
     ).palette;
     expect(p).toMatchObject({
       hyphaRim: '#a50f30',
       tip: '#ff2a55',
-      background: '#000',
+      background: ['#070504', '#160e09', '#2a1c12', '#3c2918'],
     });
+  });
+  it('background is a list of 1–4 colors, else the theme ground', () => {
+    const bg = (b: unknown, theme?: 'green') =>
+      resolveOptions({ theme, colors: { background: b as string[] } }, 1)
+        .palette.background;
+    expect(bg(['#123'])).toEqual(['#123']);
+    expect(bg(['transparent'])).toEqual(['transparent']);
+    expect(bg(['#1', '#2', '#3', '#4'])).toEqual(['#1', '#2', '#3', '#4']);
+    for (const b of [
+      [],
+      ['#1', '#2', '#3', '#4', '#5'],
+      '#123',
+      [1],
+      undefined,
+    ])
+      expect(bg(b, 'green')).toEqual(['#060805', '#141a0f', '#202918']);
+  });
+  it('the tubes fade into the border color, never the background', () => {
+    const shade = (colors: { background?: string[]; border?: string }) =>
+      resolveOptions({ colors }, 1).palette.halo;
+    expect(shade({ background: ['#102030'] })).toBe(
+      shade({ background: ['#ffffff', '#eeeeee'] }),
+    );
+    expect(shade({ border: '#102030' })).not.toBe(shade({}));
+  });
+  it('ground defaults to glow, motion to 5, clamped to 0–20', () => {
+    expect(resolveOptions({}, 1)).toMatchObject({
+      ground: 'glow',
+      groundMotion: 5,
+    });
+    expect(
+      resolveOptions({ backgroundPattern: 'lamp', backgroundMotion: 99 }, 1),
+    ).toMatchObject({
+      ground: 'lamp',
+      groundMotion: 20,
+    });
+    expect(
+      resolveOptions({ backgroundPattern: 'bogus' as never }, 1).ground,
+    ).toBe('glow');
+    expect(resolveOptions({ backgroundPattern: 'trails' }, 1).ground).toBe(
+      'trails',
+    );
   });
   it('floors tipSpeed and branchSpacing at one segment (4 px) before scale', () => {
     for (const v of [0, -10, 3])
@@ -153,7 +196,7 @@ describe('options', () => {
   it('clamps and defaults bad values', () => {
     const o = resolveOptions(
       {
-        from: [2, -1],
+        growFrom: [2, -1],
         growth: 'x' as never,
         tips: 0,
         scale: 0,
@@ -180,26 +223,43 @@ describe('options', () => {
       hyphaRim: '#a50f30',
       tip: '#ff2a55',
       burst: '#b7ffff',
-      background: '#000',
+      background: ['#070504', '#160e09', '#2a1c12', '#3c2918'],
     });
     expect(resolveOptions({ theme: 'green' }, 1).palette).toMatchObject({
       burst: '#65eb23',
+      background: ['#060805', '#141a0f', '#202918'],
     });
   });
-  it('derives 4 opaque glow shades from colors.glow', () => {
-    const g = resolveOptions({ colors: { glow: '#3080ff' } }, 1).palette.glow;
+  it('derives 4 opaque glow shades from colors.join', () => {
+    const g = resolveOptions({ colors: { join: '#3080ff' } }, 1).palette.glow;
     expect(g).toHaveLength(4);
     expect(new Set(g).size).toBe(4);
     for (const s of g)
       expect(s).not.toMatch(/rgba|hsla|transparent|\/|#[0-9a-f]{8}\b/i);
     expect(g).not.toEqual(resolveOptions({}, 1).palette.glow);
   });
-  it('keeps the default glow when colors.glow is unset or empty', () => {
-    expect(resolveOptions({ colors: { glow: '' } }, 1).palette.glow).toEqual(
+  it('keeps the default glow when colors.join is unset or empty', () => {
+    expect(resolveOptions({ colors: { join: '' } }, 1).palette.glow).toEqual(
       resolveOptions({}, 1).palette.glow,
     );
   });
-  it('builds a range of nucleus colours per theme', () => {
+  it('an extra theme is its colors over cyan, and colors override it', () => {
+    const e = EXTRA_THEMES.ember;
+    expect(resolveOptions({ theme: 'ember' }, 1)).toMatchObject({
+      theme: 'ember',
+      palette: resolveOptions({ theme: 'cyan', colors: e }, 1).palette,
+    });
+    const own = { ...e, tip: '#123456' };
+    expect(
+      resolveOptions({ theme: 'ember', colors: { tip: '#123456' } }, 1).palette,
+    ).toEqual(resolveOptions({ colors: own }, 1).palette);
+    expect(
+      resolveOptions({ theme: 'ember', colors: { hypha: undefined } }, 1)
+        .palette,
+    ).toEqual(resolveOptions({ theme: 'ember' }, 1).palette);
+    expect(resolveOptions({ theme: 'nope' as never }, 1).theme).toBe('cyan');
+  });
+  it('builds a range of nucleus colors per theme', () => {
     for (const o of [
       { theme: 'cyan' as const },
       { theme: 'green' as const },
@@ -219,7 +279,7 @@ describe('options', () => {
     for (const o of [
       {},
       { theme: 'green' as const },
-      { colors: { hypha: '#3080ff', background: 'transparent' } },
+      { colors: { hypha: '#3080ff', background: ['transparent'] } },
     ]) {
       const p = resolveOptions(o, 1).palette;
       expect(p.wallLevels).toHaveLength(8);
@@ -238,7 +298,7 @@ describe('options', () => {
           hypha: 'red',
           nucleus: 'blue',
           tip: 'pink',
-          background: 'transparent',
+          background: ['transparent'],
         },
       },
       1,
@@ -247,7 +307,7 @@ describe('options', () => {
       hyphaRim: 'red',
       burst: 'blue',
       tip: 'pink',
-      background: 'transparent',
+      background: ['transparent'],
     });
   });
   it('applyLive changes live keys only', () => {
@@ -262,7 +322,10 @@ describe('options', () => {
     expect(resolveOptions({ zoom: 0.5 }, 1).zoom).toBe(1);
     expect(resolveOptions({}, 1).zoom).toBe(1);
     expect(resolveOptions({}, 1).focus).toEqual([0.5, 0.5]);
-    const o = applyLive(resolveOptions({}, 1), { zoom: 3, focus: [0.2, 2] });
+    const o = applyLive(resolveOptions({}, 1), {
+      zoom: 3,
+      zoomFocus: [0.2, 2],
+    });
     expect(o.zoom).toBe(3);
     expect(o.focus).toEqual([0.2, 1]);
   });
@@ -327,6 +390,6 @@ describe('grows', () => {
   });
   it('inward aims at the middle unless told otherwise', () => {
     expect(r({ grows: 'inward' }).to).toEqual([0.5, 0.5]);
-    expect(r({ grows: 'inward', to: [0.2, 0.3] }).to).toEqual([0.2, 0.3]);
+    expect(r({ grows: 'inward', growTo: [0.2, 0.3] }).to).toEqual([0.2, 0.3]);
   });
 });

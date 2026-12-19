@@ -26,27 +26,27 @@ The videos show red-stained hyphae (wall and cytoplasm) with green or cyan nucle
 
 ## 2. Scene and colors
 
-- Background `#000`. Hyphae are opaque; nuclei, tips and glows add light (`lighter` compositing).
-- Two themes share the red hyphae: `cyan` (default) and `green`. Nuclei come in 12 keyed variants: a shade along the theme's p10→p50→p90 ramp, a slight tint, alpha 0.8–1. A burst lights nuclei in the peak color.
-- Tube shades: wall `#a50f30`, lumen `#3a0610`. Walls come in 8 brightness levels (48–100 % of the wall color over the background), lumens in 8 shades (0.75–1.25 of the lumen brightness). The soft wall band is the wall color at 25 % and the halo at 8 %, both mixed into the background ahead of time, so all tube colors are opaque and overlaps do not band.
+- Background: a list of 1–4 colors. One is a plain background; 2–4 (deepest first) are a ground drawn at about 128 px on its long side and scaled up, redrawn about 15 times a second while it moves (`backgroundMotion` × simulation time), with an overlay grain. `'glow'`: a soft, wide light wandering over a faint mottle; `'lamp'`: a lamp pool over grime; `'trails'`: faint dark ridges of noise, like old root paths, over a soft mottle. Each theme has its own ground (cyan: umber, green: moss). Hyphae are opaque; nuclei, tips and glows add light (`lighter` compositing).
+- `cyan` (default) and `green` share the red hyphae; 13 more themes (`ember`, `copper`, `plum`, …) are fixed `colors` over cyan's build, each with its own ground. Nuclei come in 12 keyed variants: a shade along the theme's p10→p50→p90 ramp, a slight tint, alpha 0.8–1. A burst lights nuclei in the peak color.
+- Tube shades: wall `#a50f30`, lumen `#3a0610`. Walls come in 8 brightness levels (48–100 % of the wall color over the border color, black by default), lumens in 8 shades (0.75–1.25 of the lumen brightness). The soft wall band is the wall color at 25 % and the halo at 8 %, both mixed into the border color ahead of time, so all tube colors are opaque and overlaps do not band.
 - Tips `#ff2a55`. Fusion glows use four reds between `#c31642` and orange or magenta.
-- `colors` overrides any of hypha, tip, nucleus, glow and background; the shades above are derived from the given color. A `'transparent'` background mixes against black.
+- `colors` overrides any of hypha, border, tip, nucleus, join and background; the shades above are derived from the given color. A `['transparent']` background mixes against black.
 
 ## 3. Growth
 
-- **Start:** `tips` hyphae (1–12, default 3) leave one start node at `from`, 12 px wide. Headings spread ±`spread`·90° around the direction to `to`; at `spread` 1 they go every way (radial) and there is no goal.
-- **Goal:** a finish line through `to`, normal to from→to. Each tip stops a keyed distance (up to 12 % of |from→to|) before it, so the front ends ragged; a line on a container edge moves off-canvas. A gentle pull (3 % of the angle per segment, × (1 − `spread`)) keeps tips heading for the goal, which drifts ±12° along each hypha over 600 px.
+- **Start:** `tips` hyphae (1–16, default 5) leave one start node at `growFrom`, 12 px wide. Headings spread ±`spread`·90° around the direction to `growTo`; at `spread` 1 they go every way (radial) and there is no goal.
+- **Goal:** a finish line through `growTo`, normal to from→to. Each tip stops a keyed distance (up to 12 % of |from→to|) before it, so the front ends ragged; a line on a container edge moves off-canvas. A gentle pull (3 % of the angle per segment, × (1 − `spread`)) keeps tips heading for the goal, which drifts ±12° along each hypha over 600 px.
 - **Speed:** tips advance linearly at `tipSpeed` (default 30 + 120·`growth` px/s), in 4 px segments.
 - **Path:** an AR(1) meander (turn decay 0.95, noise 0.01 rad per segment) and kinks of 8–22° about every 160 px. Tips steer up to 2° per segment away from hyphae within 5 w ahead, and home up to 3° toward a hypha within 6 w in a ±45° cone when they may fuse.
 - **Width:** a new hypha ramps from 0.75 to 1 of its width over its first 3 w; width then varies ±15 % along it (keyed, over 80 px). A branch starts at 0.8 of its parent's width, widened to 10.5 px where that stays within 0.9 of the parent, never below 5 px. Side branches thicken with age, up to +30 % over about 20 s, capped at 0.95 of the parent.
 - **Branching:** sub-apical buds at `branchSpacing` (default 60·`branching`^−1.47 px, none at `branching` 0), angle `branchAngle` ±15° (default 55 + 25·`branching`, clamped to 30–90°), alternating sides. Connection points on a hypha (buds, fusions) keep a gap of min(6 w, 0.7·`branchSpacing`). At most 150 live tips.
-- **Fusion and crossing:** a tip meeting a hypha fuses with probability `fusion` (default 0.5) once it is at least 25 w long, at least 25 w from its own bud point, and meets at 30° or more; otherwise it crosses over. A fusion splits the host segment at a new junction and lights a fusion glow there.
+- **Fusion and crossing:** a tip meeting a hypha fuses with probability `joins` (default 0.5) once it is at least 25 w long, at least 25 w from its own bud point, and meets at 30° or more; otherwise it crosses over. A fusion splits the host segment at a new junction and lights a fusion glow there.
 - **Budget:** growth stops once the living length reaches 0.0065 px per px² of container area, or every tip has reached the goal. The mycelium then counts as done.
 - **Renewal** (`renewal` > 0): side hyphae that stopped growing at least 20 s ago may die, in cohorts of 1–3 leaves every (3–6 s) × 0.5/`renewal`, scaled by container size. A dying hypha fades out over 7 s, the fusions into it with it. Buds then regrow toward a target of (1 − 0.35·`renewal`) of the length at completion, so the network keeps changing at a steady size. The trunk (initial hyphae) never dies.
 
 ## 4. Drawing the hyphae
 
-- **Tube:** a mottled opaque lumen (keyed shades along the tube) between two walls 1.2 px thick, of uneven keyed brightness (0.6–1; full for the initial hyphae). Each wall is one round-capped stroke per segment drawn behind the lumens, so any lumen hides any wall and junctions open into one tube with no cross-lines. The drawn width wobbles ±6 % along each tube.
+- **Tube:** a mottled opaque lumen (keyed shades along the tube) between two walls 0.8 px thick, of uneven keyed brightness (0.6–1; full for the initial hyphae). Each wall is one round-capped stroke per segment drawn behind the lumens, so any lumen hides any wall and junctions open into one tube with no cross-lines. The drawn width wobbles ±6 % along each tube.
 - **Under the tube:** on its own canvas, a soft wall band and a faint halo.
 - **Crossings** are bridges: the upper tube's walls are drawn only where they lie over the lower tube's visible band, and its lumen spans the whole bridge. Nuclei of the lower tube are clipped under the upper one.
 - **Tips:** a bright dome and a solid apex 1.5 w long, fading back into the tube over 4 w; nucleus-free.

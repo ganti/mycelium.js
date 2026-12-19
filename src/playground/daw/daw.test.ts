@@ -11,11 +11,11 @@ import {
   normalizeConfig,
   type Trigger,
 } from '../../audio/index';
-import { createDaw } from './daw';
+import { createDaw, type Daw } from './daw';
 import { drawLane } from './draw';
-import { createFront } from './front';
+import { createFront, detentDrag, knob } from './front';
 import { beatsText, gapText, RULES, SIGNALS, swapOutput } from './model';
-import { createOutputs, drumStep, evenRows, padJack } from './outputs';
+import { createOutputs, drumStep, lampFit, padJack } from './outputs';
 
 // happy-dom has no 2D canvas
 vi.mock('../id3', () => ({ fallbackCover: () => '' }));
@@ -82,7 +82,10 @@ function fakeAudio() {
   return t;
 }
 
+// every DAW keeps its window listeners; hidden, an old one skips the rebuild each resize asks for, which ran the file out of memory
+let lastDaw: Daw | null = null;
 function setup(duration = N * DT, ready = true) {
+  lastDaw?.hide();
   let a: Analysis | null = ready ? { ...analysis(), duration } : null;
   let cfg: MusicConfig = DEFAULT_CONFIG;
   const handle = {
@@ -95,6 +98,7 @@ function setup(duration = N * DT, ready = true) {
     detach: vi.fn(),
   } as MusicHandle;
   const onBack = vi.fn();
+  const random = vi.fn();
   const onReady = vi.fn();
   const setConfig = vi.fn((c: MusicConfig) => {
     cfg = normalizeConfig(c);
@@ -112,8 +116,10 @@ function setup(duration = N * DT, ready = true) {
     pickTrack: vi.fn(),
     onBack,
     onReady,
+    random,
   });
   daw.show();
+  lastDaw = daw;
   const analysed = () => {
     a = { ...analysis(), duration };
     daw.refresh();
@@ -125,6 +131,7 @@ function setup(duration = N * DT, ready = true) {
     setConfig,
     onBack,
     onReady,
+    random,
     handle,
     analysed,
   };
@@ -160,6 +167,18 @@ const cv = {
 } as const;
 
 describe('createDaw', () => {
+  it('the play key shows play once a new track empties the audio', () => {
+    const { root, audio } = setup();
+    const key = root.querySelector('.play') as HTMLButtonElement;
+    audio.paused = false;
+    audio.dispatchEvent(new Event('play'));
+    expect(key.getAttribute('aria-label')).toBe('Pause');
+    audio.paused = true; // the load algorithm sets paused and fires emptied, no pause event
+    audio.dispatchEvent(new Event('emptied'));
+    expect(key.textContent).toBe('▶');
+    expect(key.getAttribute('aria-label')).toBe('Play');
+  });
+
   it('builds one module row per source and one trigger row per trigger', () => {
     const { root } = setup();
     // the overview carries the beats; then onsets, loud, low, mid, high, bright, flux
@@ -348,32 +367,47 @@ describe('createDaw', () => {
     expect(svg?.textContent).toContain('ВИДЕОКОНТРОЛЬНОЕ');
   });
 
-  it('float and dock move the preview; Back to Mycelium always at the right', () => {
-    const { root, onBack } = setup();
+  it('float and dock move the preview; Random leads, the way back ends the bar', () => {
+    const { root, onBack, random } = setup();
     const pv = root.querySelector('.pv') as HTMLElement;
     const bar = () =>
       [...pv.querySelectorAll<HTMLButtonElement>('.bar button')].filter(
         (b) => !b.hidden,
       );
     expect(bar().map((b) => b.className)).toEqual([
+      'pvrand',
       'pvgrow',
       'pvfloat',
       'pvback',
     ]);
     const back = pv.querySelector('.pvback') as HTMLElement;
-    expect(back.textContent).toBe('Back to Mycelium');
+    expect(back.getAttribute('aria-label')).toBe('Back to mycelium');
+    const rand = pv.querySelector('.pvrand') as HTMLElement;
+    expect(rand.textContent).toBe('Random mycelium');
+    rand.click();
+    expect(random).toHaveBeenCalledTimes(1);
     back.click();
     expect(onBack).toHaveBeenCalledTimes(1);
     (pv.querySelector('.pvfloat') as HTMLElement).click();
     expect(pv.classList.contains('float')).toBe(true);
     expect(pv.closest('.topbar')).toBeNull();
-    expect(bar().map((b) => b.className)).toEqual(['pvdock', 'pvback']);
+    expect(bar().map((b) => b.className)).toEqual([
+      'pvrand',
+      'pvdock',
+      'pvback',
+    ]);
     back.click();
     expect(onBack).toHaveBeenCalledTimes(2);
+    // as in a video player, a double-click on the picture goes back too
+    pv.querySelector('.stage')?.dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true }),
+    );
+    expect(onBack).toHaveBeenCalledTimes(3);
     (pv.querySelector('.pvdock') as HTMLElement).click();
     expect(pv.classList.contains('dock')).toBe(true);
     expect(pv.parentElement?.classList.contains('outputs')).toBe(true);
     expect(bar().map((b) => b.className)).toEqual([
+      'pvrand',
       'pvgrow',
       'pvfloat',
       'pvback',
@@ -402,13 +436,13 @@ describe('createDaw', () => {
     expect(pv.classList.contains('dock')).toBe(true);
   });
 
-  it('floats while the rows leave no room, then docks again', () => {
+  it('floats while the strip leaves no room, then docks again', () => {
     const { root } = setup();
     const pv = root.querySelector('.pv') as HTMLElement;
     const outs = root.querySelector('.outputs') as HTMLElement;
     const bus = root.querySelector('.obus') as HTMLElement;
     bus.getBoundingClientRect = () => ({ left: 100 }) as DOMRect;
-    // the rows: 800 leaves 150 and 1000 leaves 350
+    // the strip: 800 leaves 150 and 1000 leaves 350
     Object.defineProperty(bus, 'scrollWidth', { value: 529 });
     const width = (right: number) => {
       outs.getBoundingClientRect = () => ({ width: right, right }) as DOMRect;
@@ -428,7 +462,7 @@ describe('createDaw', () => {
     expect(dockBtn.hidden).toBe(true);
   });
 
-  it('floating measures the small rows, wider than the big ones, so it settles instead of flipping', () => {
+  it('floating measures the small strip, wider than the big one, so it settles instead of flipping', () => {
     const { root } = setup();
     const pv = root.querySelector('.pv') as HTMLElement;
     const bus = root.querySelector('.obus') as HTMLElement;
@@ -437,7 +471,7 @@ describe('createDaw', () => {
     pv.getBoundingClientRect = () => ({ height: 270 }) as DOMRect;
     (pv.querySelector('.pvgrow') as HTMLElement).click();
     bus.getBoundingClientRect = () => ({ left: 100 }) as DOMRect;
-    // the big rows are one 300 px column, the small ones two columns, 700 px
+    // the big strip is 300 px wide, the small one 700 px
     Object.defineProperty(bus, 'scrollWidth', {
       get: () => (bus.style.getPropertyValue('--bus') === '270px' ? 700 : 300),
     });
@@ -477,18 +511,12 @@ describe('createDaw', () => {
     window.innerHeight = 2000;
     try {
       // the key names what a click does, not the current size
-      expect(grow.textContent).toBe('big');
-      expect(grow.title).toBe('Make the preview big');
+      expect(grow.title).toBe('Make the preview taller');
       grow.click();
-      expect(grow.textContent).toBe('small');
-      expect(grow.title).toBe('Make the preview small');
+      expect(grow.title).toBe('Make the preview shorter');
       expect(h()).toBe(360);
       const bus = root.querySelector('.obus') as HTMLElement;
-      // 9 rows would be under 38 px: two columns of 5
-      expect(bus.style.getPropertyValue('--rh')).toBe(
-        `${Math.floor((360 - 4 * 7) / 5)}px`,
-      );
-      expect(bus.style.getPropertyValue('--rows')).toBe('5');
+      expect(bus.style.getPropertyValue('--bus')).toBe('360px');
       expect(root.querySelector('.app')?.classList.contains('pvbig')).toBe(
         true,
       );
@@ -496,10 +524,9 @@ describe('createDaw', () => {
       expect(root.querySelector('.app')?.classList.contains('pvbig')).toBe(
         false,
       );
-      expect(grow.textContent).toBe('big');
+      expect(grow.title).toBe('Make the preview taller');
       expect(pv.style.height).toBe('');
-      expect(bus.style.getPropertyValue('--rh')).toBe('48px');
-      expect(bus.style.getPropertyValue('--rows')).toBe('5');
+      expect(bus.style.getPropertyValue('--bus')).toBe('270px');
       window.innerHeight = 500;
       grow.click();
       // the strip adds 10 px padding above and below and a 1 px border
@@ -537,18 +564,33 @@ describe('createDaw', () => {
     expect(rows()).toBe(false);
   });
 
-  it('the front is a grid of equal rows without the untriggered outputs; lamps share one size and gap', () => {
+  it('the front says gate or CV by a coloured bar, not words; the back keeps its boxes', () => {
     const css = readFileSync('src/playground/daw/outputs.css', 'utf8');
+    expect(css).toMatch(/\.ogate \{[^}]*--ind: #f2a541/);
+    expect(css).toMatch(/\.ocv \{[^}]*--ind: #62c9f2/);
     expect(css).toMatch(
-      /#daw \.app:not\(\.back\) \.obus \{[^}]*grid-template-rows: repeat\(var\(--rows\), var\(--rh\)\)/,
+      /#daw \.app:not\(\.back\) \.obox \.k em \{[^}]*display: none/,
     );
+    expect(css).toMatch(/#daw \.app\.back \.ogrp \{[^}]*display: contents/);
     expect(css).toMatch(
       /#daw \.app:not\(\.back\) \.obox\.empty \{[^}]*display: none/,
     );
-    expect(css).toMatch(/#daw \.lights \{[^}]*gap: 10px/);
-    expect(css).not.toMatch(/\.jl\.n\d/);
-    // the player keeps its width whatever the strip holds
+    expect(css).not.toMatch(/--rh\b|--rows\b/);
+    // as wide big as small, so docking cannot flip
+    expect(css).not.toMatch(
+      /pvbig[^{]*\.(ogates?|ocvs?|ogate)\b[^{]*\{[^}]*width/,
+    );
     expect(css).not.toMatch(/:has\(\.obus/);
+  });
+
+  it('the hue tube fills up or down from its middle', () => {
+    const css = readFileSync('src/playground/daw/outputs.css', 'utf8');
+    expect(css).toMatch(
+      /\.obox\[data-out="hue"\] \.meter::before \{[^}]*bottom: calc\(min\(var\(--v\), 0\.5\) \* 100%\)[^}]*height: calc\(max\(var\(--v\) - 0\.5, 0\.5 - var\(--v\)\) \* 100%\)/,
+    );
+    expect(css).toMatch(
+      /\.obox\[data-out="hue"\] \.meter::after \{[^}]*display: none/,
+    );
   });
 
   it('the top bar has no BPM, Fit, Close all, Open file or view switch', () => {
@@ -1119,13 +1161,49 @@ describe('front', () => {
     ).toEqual(['Attack', 'Release', 'Out min', 'Out max']);
   });
 
-  it('every trigger starts folded: a one-line module without knobs', () => {
+  it('the others start folded: one line without knobs', () => {
     const { root } = setup();
-    expect(opened(root)).toEqual([]);
+    expect(opened(root)).toEqual([0]);
     const m = root.querySelector('.front .tmod[data-i="2"]') as HTMLElement;
     expect(m.querySelectorAll('.knob').length).toBe(0);
     expect(m.querySelector('.vert')?.textContent).toBe('CV');
     expect(m.querySelector('.pick')).not.toBeNull();
+  });
+
+  const beatsEvery = {
+    source: 'beats',
+    rule: 'every',
+    output: 'burst',
+    every: 4,
+    offset: 0,
+  } as const;
+  it('the topmost trigger in the list opens when the analysis arrives', () => {
+    const s = setup(N * DT, false);
+    s.setConfig({ ...DEFAULT_CONFIG, triggers: [cv, beatsEvery] });
+    s.daw.refresh();
+    expect(opened(s.root)).toEqual([]);
+    s.analysed();
+    expect(opened(s.root)).toEqual([1]);
+  });
+  it('folding it sticks across a view switch until the next track', () => {
+    const s = setup();
+    (
+      s.root.querySelector('.front .tmod[data-i="0"] .tname') as HTMLElement
+    ).click();
+    expect(opened(s.root)).toEqual([]);
+    s.daw.hide();
+    s.daw.show();
+    expect(opened(s.root)).toEqual([]);
+    s.analysed();
+    expect(opened(s.root)).toEqual([0]);
+  });
+  it('with no trigger at load, the first one added opens', () => {
+    const s = setup(N * DT, false);
+    s.setConfig({ ...DEFAULT_CONFIG, triggers: [] });
+    s.analysed();
+    s.setConfig({ ...DEFAULT_CONFIG, triggers: [cv] });
+    s.daw.refresh();
+    expect(opened(s.root)).toEqual([0]);
   });
 
   it('one trigger open at a time; its header folds it again', () => {
@@ -1145,7 +1223,7 @@ describe('front', () => {
   it('the dropdown, × and knobs do not open or fold a trigger', () => {
     const { root } = setup();
     pick(root, 1);
-    expect(opened(root)).toEqual([]);
+    expect(opened(root)).toEqual([0]);
     openT(root, 2);
     const knob = root.querySelector(
       '.front .tmod[data-i="2"] .knob',
@@ -1548,30 +1626,31 @@ describe('output strip', () => {
     expect(root.querySelector('.obox.empty .ofront')).toBeNull();
   });
 
-  it('small rows: 5 to a column, so 6 and 9 outputs take two columns', () => {
-    const outs = [
-      'burst',
-      'pulse',
-      'flash',
-      'flow',
-      'glow',
-      'hue',
-      'swell',
-      'cluster',
-      'density',
-    ] as const;
-    const t = (o: (typeof outs)[number]) =>
-      ({
-        ...(o === 'burst' || o === 'pulse' || o === 'flash' ? cross : cv),
-        output: o,
-      }) as Trigger;
-    for (const n of [6, 9]) {
-      const { root } = using(outs.slice(0, n).map(t));
-      const bus = root.querySelector('.obus') as HTMLElement;
-      expect(bus.querySelectorAll('.obox:not(.empty)').length).toBe(n);
-      expect(bus.style.getPropertyValue('--rows')).toBe('5');
-      expect(bus.style.getPropertyValue('--rh')).toBe('48px');
-    }
+  it('gates stand in one column and the CVs beside it, in output order', () => {
+    const { root } = using([
+      { ...cv, output: 'hue' },
+      { ...cross, output: 'flash' },
+      { ...cv, output: 'flow' },
+      cross,
+    ]);
+    const outs = (sel: string) =>
+      [
+        ...root.querySelectorAll<HTMLElement>(
+          `.obus > ${sel} .obox:not(.empty)`,
+        ),
+      ].map((b) => b.dataset.out);
+    expect(outs('.ogates')).toEqual(['burst', 'flash']);
+    expect(outs('.ocvs')).toEqual(['flow', 'hue']);
+    expect(
+      (root.querySelector('.ogates') as HTMLElement).style.getPropertyValue(
+        '--ng',
+      ),
+    ).toBe('2');
+  });
+
+  it('with no gate in use the gate column is gone', () => {
+    const { root } = using([cv]);
+    expect((root.querySelector('.ogates') as HTMLElement).hidden).toBe(true);
   });
 
   it('adding a trigger makes its row appear', () => {
@@ -1633,26 +1712,6 @@ describe('output boxes', () => {
   });
 });
 
-describe('evenRows', () => {
-  it('one column of 9 while a row stays at least 38 px, else as few columns as keep it', () => {
-    expect(evenRows(500)).toEqual({ r: 9, rh: 49 });
-    expect(evenRows(540)).toEqual({ r: 9, rh: 53 });
-    expect(evenRows(320)).toEqual({ r: 5, rh: 58 });
-  });
-
-  it('the small strip holds 5 rows', () => {
-    expect(evenRows(270)).toEqual({ r: 5, rh: 48 });
-  });
-
-  it('the rows and their gaps always fit the strip', () => {
-    for (let h = 150; h <= 600; h += 7) {
-      const { r, rh } = evenRows(h);
-      expect(r * rh + (r - 1) * 7).toBeLessThanOrEqual(h);
-      expect(rh).toBeGreaterThanOrEqual(Math.min(38, h));
-    }
-  });
-});
-
 describe('gap knob label', () => {
   it('shows ms below 1 s and seconds from 1 s', () => {
     expect(gapText(0.25)).toBe('250 ms');
@@ -1663,16 +1722,36 @@ describe('gap knob label', () => {
 });
 
 describe('every knob', () => {
-  it('spans the library range and names whole bars as bars', () => {
+  it('counts beats from 1 to 32 with a mark every 4; offset 0 to 31', () => {
     const [every, offset] = RULES.every.knobs(SIGNALS[0]);
-    expect(every.slice(2, 4)).toEqual([1, 128]);
-    expect(offset.slice(2, 4)).toEqual([0, 127]);
-    expect(beatsText(1)).toBe('1 beat');
-    expect(beatsText(4)).toBe('1 bar');
-    expect(beatsText(6)).toBe('6 beats');
-    expect(beatsText(12)).toBe('3 bars');
-    expect(beatsText(14)).toBe('14 beats');
-    expect(beatsText(128)).toBe('32 bars');
+    expect(every.slice(2, 4)).toEqual([1, 32]);
+    expect(every[6]).toBe(4);
+    expect([1, 15, 32].map(every[5])).toEqual([
+      '1 beat',
+      '15 beats',
+      '32 beats',
+    ]);
+    expect(offset.slice(2, 4)).toEqual([0, 31]);
+  });
+  it('the rule label above keeps bars for whole bars', () => {
+    expect(beatsText(32)).toBe('8 bars');
+    expect(beatsText(15)).toBe('15 beats');
+    expect([4, 6, 12].map(beatsText)).toEqual(['1 bar', '6 beats', '3 bars']);
+  });
+  it('a value past the range stands at full and shows the real number', () => {
+    const k = document.createElement('div');
+    knob(
+      k,
+      'Every',
+      [1, 32, 1, 4],
+      RULES.every.knobs(SIGNALS[0])[0][5],
+      () => 64,
+      () => {},
+    );
+    expect(k.querySelector('.kk')?.getAttribute('style')).toContain(
+      '--a:135.0deg',
+    );
+    expect(k.querySelector('.kv')?.textContent).toBe('64 beats');
   });
 });
 
@@ -1893,4 +1972,94 @@ describe('BPM nixie tubes', () => {
     front.live(1, false);
     expect(pos()).toEqual([0, 0, 0, 0]);
   });
+});
+
+describe('knob catch', () => {
+  it('a small drag stays on a mark and pulls a neighbour onto it', () => {
+    expect(detentDrag(8, 0.02, 1, 32, 4)).toBe(8);
+    expect(detentDrag(7, 0.02, 1, 32, 4)).toBe(8);
+  });
+  it('a full turn spans the range', () => {
+    expect(detentDrag(1, 1, 1, 32, 4)).toBe(32);
+    expect(detentDrag(32, -1, 1, 32, 4)).toBe(1);
+  });
+  it('every value is reachable at the Shift rate, and a mark holds about 3× as long', () => {
+    const n = new Map<number, number>();
+    for (let u = 0; u <= 1; u += 0.2 / 1500) {
+      const v = detentDrag(1, u, 1, 32, 4);
+      n.set(v, (n.get(v) ?? 0) + 1);
+    }
+    expect(n.size).toBe(32);
+    const r = (n.get(8) ?? 0) / (n.get(7) ?? 1);
+    expect(r).toBeGreaterThan(2.5);
+    expect(r).toBeLessThan(3.5);
+  });
+  it('a value past the range starts from the nearer end', () => {
+    expect(detentDrag(64, -0.001, 1, 32, 4)).toBe(32);
+    expect(detentDrag(0, 0.001, 1, 32, 4)).toBe(1);
+  });
+  it('a plain knob starting past its range drags from its end', () => {
+    const k = document.createElement('div');
+    const put = vi.fn();
+    knob(k, 'Offset', [0, 31, 1], String, () => 100, put);
+    k.dispatchEvent(new PointerEvent('pointerdown', { clientY: 100 }));
+    k.dispatchEvent(new PointerEvent('pointermove', { clientY: 115 }));
+    expect(put).toHaveBeenLastCalledWith(28);
+  });
+  it('a knob with marks draws one per multiple; a plain knob none', () => {
+    const k = document.createElement('div');
+    knob(
+      k,
+      'Every',
+      [1, 32, 1, 4],
+      String,
+      () => 4,
+      () => {},
+    );
+    expect(k.querySelectorAll('.mk').length).toBe(8);
+    const p = document.createElement('div');
+    knob(
+      p,
+      'Lo',
+      [0, 1, 0.01],
+      String,
+      () => 0.5,
+      () => {},
+    );
+    expect(p.querySelectorAll('.mk').length).toBe(0);
+  });
+});
+
+describe('lampFit', () => {
+  it('two lamps in a tall cell stack', () => {
+    expect(lampFit(2, 72, 90)).toEqual({ mode: 'col', s: 42 });
+  });
+  it('three lamps go two over one when that is biggest', () => {
+    expect(lampFit(3, 72, 90)).toEqual({ mode: 'tri', s: 33 });
+  });
+  it('three lamps stack in a big cell', () => {
+    expect(lampFit(3, 72, 230)).toEqual({ mode: 'col', s: 72 });
+  });
+  it('a short cell keeps a row', () => {
+    expect(lampFit(3, 72, 44)).toEqual({ mode: 'row', s: 20 });
+  });
+});
+it("measure arranges a gate's three lamps to fit its cell", () => {
+  const el = document.createElement('div');
+  const o = createOutputs(el, { jump() {} });
+  o.build(
+    [0, 1, 2].map((i) => ({ i, t: { ...cross } })) as unknown as Parameters<
+      typeof o.build
+    >[0],
+  );
+  const cell = el.querySelector('.obox[data-out=burst]') as HTMLElement;
+  Object.defineProperty(cell, 'clientWidth', { value: 100 });
+  Object.defineProperty(cell, 'clientHeight', { value: 132 });
+  Object.defineProperty(cell.querySelector('.k'), 'offsetHeight', {
+    value: 16,
+  });
+  o.measure();
+  const l = cell.querySelector('.lights') as HTMLElement;
+  expect(l.className).toBe('lights tri');
+  expect(l.style.getPropertyValue('--ms')).toBe('33px');
 });

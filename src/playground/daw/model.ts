@@ -104,7 +104,7 @@ export const beatsText = (v: number) =>
     ? `${v / 4} bar${v === 4 ? '' : 's'}`
     : `${v} beat${v === 1 ? '' : 's'}`;
 
-// key, label, min, max, step, format
+// key, label, min, max, step, format, mark interval
 export type Knob = [
   string,
   string,
@@ -112,7 +112,10 @@ export type Knob = [
   number,
   number,
   (v: number) => string,
+  marks?: number,
 ];
+/** The knob's top; the library accepts up to 128. */
+export const EVERY_MAX = 32;
 export const RULES: Record<
   Rule,
   { type: Kind; label: string; help: string; knobs: (s: Sig) => Knob[] }
@@ -122,8 +125,16 @@ export const RULES: Record<
     label: 'every N beats',
     help: 'a hit on every Nth beat',
     knobs: () => [
-      ['every', 'Every', 1, 128, 1, beatsText],
-      ['offset', 'Offset', 0, 127, 1, (v) => `+${v}`],
+      [
+        'every',
+        'Every',
+        1,
+        EVERY_MAX,
+        1,
+        (v) => `${v} beat${v === 1 ? '' : 's'}`,
+        4,
+      ],
+      ['offset', 'Offset', 0, EVERY_MAX - 1, 1, (v) => `+${v}`],
     ],
   },
   onset: {

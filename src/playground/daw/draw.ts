@@ -52,14 +52,27 @@ export const fmtHz = (f: number) =>
     ? `${(f / 1000).toFixed(f >= 10000 ? 0 : 1)} kHz`
     : `${Math.round(f)} Hz`;
 
-export function korg(f: number, size: number, ring: boolean, col = '#7ee0a1') {
+// inside the arc: the 40-unit box has no room outside it
+const mark = (f: number) => {
+  const g = ((-135 + 270 * f - 90) * Math.PI) / 180;
+  const p = (r: number) => `${20 + r * Math.cos(g)} ${20 + r * Math.sin(g)}`;
+  return `<path class="mk" d="M ${p(13.5)} L ${p(16.2)}" stroke="rgba(255,255,255,0.9)" stroke-width="1.5"/>`;
+};
+
+export function korg(
+  f: number,
+  size: number,
+  ring: boolean,
+  col = '#7ee0a1',
+  marks: readonly number[] = [],
+) {
   const a = -135 + 270 * f;
   const rad = (g: number) => ((g - 90) * Math.PI) / 180;
   const P = (g: number) =>
     `${20 + 18 * Math.cos(rad(g))} ${20 + 18 * Math.sin(rad(g))}`;
   const arc = (from: number, to: number, c: string) =>
     `<path d="M ${P(from)} A 18 18 0 ${to - from > 180 ? 1 : 0} 1 ${P(to)}" stroke="${c}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
-  return `<span class="kk" style="--s:${size}px;--a:${a.toFixed(1)}deg">${ring ? `<svg viewBox="0 0 40 40">${arc(-135, 135, 'rgba(255,255,255,0.10)')}${f > 0.001 ? arc(-135, a, col) : ''}</svg>` : ''}<span class="kb"></span><span class="kc"></span></span>`;
+  return `<span class="kk" style="--s:${size}px;--a:${a.toFixed(1)}deg">${ring ? `<svg viewBox="0 0 40 40">${arc(-135, 135, 'rgba(255,255,255,0.10)')}${f > 0.001 ? arc(-135, a, col) : ''}${marks.map(mark).join('')}</svg>` : ''}<span class="kb"></span><span class="kc"></span></span>`;
 }
 export const XR = [
   [40, 640],

@@ -94,6 +94,12 @@ export const FIELDS: Field[] = [
     def: 'cyan',
   },
   color('hypha', 1, 'Thread color', 'The color of the threads (the hyphae).'),
+  color(
+    'border',
+    1,
+    'Border color',
+    'The dark outline around each thread and its faint halo. Black by default; on a light page, pick something close to the background.',
+  ),
   color('tip', 1, 'Tip color', 'The color of the growing ends of the threads.'),
   color(
     'nucleus',
@@ -101,12 +107,36 @@ export const FIELDS: Field[] = [
     'Nucleus color',
     'The color of the dots streaming inside the threads (the nuclei) and of bursts.',
   ),
-  color('glow', 1, 'Join color', 'The color of the glow where threads join.'),
-  color('background', 0, 'Background color', 'The color behind the mycelium.'),
+  color('join', 1, 'Join color', 'The color of the glow where threads join.'),
+  color('background', 1, 'Background color', 'Behind the mycelium.'),
+  // the background pattern of 2–4 colors; one color is plain, none transparent
+  {
+    key: 'backgroundPattern',
+    label: 'Background',
+    help: '',
+    tier: 1,
+    group: 'look',
+    kind: 'select',
+    live: true,
+    choices: ['glow', 'lamp', 'trails'],
+    def: 'glow',
+  },
+  range(
+    'backgroundMotion',
+    'Background motion',
+    'How fast the background drifts: none (0) holds it still, 5 is a slow touch, 20 races.',
+    1,
+    'look',
+    true,
+    0,
+    20,
+    0.5,
+    5,
+  ),
   range(
     'fps',
     'Frame rate cap (fps)',
-    'How often per second the picture is drawn, 10 to 60. Lower saves battery; the growth speed stays the same.',
+    'How often per second the picture is drawn, 10 to 60. Lower saves battery; everything keeps its speed and only looks less smooth.',
     2,
     'look',
     true,
@@ -116,9 +146,9 @@ export const FIELDS: Field[] = [
     40,
   ),
   {
-    key: 'from',
-    label: 'Start',
-    help: 'Where the mycelium begins: x from 0 (left) to 1 (right), y from 0 (bottom) to 1 (top). Not used when it grows inward.',
+    key: 'growFrom',
+    label: 'Grow from',
+    help: 'Where the mycelium begins: x from 0 (left) to 1 (right), y from 0 (top) to 1 (bottom). Not used when it grows inward.',
     tier: 0,
     group: 'shape',
     section: 'Shape',
@@ -127,8 +157,8 @@ export const FIELDS: Field[] = [
     def: [0.5, 0.5],
   },
   {
-    key: 'to',
-    label: 'Toward',
+    key: 'growTo',
+    label: 'Grow to',
     help: 'The point the threads head for, like a fungus heading for food. They stop once they get close. Not used when it grows radial.',
     tier: 0,
     group: 'shape',
@@ -179,16 +209,46 @@ export const FIELDS: Field[] = [
     range(
       'tips',
       'Starting tips',
-      'How many threads set off, 1 to 12. More fill the space faster.',
+      'How many threads set off, 1 to 16. More fill the space faster.',
       0,
       'shape',
       false,
       1,
-      12,
+      16,
       1,
-      8,
+      5,
     ),
     'Shape',
+  ),
+  withSection(
+    range(
+      'instantBranches',
+      'Instant branches',
+      'Grow: the threads grow out before your eyes, at Growth speed. Instant: they are all there the moment the page opens, and Growth speed and Tip speed are hidden (with Renewal they stay, as they set how fast branches regrow).',
+      2,
+      'shape',
+      false,
+      0,
+      1,
+      1,
+      0,
+    ),
+    'Speed',
+  ),
+  withSection(
+    range(
+      'instantNuclei',
+      'Instant nuclei',
+      'With Instant branches. Flow in: the nuclei stream out from the start and fill the threads within about ten seconds. Instant: they are all in place at once.',
+      2,
+      'shape',
+      false,
+      0,
+      1,
+      1,
+      0,
+    ),
+    'Speed',
   ),
   withSection(
     range(
@@ -264,9 +324,9 @@ export const FIELDS: Field[] = [
   ),
   withSection(
     range(
-      'fusion',
+      'joins',
       'Joins',
-      'What a thread does when it meets another: cross over (0) or join it and close a loop (1), as real fungi do. Joins glow.',
+      'What a thread does when it meets another: cross over it (0) or join it and close a loop (1). Joins glow.',
       1,
       'shape',
       false, // live it only changes meetings still to come, so a grown picture barely shows it
@@ -320,7 +380,7 @@ export const FIELDS: Field[] = [
   range(
     'drift',
     'Drift',
-    'Wander: the sliders below that you have not touched drift slowly by themselves, so the picture keeps changing. Still: they stay at rest.',
+    'Wander: the sliders below that you have not touched (all but Hue) drift slowly by themselves, so the picture keeps changing. Still: they stay where they are.',
     0,
     'modulation',
     true,
@@ -330,6 +390,18 @@ export const FIELDS: Field[] = [
     0,
   ),
   cv('flow', 'Flow', 'How fast the nuclei stream through the threads.', 0.15),
+  range(
+    'density',
+    'Density',
+    'How many nuclei stream through the threads, from a sparse trickle to a busy crowd. Music can drive it too.',
+    0,
+    'modulation',
+    true,
+    0,
+    1,
+    0.01,
+    0.7,
+  ),
   cv(
     'glow',
     'Glow',
@@ -338,7 +410,7 @@ export const FIELDS: Field[] = [
   cv(
     'hue',
     'Hue',
-    'Shifts the colors of everything that moves around the color wheel; 0.5 leaves them as they are.',
+    'Turns the colors of the nuclei, tips and join glows around the color wheel; 0.5 leaves them as they are.',
     0.5,
   ),
   cv('swell', 'Swell', 'Makes the nuclei bigger and rounder.'),
@@ -346,18 +418,6 @@ export const FIELDS: Field[] = [
     'cluster',
     'Cluster',
     'Spaces the nuclei evenly (0) or bunches them into groups (1).',
-  ),
-  range(
-    'density',
-    'Density',
-    'How many nuclei stream through the threads, from a sparse trickle to a busy crowd. With Drift on, the count breathes slowly below this; music can drive it too.',
-    1,
-    'modulation',
-    true,
-    0,
-    1,
-    0.01,
-    0.7,
   ),
   range(
     'autoBursts',
@@ -371,7 +431,7 @@ export const FIELDS: Field[] = [
     1,
     0,
   ),
-  // zoom and focus are not panel rows (the zoom row, wheel, click): kept for the hash and toOptions
+  // zoom and zoomFocus are not panel rows (the zoom row, wheel, click): kept for the hash and toOptions
   range(
     'zoom',
     'Zoom',
@@ -385,7 +445,7 @@ export const FIELDS: Field[] = [
     1,
   ),
   {
-    key: 'focus',
+    key: 'zoomFocus',
     label: 'Focus',
     help: 'The point the zoom centers on.',
     tier: 0,
@@ -399,15 +459,17 @@ export const FIELDS: Field[] = [
 const BY_KEY = new Map(FIELDS.map((f) => [f.key, f]));
 const COLOR_KEYS: ColorKey[] = [
   'hypha',
+  'border',
   'tip',
   'nucleus',
-  'glow',
+  'join',
   'background',
 ];
 
-/** The Toward that grows: the playground's default is the top edge, but inward heads for the centre. */
+/** The Grow to that grows: the playground's default is the top edge, but inward heads for the centre. */
 export const toward = (v: Values): [number, number] =>
-  (v.to ?? (v.grows === 'inward' ? [0.5, 0.5] : BY_KEY.get('to')?.def)) as [
+  (v.growTo ??
+    (v.grows === 'inward' ? [0.5, 0.5] : BY_KEY.get('growTo')?.def)) as [
     number,
     number,
   ];
@@ -423,17 +485,23 @@ export function toOptions(v: Values): MyceliumOptions {
   }
   o.drift = o.drift === 1;
   o.autoBursts = o.autoBursts === 1;
-  o.to = [...toward(v)];
+  o.instantBranches = o.instantBranches === 1;
+  o.instantNuclei = o.instantNuclei === 1;
+  o.growTo = [...toward(v)];
   o.seed = v.seed;
-  const set: Record<string, string> = {};
+  const set: Record<string, string | string[]> = {};
   for (const k of COLOR_KEYS) {
     const c = v[`colors.${k}`];
-    if (typeof c === 'string') set[k] = c;
+    if (typeof c === 'string' && k !== 'background') set[k] = c;
   }
   const t = typeof v.theme === 'string' ? v.theme : 'cyan';
   const e = EXTRA[t];
-  o.theme = e ? 'cyan' : t;
-  o.colors = e ? { ...e, ...set } : set;
+  o.theme = t;
+  o.colors = { ...(e ?? {}), ...set, background: backgroundOf(v) };
+  o.backgroundPattern =
+    v.backgroundPattern === 'lamp' || v.backgroundPattern === 'trails'
+      ? v.backgroundPattern
+      : 'glow';
   return o as MyceliumOptions;
 }
 
@@ -490,7 +558,11 @@ export function decodeHash(hash: string): Values {
       const f = BY_KEY.get(k);
       if (!f) continue;
       if (f.kind === 'color') {
-        if (/^#[0-9a-f]{6}$/i.test(s) || s === 'transparent') v[k] = s;
+        const ok = (c: string) =>
+          /^#[0-9a-f]{6}$/i.test(c) || c === 'transparent';
+        // the background is a list of 1–4 colors
+        const list = k === 'colors.background' ? s.split(',') : [s];
+        if (list.length <= 4 && list.every(ok)) v[k] = s;
       } else if (f.kind === 'select') {
         if (f.choices?.includes(s)) v[k] = s;
         else if (k === 'theme')
@@ -545,14 +617,36 @@ export function overriddenBy(key: string, v: Values): string[] {
   return (by[key] ?? []).filter((k) => k in v);
 }
 
+/** The background list the library gets: the set colors ('transparent' for none), else the theme's. 1 is plain, 2–4 a ground. */
+export function backgroundOf(v: Values): string[] {
+  const set = v['colors.background'];
+  if (typeof set === 'string') return set.split(',');
+  const t =
+    themeColors(typeof v.theme === 'string' ? v.theme : 'cyan') ??
+    themeColors('cyan');
+  return [...(t?.background ?? [])];
+}
+
+/** The background's colors: none for ['transparent']. */
+export const bgColors = (v: Values): string[] => {
+  const l = backgroundOf(v);
+  return l[0] === 'transparent' ? [] : l;
+};
+
 export function pickerColor(key: `colors.${ColorKey}`, v: Values): string {
   const c = v[key];
+  const t =
+    themeColors(typeof v.theme === 'string' ? v.theme : 'cyan') ??
+    themeColors('cyan');
+  const theme = t?.[key.slice(7) as Exclude<ColorKey, 'border'>];
+  // a ground shows its middle color; the border is black unless set
   const out =
     typeof c === 'string'
       ? c
-      : (themeColors(typeof v.theme === 'string' ? v.theme : 'cyan') ??
-          themeColors('cyan'))?.[key.slice(7) as ColorKey];
-  return out === 'transparent' ? '#000000' : (out as string);
+      : Array.isArray(theme)
+        ? theme[Math.floor(theme.length / 2)]
+        : theme;
+  return out === undefined || out === 'transparent' ? '#000000' : out;
 }
 
 /** Regrow fields always recreate (v is updated by release time); so does unsetting an auto field. */

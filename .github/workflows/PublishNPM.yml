@@ -1,0 +1,67 @@
+name: Publish NPM
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  id-token: write
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only from main
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Publish runs only on main, not $GITHUB_REF"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # trusted publishing needs npm 11.5+, which ships with Node 24
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - run: npm ci
+      - id: plan
+        name: Publish only a changed library
+        run: |
+          if git ls-remote --tags origin 'v*' | grep -q "^$GITHUB_SHA"; then
+            echo "::notice::$GITHUB_SHA already has a release tag"
+            exit 0
+          fi
+          if ! LATEST=$(npm view mycelium version 2>"$RUNNER_TEMP/view.err"); then
+            if grep -q E404 "$RUNNER_TEMP/view.err"; then
+              echo "::notice::mycelium is not on npm yet; the first version is published by hand"
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/view.err"
+            exit 1
+          fi
+          NEXT=$(node scripts/next-version.js "$LATEST")
+          # a new major changes no file in dist, so it publishes without the comparison
+          if [ "${NEXT%%.*}" = "${LATEST%%.*}" ]; then
+            npm run build
+            # the published dist against this build: playground, docs and tests never change it
+            OLD="$RUNNER_TEMP/published"
+            mkdir -p "$OLD"
+            npm pack "mycelium@$LATEST" --pack-destination "$OLD" >/dev/null
+            tar -xzf "$OLD"/*.tgz -C "$OLD"
+            if diff -r dist "$OLD/package/dist" >/dev/null; then
+              echo "::notice::the library is unchanged since mycelium@$LATEST"
+              exit 0
+            fi
+          fi
+          npm version "$NEXT" --no-git-tag-version
+          echo "next=$NEXT" >> "$GITHUB_OUTPUT"
+      # prepublishOnly runs check, test, build, check:size and check:package
+      - if: steps.plan.outputs.next
+        run: npm publish
+      - if: steps.plan.outputs.next
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ steps.plan.outputs.next }}" --target "$GITHUB_SHA" --generate-notes

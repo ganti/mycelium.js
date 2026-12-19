@@ -39,7 +39,7 @@ export interface Modulation {
   readonly state: ModulationState;
   readonly branchPulses: Hits;
   readonly flashes: Hits;
-  /** Motion factor: 2^(2·flow − 1) below 0.5, 1.5^(2·flow − 1) above (×0.5–×1.5). */
+  /** Motion factor: 3^(2·flow − 1) below 0.5, 2^(2·flow − 1) above (×⅓–×2). */
   readonly m: number;
   /** Only latches; null releases every CV. */
   latch(values: ModulateValues | null): void;

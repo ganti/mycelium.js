@@ -31,7 +31,7 @@ describe('embedCode', () => {
     const v = decodeHash('seed=7&growth=0.8&theme=ember');
     const s = embedCode(v, null, h);
     expect(json(s, 'createMycelium(el, ')).toEqual(toOptions(v));
-    expect(s).not.toContain('ember');
+    expect(s).toContain('"theme": "ember"');
   });
 
   it('without music has no audio', () => {

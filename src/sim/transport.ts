@@ -27,6 +27,8 @@ export interface TransportParams {
   beadShare?: number;
   /** 1 when growth is radial: inbound nuclei pass through the start node (a number: setParams). */
   radial?: number;
+  /** False: the first step leaves a grown network empty, and the nuclei stream in from the start (default true). */
+  prime?: boolean;
 }
 
 export interface Transport {
@@ -235,6 +237,8 @@ export function createTransport(
   const cand = new Int32Array(CAND); // crowd(): candidate segments of one lead lookup
   const turnover = params.turnover !== false;
   let primed = false;
+  // unprimed on a grown network: the growing front's division runs until the count first reaches its target
+  let filling = false;
   let nextUid = 0;
   const sink = new Uint8Array(MAX_NUCLEI); // 1 = fading out, removed at fade 0
   let nSink = 0; // regulars with sink = 1
@@ -917,9 +921,10 @@ export function createTransport(
     // in the live loop the first step has no non-apical segment, so the stream starts empty
     if (!primed) {
       primed = true;
-      primeBeads = true; // beadStep() fills the slots after the runners' share
+      primeBeads = p.prime !== false; // beadStep() fills the slots after the runners' share
+      filling = !primeBeads;
       const share = Math.min(1, p.beadShare ?? BEAD_SHARE);
-      const quota = target - Math.round(share * target);
+      const quota = primeBeads ? target - Math.round(share * target) : 0;
       priming: while (nReg < quota) {
         for (let k = 0; k < TRIES; k++) {
           const s = pickSeg(g.tips.length > 0); // on a growing network, near the tips
@@ -1812,7 +1817,8 @@ export function createTransport(
   function turnoverStep(target: number, dt: number) {
     // beads refill the rows (beadStep); while the network grows (also while regrowing) the
     // division below also runs and its children are runners, so the growing front is fed
-    if (nReg < target && target > 0 && g.tips.length > 0) {
+    if (filling && (nReg >= target || tr.count >= MAX_NUCLEI)) filling = false;
+    if (nReg < target && target > 0 && (g.tips.length > 0 || filling)) {
       divAcc += GROW_DIVIDE * DIVIDE_RATE * (1 - nReg / target) * nReg * dt;
       let miss = 0;
       while (divAcc >= 1 && nReg < target && tr.count < MAX_NUCLEI) {

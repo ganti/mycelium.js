@@ -238,3 +238,19 @@ describe('stream', () => {
     SLOW,
   );
 });
+
+describe('fill-in', () => {
+  it('an unprimed grown network fills to its target within 10 s', () => {
+    const g = createGrowth(big, createRandom(1));
+    for (let i = 0; i < 60 * 300 && !g.done; i++) g.step(STEP);
+    const tr = createTransport(
+      g,
+      { ...params, prime: false },
+      createRandom(1 ^ 0x9e3779b9),
+    );
+    tr.step(STEP);
+    expect(tr.count).toBeLessThan(0.1 * tr.baseCount);
+    for (let i = 0; i < 60 * 10; i++) tr.step(STEP);
+    expect(tr.count).toBeGreaterThanOrEqual(0.9 * tr.baseCount);
+  });
+});

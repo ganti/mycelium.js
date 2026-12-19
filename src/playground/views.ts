@@ -15,6 +15,16 @@ export function withView(v: Values, view: View): Values {
 
 type Box = { left: number; top: number; width: number; height: number };
 
-/** The transform (origin top left) that puts the box `to` where `from` is. */
-export const flyTransform = (from: Box, to: Box): string =>
-  `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+/**
+ * The end keyframe (origin top left) that scales `from` evenly to cover `to`, centred,
+ * with the overflow cropped, as the library fills a resized box, so nothing stretches.
+ */
+export function flyInto(from: Box, to: Box) {
+  const s = Math.max(to.width / from.width, to.height / from.height);
+  const x = (from.width * s - to.width) / 2;
+  const y = (from.height * s - to.height) / 2;
+  return {
+    transform: `translate(${to.left - from.left - x}px, ${to.top - from.top - y}px) scale(${s})`,
+    clipPath: `inset(${y / s}px ${x / s}px ${y / s}px ${x / s}px)`,
+  };
+}

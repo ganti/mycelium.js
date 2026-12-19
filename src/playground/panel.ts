@@ -1,6 +1,7 @@
 import type { ModulationState } from '../index';
 import { createRandom } from '../random';
 import {
+  bgColors,
   FIELDS,
   type Field,
   flipY,
@@ -14,6 +15,7 @@ import {
   type Value,
   type Values,
 } from './fields';
+import { themeColors } from './themes';
 
 export interface PanelEvents {
   change(key: string, value: Value | undefined, final: boolean): void; // undefined = unset
@@ -49,6 +51,11 @@ const GROUPS = [
   ['modulation', 'Modulation'],
 ] as const;
 const TIERS = ['Simple', 'Advanced', 'Expert'];
+// two-way switches stored as 1 or unset: [off, on]
+const TOGGLES: Record<string, string[]> = {
+  instantBranches: ['grow', 'instant'],
+  instantNuclei: ['flow in', 'instant'],
+};
 const POS = [0, 0.5, 1];
 const PLACE = ['top', 'center', 'bottom'];
 const PLACE_X = ['left', 'center', 'right'];
@@ -77,8 +84,16 @@ export const ICONS = {
   noNote:
     '<path d="M6 12V3.5l6-1.5v8"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="10.5" cy="10" r="1.5"/><path d="M2.5 2.5l11 11"/>',
   check: '<path d="M3.5 8.5l3 3 6-7"/>',
+  gauge:
+    '<path d="M2.2 11.5a6 6 0 1 1 11.6 0"/><path d="M8 9.6 4.6 7.4"/><circle cx="8" cy="9.8" r=".9" fill="currentColor" stroke="none"/><path d="M3.6 6.2l.7.4M8 3.8v.8M12.4 6.2l-.7.4" stroke-width="1.2"/>',
   firework:
     '<circle cx="8" cy="8" r="1.75"/><path d="M8 1.5V4M8 12v2.5M1.5 8H4M12 8h2.5"/><g fill="currentColor" stroke="none"><circle cx="3.6" cy="3.6" r=".9"/><circle cx="12.4" cy="3.6" r=".9"/><circle cx="3.6" cy="12.4" r=".9"/><circle cx="12.4" cy="12.4" r=".9"/></g>',
+  taller: '<path d="M8 2v12M5 4.5l3-3 3 3M5 11.5l3 3 3-3"/>',
+  shorter: '<path d="M5 2.5l3 3 3-3M5 13.5l3-3 3 3M3 8h10"/>',
+  float:
+    '<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><rect x="8" y="7.75" width="4.5" height="3.5" rx=".75" fill="currentColor" stroke="none"/>',
+  dock: '<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><rect x="3.5" y="4.5" width="9" height="2.25" rx=".75" fill="currentColor" stroke="none"/>',
+  full: '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>',
 };
 type Icon = keyof typeof ICONS;
 
@@ -270,7 +285,7 @@ export function createPanel(
     const [name, unit] = split(f.label);
     const id = `help-${f.key.replace('.', '-')}`;
     const cur = (v: Values) =>
-      f.key === 'to' ? toward(v) : f.key in v ? v[f.key] : f.def;
+      f.key === 'growTo' ? toward(v) : f.key in v ? v[f.key] : f.def;
     const [head, pop] = help(id, name, f.help, foot(f, unit));
     const el = h('div', { className: `row ${f.kind}` });
     el.dataset.key = f.key;
@@ -279,9 +294,10 @@ export function createPanel(
     let described: HTMLElement[];
     let sync: (v: Values) => void;
 
-    if (f.key === 'drift') {
-      const [g, radios] = seg('seg-drift', name, ['still', 'wander'], (c) =>
-        emit(f.key, c === 'wander' ? 1 : undefined, true),
+    if (f.key in TOGGLES) {
+      const choices = TOGGLES[f.key];
+      const [g, radios] = seg(`seg-${f.key}`, name, choices, (c) =>
+        emit(f.key, c === choices[1] ? 1 : undefined, true),
       );
       ctl = [g];
       described = [g];
@@ -297,7 +313,7 @@ export function createPanel(
         min: String(f.min),
         max: String(f.max),
         step: String(f.step),
-        placeholder: 'auto',
+        placeholder: f.key === 'backgroundMotion' ? 'none' : 'auto',
         ariaLabel: `${name} value`,
       });
       let shown = '';
@@ -347,12 +363,18 @@ export function createPanel(
       sync = (v) => {
         const x = cur(v) as number | undefined;
         shown = x === undefined ? '' : String(x);
+        // Background motion at 0 reads "none", its placeholder
+        if (f.key === 'backgroundMotion' && x === 0) shown = '';
         n.value = shown;
         s.value = String(x ?? f.min);
         fill(s);
         s.setAttribute(
           'aria-valuetext',
-          x === undefined ? 'auto' : `${x}${unit && ` ${unit}`}`,
+          x === undefined
+            ? 'auto'
+            : f.key === 'backgroundMotion' && x === 0
+              ? 'none'
+              : `${x}${unit && ` ${unit}`}`,
         );
         chip.textContent = driven.has(f.key)
           ? '♪ music'
@@ -405,8 +427,8 @@ export function createPanel(
         h(
           'span',
           { className: 'seedw' },
-          s,
           ib('die', 'New seed', () => on.newSeed()),
+          s,
         ),
       ];
       described = [s];
@@ -415,7 +437,7 @@ export function createPanel(
         s.value = shown;
       };
     } else {
-      // pos: x/y sliders for fine values (Expert), under the shared Start/Toward grid
+      // pos: x/y sliders for fine values (Expert), under the shared Grow from/Grow to grid
       const mk = (axis: string): HTMLInputElement =>
         slider({ ...f, min: 0, max: 1, step: 0.01 }, `${name} ${axis}`, () => [
           Number(sx.value),
@@ -483,7 +505,7 @@ export function createPanel(
         sync(v);
         const set = f.key in v && f.key !== 'seed';
         el.classList.toggle('set', set);
-        reset.hidden = !set;
+        reset.hidden = !set || f.key === 'theme';
         by = overriddenBy(f.key, v);
         const names = by.map(nameOf);
         el.classList.toggle('overridden', by.length > 0);
@@ -494,28 +516,18 @@ export function createPanel(
     };
   }
 
+  // a color picker and its caption; a theme change or Reset brings the theme's colors back
   function makeSwatch(f: Field): Row {
-    const cap =
-      f.key === 'colors.background'
-        ? 'bg'
-        : f.label.replace(/ color$/, '').toLowerCase();
+    const cap = f.label.replace(/ color$/, '').toLowerCase();
     const s = h('input', { type: 'color', ariaLabel: f.label });
     s.setAttribute('aria-describedby', 'help-colors');
     s.oninput = s.onchange = () => emit(f.key, s.value, true); // live: no regrow field is a color
-    const plain = h('span', { className: 'cap', textContent: cap });
-    const reset = h(
-      'button',
-      {
-        type: 'button',
-        className: 'cap',
-        title: 'Back to the theme color',
-        ariaLabel: `Reset ${f.label.toLowerCase()}`,
-        onclick: () => emit(f.key, undefined, true),
-      },
-      icon('reset'),
-      cap,
+    const el = h(
+      'div',
+      { className: 'sw' },
+      s,
+      h('span', { className: 'cap', textContent: cap }),
     );
-    const el = h('div', { className: 'sw' }, s, plain, reset);
     el.dataset.key = f.key;
     return {
       f,
@@ -523,19 +535,20 @@ export function createPanel(
       sync(v) {
         s.value = pickerColor(f.key as `colors.${'hypha'}`, v);
         s.title = s.value;
-        plain.hidden = f.key in v;
-        reset.hidden = !(f.key in v);
       },
     };
   }
 
-  // zoom and focus: the zoom row and the picture; auto bursts: link and embed only
+  // zoom and focus: the zoom row and the picture; auto bursts and drift: link and embed only
   for (const f of FIELDS)
     if (
       f.group !== 'view' &&
       f.key !== 'autoBursts' &&
+      f.key !== 'drift' &&
       f.key !== 'grows' &&
-      f.key !== 'targets'
+      f.key !== 'targets' &&
+      f.key !== 'backgroundPattern' &&
+      f.key !== 'colors.background'
     )
       rows.push(f.kind === 'color' ? makeSwatch(f) : makeRow(f));
   const byKey = (k: string) =>
@@ -543,49 +556,158 @@ export function createPanel(
   const swatches = rows
     .filter((r) => r.f.kind === 'color' && r.f.key !== 'colors.background')
     .map((r) => r.el);
-  // Background: a normal row (help label, swatch, row reset), not a strip swatch
-  const bgSwatch = byKey('colors.background');
+  // Background: the palette's second line, four buckets; the count sets the kind:
+  // none transparent, one plain, 2–4 a moving pattern (its pattern and motion rows show then)
   const bgField = byField('colors.background');
+  const SLOTS = 4;
+  const RAMP: Record<number, string[]> = {
+    2: ['deep', 'light'],
+    3: ['deep', 'mid', 'light'],
+    4: ['deep', 'dark', 'mid', 'light'],
+  };
+  const setBg = (l: string[]) =>
+    emit(bgField.key, l.length ? l.join(',') : 'transparent', true);
+  const bgStrip = h('div', { className: 'strip bgstrip' });
+  const bgInputs: HTMLInputElement[] = [];
+  let bgShape = -1;
+  const themeBg = (v: Values) =>
+    (
+      themeColors(typeof v.theme === 'string' ? v.theme : 'cyan') ??
+      themeColors('cyan')
+    )?.background ?? [];
+  function syncBg(v: Values) {
+    const cols = bgColors(v);
+    // rebuilt only when the count changes, so a color picker stays open while it drags
+    if (cols.length !== bgShape) {
+      bgShape = cols.length;
+      bgInputs.length = 0;
+      const slots: HTMLElement[] = [];
+      for (let i = 0; i < SLOTS; i++) {
+        const filled = i < cols.length;
+        // no colors: the first bucket shows the transparency
+        const none = cols.length === 0 && i === 0;
+        const name =
+          cols.length <= 1
+            ? 'background'
+            : `${RAMP[cols.length][i]} background`;
+        const s = h('input', {
+          type: 'color',
+          ariaLabel: filled
+            ? name
+            : none
+              ? 'Background: transparent; pick a color'
+              : 'Add a background color',
+          title: filled
+            ? ''
+            : none
+              ? 'Transparent: pick a color'
+              : 'Add a color',
+        });
+        s.setAttribute('aria-describedby', 'help-background');
+        if (filled) {
+          s.oninput = s.onchange = () => {
+            const l = bgColors(lastV);
+            l[i] = s.value;
+            setBg(l);
+          };
+          bgInputs.push(s);
+        } else {
+          // an empty bucket: its pick adds a color at the end, once the picker closes
+          s.value = themeBg(v)[i] ?? cols[cols.length - 1] ?? '#000000';
+          s.onchange = () => setBg([...bgColors(lastV), s.value]);
+        }
+        const el = h(
+          'div',
+          { className: `sw${filled ? '' : none ? ' none' : ' empty'}` },
+          s,
+          filled ? '' : icon('plus'),
+          h('span', {
+            className: 'cap',
+            // one color, or none: background; with more, each color's place from deep to light
+            textContent:
+              filled || none
+                ? cols.length <= 1
+                  ? 'background'
+                  : RAMP[cols.length][i]
+                : '',
+            title: filled ? name : none ? 'transparent' : '',
+          }),
+        );
+        if (filled)
+          el.append(
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'bgdel',
+                title: 'Remove',
+                ariaLabel: `Remove ${name}`,
+                onclick: () => setBg(bgColors(lastV).filter((_, j) => j !== i)),
+              },
+              icon('close'),
+            ),
+          );
+        slots.push(el);
+      }
+      bgStrip.replaceChildren(...slots);
+    }
+    for (const [i, s] of bgInputs.entries()) {
+      s.value = cols[i];
+      s.title = s.value;
+    }
+  }
   const [bgHead, bgNote] = help(
     'help-background',
-    'Background',
-    bgField.help,
+    'Background colors',
+    'Up to four colors from deep to light. None is a transparent background, one a plain color, and 2–4 a slowly moving pattern. Picking a theme brings back its own.',
     'Default from theme',
   );
-  const bgReset = h(
-    'button',
-    {
-      type: 'button',
-      className: 'reset',
-      title: 'Back to the theme color',
-      ariaLabel: 'Reset background color',
-      onclick: () => emit(bgField.key, undefined, true),
-    },
-    icon('reset'),
-  );
-  const bgInput = bgSwatch.querySelector('input') as HTMLInputElement;
-  const bgRow = h(
+  const bgColorsRow = h(
     'div',
-    { className: 'row color bgrow' },
+    { className: 'row colors bgcolors' },
     bgHead,
-    bgInput,
-    bgReset,
+    bgStrip,
     bgNote,
   );
-  bgRow.dataset.key = 'background';
-  const bgRowSync = rows.find((r) => r.f.key === bgField.key) as Row;
-  const swatchSync = bgRowSync.sync;
-  bgRowSync.sync = (v) => {
-    swatchSync(v);
-    const set = bgField.key in v;
-    bgReset.hidden = !set;
-    bgRow.classList.toggle('set', set);
-  };
+  bgColorsRow.dataset.key = 'background';
+  rows.push({ f: bgField, el: bgColorsRow, sync: syncBg });
+
+  // Background pattern: how 2–4 colors are laid out and move
+  const groundField = byField('backgroundPattern');
+  const [styleHead, styleNote] = help(
+    'help-ground',
+    'Background pattern',
+    'How 2–4 background colors are laid out, from deep to light. Glow is a soft, wide light drifting over the whole picture; Lamp is a small pool of light sliding over a dark, grimy ground; Trails are faint dark paths through the earth, like old roots, slowly shifting. One color is a plain background, none a transparent one.',
+    'Default Glow',
+  );
+  const [bgSeg, bgRadios] = seg(
+    'backgroundPattern',
+    'Background pattern',
+    ['glow', 'lamp', 'trails'],
+    (m) => emit('backgroundPattern', m === 'glow' ? undefined : m, true),
+    ['Glow', 'Lamp', 'Trails'],
+  );
+  const styleRow = h(
+    'div',
+    { className: 'row bgstyle' },
+    styleHead,
+    bgSeg,
+    styleNote,
+  );
+  styleRow.dataset.key = 'backgroundPattern';
+  rows.push({
+    f: groundField,
+    el: styleRow,
+    sync(v) {
+      for (const r of bgRadios)
+        r.checked = r.value === (v.backgroundPattern ?? 'glow');
+    },
+  });
 
   const [cHead, cPop] = help(
     'help-colors',
-    'Colors',
-    'Change single colors of the theme: the threads, their growing tips, the dots streaming inside, and the glow where threads join. Picking a theme resets them.',
+    'Mycelium colors',
+    'Change single colors of the theme: the threads, their growing tips, the dots streaming inside and the glow where threads join. Picking a theme resets them.',
     'Default from theme',
   );
   const colorsRow = h(
@@ -609,13 +731,13 @@ export function createPanel(
       if (m === 'inward') put('grows', 'inward');
       else
         for (const k of ['grows', 'targets']) if (k in lastV) put(k, undefined);
-      if (m === 'radial') put('from', [0.5, 0.5]);
+      if (m === 'radial') put('growFrom', [0.5, 0.5]);
       else if (m === 'inward') {
-        put('to', [0.5, 0.5]);
+        put('growTo', [0.5, 0.5]);
         put('tips', 12); // from every side: more tips fill the frame
       } else {
-        put('from', [0, 1]);
-        put('to', [1, 0]);
+        put('growFrom', [0, 1]);
+        put('growTo', [1, 0]);
       }
       // toward and inward: back to the last spread below 1
       put('spread', m === 'radial' ? 1 : lastSpread);
@@ -624,7 +746,7 @@ export function createPanel(
   const growsEl = h('div', { className: 'row select grows' }, gSeg);
   growsEl.dataset.key = 'grows';
 
-  // One 3x3 grid for Start and Toward. Its buttons are not radios: a click sets the next point.
+  // One 3x3 grid for Grow from and Grow to. Its buttons are not radios: a click sets the next point.
   const CW = 48;
   const CH = 34;
   const W = CW * 3;
@@ -644,23 +766,23 @@ export function createPanel(
   const grid = h('div', {
     className: 'grid',
     role: 'group',
-    ariaLabel: 'Start and Toward',
+    ariaLabel: 'Grow from and Grow to',
   });
   const cells: [HTMLButtonElement, [number, number]][] = [];
   let focused = 0;
-  const pos = (k: 'from' | 'to') =>
-    k === 'to'
+  const pos = (k: 'growFrom' | 'growTo') =>
+    k === 'growTo'
       ? toward(lastV)
-      : ((lastV.from ?? byField(k).def) as [number, number]);
+      : ((lastV.growFrom ?? byField(k).def) as [number, number]);
   const clickCell = (c: [number, number]) => {
-    if (mode === 'radial') emit('from', c, true);
+    if (mode === 'radial') emit('growFrom', c, true);
     else if (mode === 'inward')
-      lastV.targets === 'random' ? on.newSeed() : emit('to', c, true);
+      lastV.targets === 'random' ? on.newSeed() : emit('growTo', c, true);
     else if (next === 'start') {
-      emit('from', c, true);
+      emit('growFrom', c, true);
       next = 'target';
     } else {
-      if (!same(pos('from'), c)) emit('to', c, true);
+      if (!same(pos('growFrom'), c)) emit('growTo', c, true);
       next = 'start';
     }
     labelGrid();
@@ -671,7 +793,7 @@ export function createPanel(
     grid.ariaLabel =
       mode === 'inward' && lastV.targets === 'random'
         ? 'New random targets'
-        : `Start and Toward, next: ${to ? 'Toward' : 'Start'}`;
+        : `Grow from and Grow to, next: ${to ? 'Grow to' : 'Grow from'}`;
   };
   for (const y of POS)
     for (const x of POS) {
@@ -734,8 +856,8 @@ export function createPanel(
   const placeEl = h('div', { className: 'row pick' }, grid);
   placeEl.dataset.key = 'place';
   function syncPlace(v: Values) {
-    const from = pos('from');
-    const to = pos('to');
+    const from = pos('growFrom');
+    const to = pos('growTo');
     const random = mode === 'inward' && v.targets === 'random';
     labelGrid();
     for (const [b, c] of cells) {
@@ -745,7 +867,7 @@ export function createPanel(
           ? same(to, c)
           : false;
       b.className = s ? 'start' : t ? 'to' : '';
-      b.ariaLabel = `${place(c[0], c[1])}${s ? ', Start' : t ? ', Toward' : ''}`;
+      b.ariaLabel = `${place(c[0], c[1])}${s ? ', Grow from' : t ? ', Grow to' : ''}`;
     }
     for (const r of tRadios) r.checked = (r.value === 'random') === random;
     arrows.replaceChildren();
@@ -967,7 +1089,7 @@ export function createPanel(
     {
       type: 'button',
       className: 'act rand',
-      title: 'Surprise me: a new seed, theme and shape',
+      title: 'Surprise me: a new seed, theme, background and shape',
       onclick: () => on.random(),
     },
     icon('die'),
@@ -1055,13 +1177,20 @@ export function createPanel(
       mine.push(gatebar);
     }
     if (g === 'shape') d.append(growsEl);
+    if (g === 'look') {
+      d.append(zoomRow);
+      mine.push(zoomRow);
+    }
     for (const f of FIELDS) {
       if (
         f.group !== g ||
         f.kind === 'color' ||
         f.key === 'autoBursts' ||
+        f.key === 'drift' ||
         f.key === 'grows' ||
-        f.key === 'targets'
+        f.key === 'targets' ||
+        f.key === 'backgroundPattern' ||
+        f.key === 'backgroundMotion'
       )
         continue;
       const e = byKey(f.key);
@@ -1072,7 +1201,7 @@ export function createPanel(
         heads.push({ el: sh, rows: [] });
       }
       if (f.section) heads[heads.length - 1].rows.push(e);
-      if (f.key === 'from') {
+      if (f.key === 'growFrom') {
         d.append(placeEl);
         mine.push(placeEl);
         heads[heads.length - 1].rows.push(placeEl);
@@ -1080,13 +1209,11 @@ export function createPanel(
       d.append(e);
       mine.push(e);
       if (f.key === 'theme') {
-        d.append(bgRow, colorsRow);
-        mine.push(bgRow, colorsRow);
+        // everything about the background follows the color pickers
+        const motion = byKey('backgroundMotion');
+        d.append(colorsRow, bgColorsRow, styleRow, motion);
+        mine.push(colorsRow, bgColorsRow, styleRow, motion);
       }
-    }
-    if (g === 'look') {
-      d.append(zoomRow);
-      mine.push(zoomRow);
     }
     body.append(d);
     groupEls.push({ el: d, rows: mine });
@@ -1097,12 +1224,19 @@ export function createPanel(
     for (const r of rows)
       r.el.hidden =
         r.f.tier > tier ||
-        ((r.f.key === 'from' || r.f.key === 'to') && tier < 2) ||
-        (mode === 'inward' && r.f.key === 'from') ||
-        (radial && (r.f.key === 'to' || (r.f.key === 'spread' && !dragSpread)));
+        ((r.f.key === 'growFrom' || r.f.key === 'growTo') && tier < 2) ||
+        (mode === 'inward' && r.f.key === 'growFrom') ||
+        (r.f.key === 'instantNuclei' && lastV.instantBranches !== 1) ||
+        // instant branches need no growth speed, unless renewal regrows branches
+        ((r.f.key === 'growth' || r.f.key === 'tipSpeed') &&
+          lastV.instantBranches === 1 &&
+          !(Number(lastV.renewal) > 0)) ||
+        (radial &&
+          (r.f.key === 'growTo' || (r.f.key === 'spread' && !dragSpread))) ||
+        ((r.f.key === 'backgroundPattern' || r.f.key === 'backgroundMotion') &&
+          bgColors(lastV).length < 2);
     tSeg.hidden = mode !== 'inward';
     colorsRow.hidden = swatches.every((e) => e.hidden);
-    bgRow.hidden = bgSwatch.hidden;
     for (const s of heads) {
       s.el.hidden = s.rows.every((e) => e.hidden);
       if (s.el.dataset.section === 'Seed & scale')

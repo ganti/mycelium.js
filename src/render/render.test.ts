@@ -11,7 +11,18 @@ import {
 } from '../sim/modulation';
 import { base, run } from '../sim/test-utils';
 import { createTransport, lateralRoom } from '../sim/transport';
-import { deathClip, drawHyphae, drawSegs, repaint, widthClip } from './hyphae';
+import {
+  bridgeReach,
+  bridgeSpan,
+  deathClip,
+  drawHyphae,
+  drawSegs,
+  putBackOf,
+  repaint,
+  WALL,
+  WOBBLE,
+  widthClip,
+} from './hyphae';
 import { drawLive, sensitivity, type View } from './live';
 import { createSprites } from './sprites';
 
@@ -21,7 +32,8 @@ const palette = o.palette;
 /**
  * Brute force over all ids: the living segments below `limit` that `repaint` redraws for
  * `clip`: a cell (3 w + 14 px) of its box among the cells within 3 w + 14 of a clip shape's
- * box, or a crossing of its overlay chain among those within 4 w + 18 (w the widest segment).
+ * box, or a crossing of its overlay chain, or one its bridge puts back, among those within
+ * 7 w + 20 (w the widest segment).
  */
 /** widthClip into a fresh array: its length is then exactly the count. */
 function wclip(g: Growth, h: number): number[] {
@@ -53,9 +65,22 @@ function repainted(g: Growth, clip: number[], limit: number): number[] {
     return set;
   };
   const own = cells(ml);
-  const ovl = cells(4 * mw + 18);
-  const at = (set: Set<string>, x: number, y: number) =>
-    set.has(`${Math.floor(x / ml)},${Math.floor(y / ml)}`);
+  const mo = 7 * mw + 20;
+  // a bridge draws within its reach and the widest tube's half width (+ wall, + 1) of its crossing
+  const across = (mw / 2) * (1 + WOBBLE) + WALL + 1;
+  const near = (x: number, y: number, e: number) => {
+    for (let i = 0; i < clip.length; i += 5) {
+      const [ax, ay, bx, by, r] = clip.slice(i, i + 5);
+      if (
+        x >= Math.min(ax, bx) - r - e &&
+        x <= Math.max(ax, bx) + r + e &&
+        y >= Math.min(ay, by) - r - e &&
+        y <= Math.max(ay, by) + r + e
+      )
+        return true;
+    }
+    return false;
+  };
   const ids: number[] = [];
   for (let s = 0; s < limit; s++) {
     if (g.segDeath[s] >= 0) continue;
@@ -65,12 +90,33 @@ function repainted(g: Growth, clip: number[], limit: number): number[] {
     const ys = [g.nodeY[g.segA[s]], g.nodeY[g.segB[s]]].map((v) =>
       Math.floor(v / ml),
     );
-    let hit = false;
+    let coarse = false;
     for (let x = Math.min(...xs); x <= Math.max(...xs); x++)
       for (let y = Math.min(...ys); y <= Math.max(...ys); y++)
-        if (own.has(`${x},${y}`)) hit = true;
-    for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c])
-      if (at(ovl, g.crossX[c], g.crossY[c])) hit = true;
+        if (own.has(`${x},${y}`)) coarse = true;
+    // then its own reach: the halo's half width with round caps, plus 1 px, box against box
+    const e = (g.segWidth[s] / 2) * (1 + WOBBLE) + 3 + 1;
+    const [ax, bx] = [g.nodeX[g.segA[s]], g.nodeX[g.segB[s]]];
+    const [ay, by] = [g.nodeY[g.segA[s]], g.nodeY[g.segB[s]]];
+    let reach = false;
+    for (let i = 0; i < clip.length; i += 5) {
+      const [cax, cay, cbx, cby, r] = clip.slice(i, i + 5);
+      if (
+        Math.min(cax, cbx) - r <= Math.max(ax, bx) + e &&
+        Math.max(cax, cbx) + r >= Math.min(ax, bx) - e &&
+        Math.min(cay, cby) - r <= Math.max(ay, by) + e &&
+        Math.max(cay, cby) + r >= Math.min(ay, by) - e
+      )
+        reach = true;
+    }
+    let hit = coarse && reach;
+    for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c]) {
+      const rc = bridgeSpan(g, c, WALL) + across;
+      if (!near(g.crossX[c], g.crossY[c], rc + 2 * mo)) continue;
+      for (const d of [c, ...putBackOf(g, c, s, 1)])
+        if (near(g.crossX[d], g.crossY[d], bridgeSpan(g, d, WALL) + across))
+          hit = true;
+    }
     if (hit) ids.push(s);
   }
   return ids;
@@ -184,6 +230,11 @@ const modOf = (
   }) as unknown as Modulation;
 
 describe('render', () => {
+  /** g without its crossings: no nucleus lies hidden under a bridge, so each one is drawn. */
+  const bare = (g: Growth) => {
+    g.segCross.fill(-1);
+    return g;
+  };
   const mkSprites = (scale = 1) =>
     createSprites(
       palette,
@@ -201,7 +252,7 @@ describe('render', () => {
     set?: (tr: ReturnType<typeof createTransport>) => void,
     mod?: Modulation,
   ) => {
-    const g = run({ ...base, width: 1200, height: 800 }, 4);
+    const g = bare(run({ ...base, width: 1200, height: 800 }, 4));
     const tr = createTransport(g, { density: 0.4, scale }, createRandom(5));
     for (let i = 0; i < 5; i++) tr.step(1 / 60);
     tr.count = 1;
@@ -273,7 +324,7 @@ describe('render', () => {
               const sin = tf[1] / Math.hypot(tf[0], tf[1]);
               const cos = tf[0] / Math.hypot(tf[0], tf[1]);
               const edge = Math.abs(tf[5] - 100) + Math.hypot(L * sin, S * cos);
-              expect(edge).toBeLessThanOrEqual(w / 2 - 1.2 * scale + 1e-6);
+              expect(edge).toBeLessThanOrEqual(w / 2 - WALL * scale + 1e-6);
             }
         }
     expect(offsetSeen).toBeGreaterThan(0);
@@ -281,7 +332,7 @@ describe('render', () => {
 
   it('a carried nucleus shines at the top level and swells, inside the walls', () => {
     // the sim holds a carried nucleus's glow at exactly 1 ...
-    const g = run({ ...base, width: 1200, height: 800 }, 4);
+    const g = bare(run({ ...base, width: 1200, height: 800 }, 4));
     const tr = createTransport(g, { density: 0.4, scale: 1 }, createRandom(5));
     for (let i = 0; i < 60; i++) tr.step(1 / 60);
     let uid = 0; // every nucleus so far is a regular
@@ -337,7 +388,7 @@ describe('render', () => {
             const sin = tf[1] / Math.hypot(tf[0], tf[1]);
             const cos = tf[0] / Math.hypot(tf[0], tf[1]);
             const edge = Math.abs(tf[5] - 100) + Math.hypot(L * sin, S * cos);
-            expect(edge).toBeLessThanOrEqual(w / 2 - 1.2 * scale + 1e-6);
+            expect(edge).toBeLessThanOrEqual(w / 2 - WALL * scale + 1e-6);
           }
         }
   });
@@ -499,7 +550,7 @@ describe('render', () => {
       expect(lumens).toHaveLength(1);
       const w = lumens[0].width as number;
       // the outer width wobbles by at most 6 %; the lumen is that minus both walls
-      expect(Math.abs(w - (g.segWidth[s] - 2 * 1.2))).toBeLessThanOrEqual(
+      expect(Math.abs(w - (g.segWidth[s] - 2 * WALL))).toBeLessThanOrEqual(
         0.06 * g.segWidth[s] + 1e-9,
       );
       shades.add(lumens[0].style);
@@ -840,7 +891,8 @@ describe('render', () => {
               : (...a: number[]) => {
                   if (k === 'beginPath') pts = [];
                   if (k === 'moveTo' || k === 'lineTo') pts.push(a[0], a[1]);
-                  if (k === 'arc') rec.arc = a;
+                  // the first: the own half-disc, before any bridge's
+                  if (k === 'arc') rec.arc ??= a;
                   // own walls only: a crossing's bridge walls are butt-ended, source-over
                   if (
                     k === 'stroke' &&
@@ -921,16 +973,31 @@ describe('render', () => {
     const marks: { s: number; x: number; y: number }[] = [];
     let seg = 0;
     let pts: number[] = [];
+    let arc: number[] | undefined;
+    // per segment, its bridges in drawing order: whether each is one of its own (not a put-back)
+    const own = g.segA.map((_, s) => {
+      const list: boolean[] = [];
+      for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c])
+        list.push(true, ...putBackOf(g, c, s, 1).map(() => false));
+      return list;
+    });
+    let bridge = -2;
     const t: Record<string, unknown> = {};
     const ctx = new Proxy(t, {
       get: (_, k: string) =>
         k in t
           ? t[k]
           : (...a: number[]) => {
-              if (k === 'beginPath') pts = [];
+              if (k === 'beginPath') {
+                pts = [];
+                arc = undefined;
+              }
               if (k === 'moveTo' || k === 'lineTo') pts.push(a[0], a[1]);
-              if (k === 'arc') {
+              if (k === 'arc') arc = a;
+              // a filled arc: an own lumen half-disc (a bridge's arcs are clip paths or strokes)
+              if (k === 'fill' && arc) {
                 if (palette.lumenShades.includes(t.fillStyle as string)) {
+                  const a = arc;
                   const an = a[3] + Math.PI / 2;
                   caps.push({
                     h: g.segHypha[seg],
@@ -941,7 +1008,7 @@ describe('render', () => {
                     uy: Math.sin(an),
                     r: a[2],
                   });
-                } else marks.push({ s: seg, x: a[0], y: a[1] });
+                }
               }
               if (k === 'stroke') {
                 const [x0, y0, x1, y1] = pts;
@@ -965,7 +1032,8 @@ describe('render', () => {
                   });
                 } else if (
                   t.globalCompositeOperation === 'source-over' &&
-                  t.lineCap === 'round'
+                  t.lineCap === 'round' &&
+                  own[seg][bridge]
                 )
                   // crossing overlay walls: points along them
                   for (let d = 0; d <= len; d += 0.5)
@@ -974,6 +1042,8 @@ describe('render', () => {
               return { addColorStop() {} };
             },
       set: (_, k: string, v) => {
+        // each bridge starts by setting source-over; the segment's own lumen did so first
+        if (k === 'globalCompositeOperation' && v === 'source-over') bridge++;
         t[k] = v;
         return true;
       },
@@ -984,18 +1054,18 @@ describe('render', () => {
     for (seg = 0; seg < g.segA.length; seg++) {
       firstLumen.push(lumens.length);
       firstCap.push(caps.length);
+      bridge = -2;
       drawHyphae(ctx, band, g, seg, seg + 1, palette, 1);
     }
     expect(caps.length).toBeGreaterThan(0);
+    expect(marks.length).toBeGreaterThan(0);
     expect(g.crossOver.length).toBeGreaterThan(5);
     let covered = 0;
+    // later segments' own lumens: the first each draws (its bridges redraw their tubes after)
     for (const m of marks)
-      for (
-        let q = firstLumen[m.s + 1] ?? lumens.length;
-        q < lumens.length;
-        q++
-      ) {
-        const l = lumens[q];
+      for (let s = m.s + 1; s < g.segA.length; s++) {
+        if (firstLumen[s] === (firstLumen[s + 1] ?? lumens.length)) continue;
+        const l = lumens[firstLumen[s]];
         // further along the same hypha (a fusion split's tail piece lies behind)
         if (l.h !== g.segHypha[m.s] || l.pos <= g.segPos[m.s]) continue;
         const along = (m.x - l.x) * l.ux + (m.y - l.y) * l.uy + l.back;
@@ -1074,7 +1144,7 @@ describe('render', () => {
   });
 
   it('draws one sprite per nucleus', () => {
-    const g = run({ ...base, width: 1200, height: 800 }, 4);
+    const g = bare(run({ ...base, width: 1200, height: 800 }, 4));
     expect(g.done).toBe(true);
     const tr = createTransport(
       g,
@@ -1120,7 +1190,7 @@ describe('render', () => {
   });
 
   it('glowing nuclei cross-fade the two nearest baked levels', () => {
-    const g = run({ ...base, width: 1200, height: 800 }, 4);
+    const g = bare(run({ ...base, width: 1200, height: 800 }, 4));
     const tr = createTransport(g, { density: 0.4, scale: 1 }, createRandom(5));
     for (let i = 0; i < 300; i++) tr.step(1 / 60);
     tr.glow.fill(0);
@@ -1141,7 +1211,7 @@ describe('render', () => {
 
   /** A busy frame: many nuclei, some still glowing from a burst. */
   const busy = () => {
-    const g = run(big, 4);
+    const g = bare(run(big, 4));
     const tr = createTransport(g, { density: 0.4, scale: 1 }, createRandom(5));
     for (let i = 0; i < 300; i++) tr.step(1 / 60);
     tr.burst(1);
@@ -1482,7 +1552,7 @@ describe('render', () => {
   });
 
   it('draws live content in CSS pixels at any ratio', () => {
-    const g = run({ ...base, width: 1200, height: 800 }, 4);
+    const g = bare(run({ ...base, width: 1200, height: 800 }, 4));
     const tr = createTransport(g, { density: 0.4, scale: 1 }, createRandom(5));
     for (let i = 0; i < 300; i++) tr.step(1 / 60);
     const sprites = createSprites(palette, 1, () => {
@@ -1499,7 +1569,7 @@ describe('render', () => {
   });
 
   it('draws live content through the view', () => {
-    const g = run({ ...base, width: 1200, height: 800 }, 4);
+    const g = bare(run({ ...base, width: 1200, height: 800 }, 4));
     const tr = createTransport(g, { density: 0.4, scale: 1 }, createRandom(5));
     for (let i = 0; i < 300; i++) tr.step(1 / 60);
     const { ctx, transforms } = fakeCtx();
@@ -1518,7 +1588,7 @@ describe('render', () => {
   });
 
   it('skips nuclei off screen, but not one whose reach is on it', () => {
-    const g = run({ ...base, width: 1200, height: 800 }, 4);
+    const g = bare(run({ ...base, width: 1200, height: 800 }, 4));
     const tr = createTransport(g, { density: 0.4, scale: 1 }, createRandom(5));
     for (let i = 0; i < 300; i++) tr.step(1 / 60);
     tr.glow.fill(0); // one sprite per nucleus
@@ -1564,78 +1634,144 @@ describe('render', () => {
     expect(sizes.length).toBe(53); // 12 plain + 1 burst gradient + 36 glow levels + 4 hypha glows
   });
 
+  /** drawLive's clips at each drawn box: per clip [rect, ...contours] in device px, arcs sampled. */
+  const clipRec = () => {
+    let path: number[][][] = [];
+    let tf: number[] = [];
+    const clips: number[][][][] = [];
+    const boxes: { tf: number[]; d: number[]; clips: number[][][][] }[] = [];
+    const rec = { clips: 0 };
+    const t: Record<string, unknown> = {};
+    const ctx = new Proxy(t, {
+      get: (_, k: string) =>
+        k in t
+          ? t[k]
+          : (...a: number[]) => {
+              if (k === 'beginPath') path = [];
+              if (k === 'rect') path.push([a.slice(0, 4)]);
+              if (k === 'moveTo' || (k === 'lineTo' && !path.length))
+                path.push([]);
+              if (k === 'moveTo' || k === 'lineTo')
+                path[path.length - 1].push([a[0], a[1]]);
+              if (k === 'arc') {
+                if (!path.length) path.push([]);
+                let sw = a[4] - a[3];
+                if (!a[5] && sw < 0) sw += 2 * Math.PI;
+                if (a[5] && sw > 0) sw -= 2 * Math.PI;
+                for (let i = 0; i <= 16; i++) {
+                  const an = a[3] + (sw * i) / 16;
+                  path[path.length - 1].push([
+                    a[0] + a[2] * Math.cos(an),
+                    a[1] + a[2] * Math.sin(an),
+                  ]);
+                }
+              }
+              if (k === 'clip') {
+                clips.push(path);
+                rec.clips++;
+              }
+              if (k === 'setTransform') tf = a;
+              if (k === 'drawImage')
+                boxes.push({ tf, d: a.slice(1), clips: [...clips] });
+              if (k === 'restore') clips.length = 0;
+              return { addColorStop() {} };
+            },
+      set: (_, k: string, v) => {
+        t[k] = v;
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+    return { ctx, boxes, rec };
+  };
+  const inPoly = (p: number[][], x: number, y: number) => {
+    let inside = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++)
+      if (
+        p[i][1] > y !== p[j][1] > y &&
+        x <
+          ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]
+      )
+        inside = !inside;
+    return inside;
+  };
+  /** Whether (x, y) is inside a clip: its box minus its contours (even-odd). */
+  const inClip = (c: number[][][], x: number, y: number) => {
+    const [rx, ry, rw, rh] = c[0][0];
+    const inRect = x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
+    let odd = false;
+    for (const p of c.slice(1)) if (inPoly(p, x, y)) odd = !odd;
+    return inRect !== odd;
+  };
+  const segDist = (g: Growth, s: number, x: number, y: number) => {
+    const ax = g.nodeX[g.segA[s]];
+    const ay = g.nodeY[g.segA[s]];
+    const dx = g.nodeX[g.segB[s]] - ax;
+    const dy = g.nodeY[g.segB[s]] - ay;
+    const f = Math.max(
+      0,
+      Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)),
+    );
+    return Math.hypot(x - ax - f * dx, y - ay - f * dy);
+  };
+
   it('nuclei under a bridge never show inside it, and are cut only there', () => {
     const g = run({ ...big, fusion: 0 } as typeof big, 4);
-    expect(g.crossOver.length).toBeGreaterThan(0);
     const tr = createTransport(g, { density: 0.4, scale: 1 }, createRandom(5));
     tr.step(1 / 60);
     const sprites = mkSprites();
+    const held = new Set<number>();
+    g.segA.forEach((_, s) => {
+      for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c]) held.add(c);
+    });
+    // the crossings that cut: held, or over ones
+    const cutting = g.crossOver
+      .map((_, c) => c)
+      .filter((c) => held.has(c) || !g.crossDown[c]);
+    expect(cutting.length).toBeGreaterThan(3);
     const unit = (s: number) => {
       const dx = g.nodeX[g.segB[s]] - g.nodeX[g.segA[s]];
       const dy = g.nodeY[g.segB[s]] - g.nodeY[g.segA[s]];
       const l = Math.hypot(dx, dy);
       return [dx / l, dy / l];
     };
-    /** drawLive's clip regions (rect, polygon; even-odd, intersected) and nucleus 0's boxes */
     const draw = () => {
-      let path: number[][] = [];
-      let tf: number[] = [];
-      const clips: number[][][] = [];
-      const boxes: { tf: number[]; d: number[]; clips: number[][][] }[] = [];
-      const t: Record<string, unknown> = {};
-      const ctx = new Proxy(t, {
-        get: (_, k: string) =>
-          k in t
-            ? t[k]
-            : (...a: unknown[]) => {
-                if (k === 'beginPath') path = [];
-                if (k === 'rect' || k === 'moveTo' || k === 'lineTo')
-                  path.push(a as number[]);
-                if (k === 'clip') clips.push(path);
-                if (k === 'setTransform') tf = a as number[];
-                if (k === 'drawImage')
-                  boxes.push({
-                    tf,
-                    d: a.slice(1) as number[],
-                    clips: [...clips],
-                  });
-                if (k === 'restore') clips.length = 0;
-                return { addColorStop() {} };
-              },
-        set: (_, k: string, v) => {
-          t[k] = v;
-          return true;
-        },
-      }) as unknown as CanvasRenderingContext2D;
+      const r = clipRec();
       tr.count = 1;
-      drawLive(ctx, g, tr, sprites, palette, 1200, 800);
-      return boxes;
+      drawLive(r.ctx, g, tr, sprites, palette, 1200, 800);
+      return r.boxes;
     };
-    const inPoly = (p: number[][], x: number, y: number) => {
-      let inside = false;
-      for (let i = 0, j = p.length - 1; i < p.length; j = i++)
-        if (
-          p[i][1] > y !== p[j][1] > y &&
-          x <
-            ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) +
-              p[i][0]
-        )
-          inside = !inside;
-      return inside;
-    };
-    const inClip = (c: number[][], x: number, y: number) => {
-      const [rx, ry, rw, rh] = c[0];
-      const inRect = x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
-      return inRect !== inPoly(c.slice(1), x, y);
-    };
+    const reachOut = (Math.max(...g.segWidth) / 2) * (1 + WOBBLE) + 2;
     let cut = 0;
     let shown = 0;
-    for (let k = 0; k < Math.min(6, g.crossOver.length); k++) {
-      const o = g.crossOver[k];
+    let hidden = 0;
+    /** The drawn outer half of piece s (its wobble at its start). */
+    const outerHalf = (g: Growth, s: number) =>
+      (g.segWidth[s] / 2) *
+      (1 +
+        WOBBLE *
+          noise1(g.hyphaKey[g.segHypha[s]], (g.segPos[s] - g.segLen[s]) / 40));
+    for (const k of cutting.slice(0, 6)) {
+      const cx = g.crossX[k];
+      const cy = g.crossY[k];
+      const near = (s: number) =>
+        Math.min(
+          Math.hypot(g.nodeX[g.segA[s]] - cx, g.nodeY[g.segA[s]] - cy),
+          Math.hypot(g.nodeX[g.segB[s]] - cx, g.nodeY[g.segB[s]] - cy),
+        ) < 100;
+      const overOf = (c: number) =>
+        g.segA
+          .map((_, s) => s)
+          .filter(
+            (s) => g.segHypha[s] === g.segHypha[g.crossOver[c]] && near(s),
+          );
+      const own = overOf(k);
+      // every cutting crossing's over pieces near this one
+      const others = cutting
+        .filter((c) => Math.hypot(g.crossX[c] - cx, g.crossY[c] - cy) < 80)
+        .flatMap(overOf);
+      const reach = bridgeReach(g, k, WALL);
       const u = g.crossUnder[k];
       const [ux, uy] = unit(u);
-      const [vx, vy] = unit(o);
-      const ow = (g.segWidth[o] / 2) * 1.06;
       const hu = g.segHypha[u];
       const prev = g.segA.findIndex(
         (_, q) => g.segHypha[q] === hu && g.segB[q] === g.segA[u],
@@ -1646,13 +1782,47 @@ describe('render', () => {
       for (const on of [u, prev, next].filter((q) => q >= 0))
         for (let t = -30; t <= 30; t += 0.75) {
           tr.seg[0] = on;
-          tr.x[0] = g.crossX[k] + ux * t;
-          tr.y[0] = g.crossY[k] + uy * t;
+          tr.x[0] = cx + ux * t;
+          tr.y[0] = cy + uy * t;
           tr.ox[0] = tr.oy[0] = 0;
           tr.glow[0] = 1; // swollen: the largest box
           tr.fade[0] = 1;
+          // the pieces whose bands can reach the box
+          const r = 4 * sprites.radius * tr.size[0] + reachOut;
+          const ownNear = own.filter(
+            (s) => segDist(g, s, tr.x[0], tr.y[0]) < r,
+          );
+          const othersNear = others.filter(
+            (s) => segDist(g, s, tr.x[0], tr.y[0]) < r,
+          );
+          // every point of the drawn box: hidden inside the over tube, drawn clear of every band
+          // (its anti-alias margin, and 3 × the quarter px its merged runs may stray: in line, in
+          // width and as their own margin)
           const boxes = draw();
-          // every point of the drawn box: hidden inside the over tube's band, drawn outside it
+          // hidden: drawn without the bridges, every point of its box lies under an over tube
+          if (!boxes.length) {
+            const kept = [...g.segCross];
+            g.segCross.fill(-1);
+            const bare = draw();
+            kept.forEach((v, q) => {
+              g.segCross[q] = v;
+            });
+            expect(bare.length).toBeGreaterThan(0);
+            for (const { tf, d } of bare)
+              for (let i = 0; i <= 8; i++)
+                for (let j = 0; j <= 8; j++) {
+                  const lx = d[0] + (d[2] * i) / 8;
+                  const ly = d[1] + (d[3] * j) / 8;
+                  const X = tf[0] * lx + tf[2] * ly + tf[4];
+                  const Y = tf[1] * lx + tf[3] * ly + tf[5];
+                  expect(
+                    othersNear.some(
+                      (s) => segDist(g, s, X, Y) <= outerHalf(g, s) + 0.5,
+                    ),
+                  ).toBe(true);
+                }
+            hidden++;
+          }
           for (const { tf, d, clips } of boxes) {
             const [a, b, c, dd, e, f] = tf;
             const [x0, y0, w, h] = d;
@@ -1662,14 +1832,22 @@ describe('render', () => {
                 const ly = y0 + (h * j) / 8;
                 const X = a * lx + c * ly + e;
                 const Y = b * lx + dd * ly + f;
-                const across = Math.abs(
-                  (X - g.crossX[k]) * vy - (Y - g.crossY[k]) * vx,
-                );
                 const visible = clips.every((cl) => inClip(cl, X, Y));
-                if (across < ow - 1e-6) {
+                const inside = ownNear.some(
+                  (s) =>
+                    segDist(g, s, X, Y) <
+                    (g.segWidth[s] / 2) * (1 - WOBBLE) - 1e-6,
+                );
+                if (inside && Math.hypot(X - cx, Y - cy) < 0.8 * reach) {
                   expect(visible).toBe(false);
                   cut++;
-                } else if (across > ow + 1e-6 && clips.length === 1) {
+                } else if (
+                  othersNear.every(
+                    (s) =>
+                      segDist(g, s, X, Y) >
+                      (g.segWidth[s] / 2) * (1 + WOBBLE) + 1.75 + 1e-6,
+                  )
+                ) {
                   expect(visible).toBe(true);
                   shown++;
                 }
@@ -1679,6 +1857,254 @@ describe('render', () => {
     }
     expect(cut).toBeGreaterThan(100);
     expect(shown).toBeGreaterThan(100);
+    expect(hidden).toBeGreaterThan(0);
+  });
+
+  /**
+   * Over hypha 0 along y = 100, kinking `deg`° down at (26, 100); under hypha 1 (pieces 0 and 4)
+   * rising shallowly across it at (20, 100), the crossing on over piece 2. The over hypha is
+   * 8 px wide, the under one `uw` (wide enough, its nuclei reach past the over tube).
+   */
+  const bent = (deg: number, uw = 8) => {
+    const k = (deg * Math.PI) / 180;
+    const l = Math.hypot(36, 9);
+    const nodes = [
+      [-20, 100],
+      [10, 100],
+      [26, 100],
+      [26 + 30 * Math.cos(k), 100 + 30 * Math.sin(k)],
+      [8, 103],
+      [8 + (18 * 36) / l, 103 - (18 * 9) / l],
+      [44, 94],
+    ];
+    const segs = [
+      [4, 5, 1],
+      [0, 1, 0],
+      [1, 2, 0],
+      [2, 3, 0],
+      [5, 6, 1],
+    ];
+    const pos = [0, 0];
+    const g = {
+      nodeX: nodes.map((n) => n[0]),
+      nodeY: nodes.map((n) => n[1]),
+      nodeSegs: nodes.map(() => [] as number[]),
+      segA: segs.map((s) => s[0]),
+      segB: segs.map((s) => s[1]),
+      segHypha: segs.map((s) => s[2]),
+      segWidth: segs.map((q) => (q[2] ? uw : 8)),
+      segLen: segs.map(([a, b]) =>
+        Math.hypot(nodes[b][0] - nodes[a][0], nodes[b][1] - nodes[a][1]),
+      ),
+      segPos: [] as number[],
+      segFusion: segs.map(() => -1),
+      segOverlay: segs.map(() => -1),
+      segCross: [0, -1, -1, -1, -1],
+      segDeath: segs.map(() => -1),
+      overlayNext: [-1],
+      crossNext: [-1],
+      crossOver: [2],
+      crossUnder: [0],
+      crossX: [20],
+      crossY: [100],
+      crossKey: [0],
+      crossDown: [0],
+      hyphaParentSeg: [-1, -1],
+      hyphaKey: [0, 1],
+      hyphaBright: [1, 1],
+      hyphaLength: [0, 0],
+      tips: [],
+      fusionTime: [],
+      fusionKey: [],
+      fusionNode: [],
+      fusionWidth: [],
+    };
+    segs.forEach(([a, b, h], s) => {
+      pos[h] += g.segLen[s];
+      g.segPos.push(pos[h]);
+      g.nodeSegs[a].push(s);
+      g.nodeSegs[b].push(s);
+    });
+    g.hyphaLength = pos;
+    return g;
+  };
+  /** One nucleus of `size` at distance t along the under hypha from (8, 103). */
+  const alongUnder = (t: number, size = 0.1) => {
+    const l = Math.hypot(36, 9);
+    const one = (v: number) => [v];
+    return {
+      count: 1,
+      seg: one(t < 18 ? 0 : 4),
+      x: one(8 + (t * 36) / l),
+      y: one(103 - (t * 9) / l),
+      size: one(size),
+      fade: one(1),
+      ...Object.fromEntries(
+        [
+          'ox',
+          'oy',
+          'z',
+          'uid',
+          'shape',
+          'squish',
+          'lat',
+          'split',
+          'glow',
+          'vel',
+          'angle',
+          'bucket',
+        ].map((f) => [f, one(0)]),
+      ),
+    } as unknown as Parameters<typeof drawLive>[2];
+  };
+  const liveClips = (g: unknown, t: number, size = 0.1) => {
+    const r = clipRec();
+    // shifted right: nuclei left of x = 0 are on screen
+    drawLive(
+      r.ctx,
+      g as Growth,
+      alongUnder(t, size),
+      mkSprites(),
+      palette,
+      1200,
+      800,
+      1,
+      { zoom: 1, ox: 100, oy: 0 },
+    );
+    return r;
+  };
+
+  it('a nucleus near a crossing gets one clip per crossing', () => {
+    const g = bent(10, 16);
+    // on the crossing piece, and on the next under piece (found through the grid)
+    for (const t of [12, 15, 21]) expect(liveClips(g, t, 2).rec.clips).toBe(1);
+  });
+
+  it('a nucleus is cut by the over tube where it bends, not by a straight band', () => {
+    for (const deg of [30, 45]) {
+      const g = bent(deg);
+      // (34.2, 96.5): within 4 px of y = 100, but clear of the tube bent down at x = 26
+      expect(liveClips(g, 27).rec.clips).toBe(0);
+      const { boxes, rec } = liveClips(bent(deg, 16), 12, 2);
+      // past a 30° turn, one clip per capsule (the straight runs before the kink are one)
+      if (deg === 45) expect(rec.clips).toBe(2);
+      expect(boxes.length).toBeGreaterThan(0);
+      for (const { clips } of boxes) {
+        expect(clips.length).toBeGreaterThan(0);
+        expect(clips.every((c) => inClip(c, 120, 100))).toBe(false);
+      }
+    }
+  });
+
+  it('an under crossing still waiting for its holder cuts no nucleus', () => {
+    const g = bent(10, 16);
+    g.crossDown[0] = 1;
+    expect(liveClips(g, 12, 2).rec.clips).toBe(0);
+    g.segOverlay[4] = 0;
+    // a dying holder still holds: a nucleus on a dying under tube lies below the living over tube
+    g.segDeath[4] = 0;
+    expect(liveClips(g, 12, 2).rec.clips).toBe(1);
+    g.segDeath[4] = -1;
+    expect(liveClips(g, 12, 2).rec.clips).toBe(1);
+    g.segOverlay[4] = -1;
+    g.crossDown[0] = 0;
+    expect(liveClips(g, 12, 2).rec.clips).toBe(1);
+  });
+
+  it('a nucleus wholly under the over tube is not drawn', () => {
+    const g = bent(0);
+    // a small one on the crossing: inside the over tube, no clip and no draw
+    let r = liveClips(g, 12, 0.1);
+    expect(r.rec.clips).toBe(0);
+    expect(r.boxes.length).toBe(0);
+    // a big one across the over tube's edge: clipped and drawn
+    r = liveClips(bent(0, 16), 12, 2);
+    expect(r.rec.clips).toBe(1);
+    expect(r.boxes.length).toBe(1);
+    expect(r.boxes[0].clips.length).toBe(1);
+    // one well clear of it: drawn, unclipped
+    r = liveClips(g, -20, 0.1);
+    expect(r.rec.clips).toBe(0);
+    expect(r.boxes.length).toBe(1);
+    expect(r.boxes[0].clips.length).toBe(0);
+  });
+
+  it("a nucleus is cut about a device px outside the over tube's walls, at any zoom", () => {
+    const g = bent(0, 16);
+    // the over hypha's widest drawn outer half
+    const ow = Math.max(
+      ...[1, 2, 3].map(
+        (s) =>
+          4 *
+          (1 +
+            WOBBLE * noise1(g.hyphaKey[0], (g.segPos[s] - g.segLen[s]) / 40)),
+      ),
+    );
+    for (const zoom of [1, 8]) {
+      const r = clipRec();
+      const oy = 400 - 100 * zoom;
+      drawLive(
+        r.ctx,
+        g as unknown as Growth,
+        alongUnder(12, 2),
+        mkSprites(),
+        palette,
+        1200,
+        800,
+        1,
+        { zoom, ox: 100, oy },
+      );
+      expect(r.boxes.length).toBe(1);
+      const [clip] = r.boxes[0].clips;
+      // the band's widest reach from the centre line y = 100, past the walls, in device px
+      const past =
+        Math.max(
+          ...clip
+            .slice(1)
+            .flatMap((p) => p.map(([, y]) => Math.abs(y - oy - 100 * zoom))),
+        ) -
+        ow * zoom;
+      expect(past).toBeGreaterThan(0.5);
+      expect(past).toBeLessThan(1.5);
+    }
+  });
+
+  it('a nucleus across a joint of the over hypha is drawn', () => {
+    // over runs meet at (26, 100), turning 25°; this box reaches either side of the joint
+    const r = liveClips(bent(25), 18.5, 0.4);
+    expect(r.boxes.length).toBe(1);
+    expect(r.rec.clips).toBe(1);
+  });
+
+  it('drawLive grows no scratch once grown, on a network with crossings', () => {
+    const g = run({ ...big, fusion: 0 } as typeof big, 4);
+    expect(g.crossOver.length).toBeGreaterThan(0);
+    const tr = createTransport(g, { density: 0.4, scale: 1 }, createRandom(5));
+    for (let i = 0; i < 60; i++) tr.step(1 / 60);
+    const sprites = mkSprites();
+    const draw = () =>
+      drawLive(fakeCtx().ctx, g, tr, sprites, palette, 1200, 1000, 1, FIT);
+    draw();
+    let made = 0;
+    // biome-ignore lint/suspicious/noExplicitAny: a mixin forwards any constructor arguments
+    type Ctor = new (...a: any[]) => object;
+    for (const C of [Float64Array, Int32Array, Uint8Array] as Ctor[])
+      vi.stubGlobal(
+        C.name,
+        class extends C {
+          // biome-ignore lint/suspicious/noExplicitAny: forwards any constructor arguments
+          constructor(...a: any[]) {
+            super(...a);
+            made++;
+          }
+        },
+      );
+    try {
+      draw();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(made).toBe(0);
   });
 
   /** A growing network with live tips, and drawLive's tip paths (points, width) and domes. */
@@ -1737,7 +2163,7 @@ describe('render', () => {
         g.nodeX[tip.node] - g.nodeX[g.segA[last]],
       );
       expect(a0 + Math.PI / 2).toBeCloseTo(dir, 9);
-      expect(r).toBeLessThanOrEqual((0.94 * g.segWidth[last]) / 2 - 1.2);
+      expect(r).toBeLessThanOrEqual((0.94 * g.segWidth[last]) / 2 - WALL);
       expect(r).toBeGreaterThan(0);
     });
   });
@@ -1779,7 +2205,7 @@ describe('render', () => {
                   x - ax - u * (bx - ax),
                   y - ay - u * (by - ay),
                 );
-                const lumen = (0.94 * g.segWidth[s]) / 2 - 1.2 * scale;
+                const lumen = (0.94 * g.segWidth[s]) / 2 - WALL * scale;
                 room = Math.max(room, lumen - dist);
               }
               expect(room).toBeGreaterThanOrEqual(width / 2 - 1e-9);
@@ -1795,7 +2221,6 @@ describe('render', () => {
 
 describe('junctions', () => {
   type G = ReturnType<typeof run>;
-  const WALL = 1.2;
   /** Hand-built graph: nodes [x, y], segments [a, b, hypha, width]; `keys` the noise keys. */
   const graph = (
     nodes: number[][],
@@ -1855,18 +2280,37 @@ describe('junctions', () => {
       join: unknown;
       width: unknown;
       pts: number[][];
+      clips: number[][][][];
     }[] = [];
-    const fills: { style: unknown; op: unknown; pts: number[][] }[] = [];
+    const fills: {
+      style: unknown;
+      op: unknown;
+      pts: number[][];
+      clips: number[][][][];
+    }[] = [];
     const arcs: number[][] = [];
     let pts: number[][] = [];
+    let polys: number[][][] = [];
+    let clips: number[][][][] = [];
+    const saved: number[] = [];
     const t: Record<string, unknown> = {};
     const ctx = new Proxy(t, {
       get: (_, k: string) =>
         k in t
           ? t[k]
           : (...a: number[]) => {
-              if (k === 'beginPath') pts = [];
-              if (k === 'moveTo' || k === 'lineTo') pts.push([a[0], a[1]]);
+              if (k === 'beginPath') {
+                pts = [];
+                polys = [];
+              }
+              if (k === 'save') saved.push(clips.length);
+              if (k === 'restore') clips = clips.slice(0, saved.pop() ?? 0);
+              if (k === 'clip') clips = [...clips, polys];
+              if (k === 'moveTo' || k === 'lineTo') {
+                pts.push([a[0], a[1]]);
+                if (k === 'moveTo' || !polys.length) polys.push([]);
+                polys[polys.length - 1].push([a[0], a[1]]);
+              }
               if (k === 'arc') {
                 arcs.push([
                   ...a,
@@ -1883,6 +2327,8 @@ describe('junctions', () => {
                     a[1] + a[2] * Math.sin(an),
                   ];
                   pts.push(i ? [...p, 1] : p);
+                  if (!polys.length) polys.push([]);
+                  polys[polys.length - 1].push(p);
                 }
               }
               if (k === 'stroke')
@@ -1893,12 +2339,14 @@ describe('junctions', () => {
                   join: t.lineJoin,
                   width: t.lineWidth,
                   pts,
+                  clips,
                 });
               if (k === 'fill')
                 fills.push({
                   style: t.fillStyle,
                   op: t.globalCompositeOperation,
                   pts,
+                  clips,
                 });
               return { addColorStop() {} };
             },
@@ -1923,9 +2371,6 @@ describe('junctions', () => {
     const l = strokes.filter((k) => isLumen(k.style));
     return { style: l[0].style, hw: (l[0].width as number) / 2 };
   };
-  /** Distance from p to the line through (x, y) along angle an. */
-  const fromLine = (p: number[], x: number, y: number, an: number) =>
-    Math.abs(-(p[0] - x) * Math.sin(an) + (p[1] - y) * Math.cos(an));
   const DEG = Math.PI / 180;
 
   /** Parent hypha 0 along y = 100, branch node n1 = (20, 100); branch hypha 1 at `deg` up-right. */
@@ -2050,9 +2495,76 @@ describe('junctions', () => {
       for (const a of draw(fusion(deg), 10).arcs)
         expect(a[0] === 40 && a[1] === 100).toBe(false);
   });
-  it('the bridge walls follow the over hypha past a kink (R3)', () => {
-    // over hypha 0 along y = 100, kinking 20° at n2 = (8, 100); under hypha 1 vertical at x = 7
-    const k = 20 * DEG;
+  /**
+   * Gives hypha `over` brightness 1 and `under` 0.5, and `under` a key whose lumen shades differ
+   * from `over`'s; returns each hypha's wall and lumen styles (pieces drawn alone).
+   */
+  const twoStyles = (
+    g: ReturnType<typeof graph>,
+    over: number,
+    under: number,
+  ) => {
+    g.hyphaBright[over] = 1;
+    g.hyphaBright[under] = 0.5;
+    const styles = (h: number) => {
+      const set = new Set<unknown>();
+      g.segA.forEach((_, s) => {
+        if (g.segHypha[s] !== h) return;
+        const r = recorder();
+        drawHyphae(r.ctx, recorder().ctx, g as G, s, s + 1, palette, 1);
+        // own drawing only: the first wall and lumen strokes, and the half-disc
+        for (const k of r.strokes.slice(0, 2)) set.add(k.style);
+        for (const f of r.fills.slice(0, 1)) set.add(f.style);
+      });
+      return set;
+    };
+    for (let key = 100; ; key++) {
+      g.hyphaKey[under] = key;
+      const o = styles(over);
+      const u = styles(under);
+      if (![...o].some((st) => u.has(st))) return { o, u };
+    }
+  };
+  /** Distance from (x, y) to segment s of g. */
+  const toSeg = (
+    g: ReturnType<typeof graph>,
+    s: number,
+    x: number,
+    y: number,
+  ) => {
+    const ax = g.nodeX[g.segA[s]];
+    const ay = g.nodeY[g.segA[s]];
+    const ex = g.nodeX[g.segB[s]] - ax;
+    const ey = g.nodeY[g.segB[s]] - ay;
+    const t = Math.max(
+      0,
+      Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey)),
+    );
+    return Math.hypot(x - ax - ex * t, y - ay - ey * t);
+  };
+  /** Outer half-width of segment s as drawn. */
+  const owOf = (g: unknown, s: number) => lumenOf(g, s).hw + WALL;
+  /** Whether (x, y) lies inside hypha h's tube, `m` px in from its outline. */
+  const inTube = (
+    g: ReturnType<typeof graph>,
+    h: number,
+    x: number,
+    y: number,
+    m: number,
+  ) =>
+    g.segA.some(
+      (_, s) => g.segHypha[s] === h && toSeg(g, s, x, y) < owOf(g, s) - m,
+    );
+  /** What shows at each point after drawing all of g. */
+  const tops = (g: unknown, pts: number[][]) => {
+    const r = ordered();
+    const gg = g as G;
+    drawHyphae(r.ctx, recorder().ctx, gg, 0, gg.segA.length, palette, 1);
+    return showing(r, pts);
+  };
+  /** Over hypha 0 along y = 100, kinking `deg`° at n2 = (8, 100); under hypha 1 vertical at x = 7. */
+  const r3 = (holder = 5, deg = 20) => {
+    const k = deg * DEG;
     const g = graph(
       [
         [0, 100],
@@ -2080,46 +2592,177 @@ describe('junctions', () => {
     g.crossY.push(100);
     g.crossKey.push(0);
     g.overlayNext.push(-1);
-    g.segOverlay[5] = 0;
-    const { strokes } = draw(g, 5);
-    const over = strokes.filter(
-      (s) => isWall(s.style) && s.op === 'source-over',
-    );
-    // per wall side, one stroke per piece over the under tube (7 ± 4.84): pieces 1, 2, 3
-    expect(over).toHaveLength(6);
-    // the polyline pieces of hypha 0: [ax, ay, angle, length]
-    const pieces = [1, 2, 3, 4, 5].map((s) => [
-      g.nodeX[g.segA[s]],
-      g.nodeY[g.segA[s]],
-      Math.atan2(
-        g.nodeY[g.segB[s]] - g.nodeY[g.segA[s]],
-        g.nodeX[g.segB[s]] - g.nodeX[g.segA[s]],
-      ),
-      g.segLen[s],
-    ]);
-    let past = false;
-    for (const w of over)
-      for (const p of w.pts) {
-        if (p[0] > 8.5) past = true;
-        // on a wall side's centre line (half its width off a piece), within that piece
-        const ok = pieces.some(([x, y, an, len]) => {
-          const along = (p[0] - x) * Math.cos(an) + (p[1] - y) * Math.sin(an);
-          return (
-            along > -1e-6 &&
-            along < len + 1e-6 &&
-            Math.abs(fromLine(p, x, y, an) - (w.width as number) / 2) < 1e-6
-          );
-        });
-        expect(ok).toBe(true);
+    g.segOverlay[holder] = 0;
+    return g;
+  };
+
+  it('the bridge wall covers an under tube that bends right past the crossing', () => {
+    // over hypha 1 along y = 100 in 8 px pieces (w = 8); under hypha 0 (w = 10) down x = 20 to
+    // (20, 102), then kinking 40°
+    const k = 40 * DEG;
+    const nodes = [
+      [20, 70],
+      [20, 102],
+      [20 + 20 * Math.sin(k), 102 + 20 * Math.cos(k)],
+    ];
+    for (let x = 0; x <= 64; x += 8) nodes.push([x, 100]);
+    const segs = [
+      [0, 1, 0, 10],
+      [1, 2, 0, 10],
+    ];
+    for (let i = 3; i < 11; i++) segs.push([i, i + 1, 1, 8]);
+    const g = graph(nodes, segs, [-1, -1]);
+    // the over piece 16 → 24 is index 4; 48 → 56 (index 8) holds the crossing
+    g.crossOver.push(4);
+    g.crossUnder.push(0);
+    g.crossX.push(20);
+    g.crossY.push(100);
+    g.crossKey.push(0);
+    g.overlayNext.push(-1);
+    g.segOverlay[8] = 0;
+    const { o, u } = twoStyles(g, 1, 0);
+    expect([...o].some((st) => u.has(st))).toBe(false);
+    const pts: number[][] = [];
+    for (let x = 0; x < 64; x += 0.25) {
+      const y = 100 + owOf(g, 2 + Math.floor(x / 8)) - 0.3;
+      if (toSeg(g, 1, x, y) < owOf(g, 1)) pts.push([x, y]);
+    }
+    expect(pts.length).toBeGreaterThan(10);
+    const t = tops(g, [[20, 100], ...pts]);
+    expect(t[0]?.style).toBe(lumenOf(g, 4).style);
+    // the bend's far side spreads past the bridge's reach: there the under wall is left
+    const end = 20 + bridgeReach(g as unknown as G, 0, WALL);
+    expect(pts.some(([x]) => x > end - 2)).toBe(true);
+    t.slice(1).forEach((top, i) => {
+      expect(u.has(top?.style)).toBe(false);
+      if (pts[i][0] <= end) {
+        expect(isWall(top?.style)).toBe(true);
+        expect(o.has(top?.style)).toBe(true);
       }
-    expect(past).toBe(true);
+    });
+  });
+
+  it('the bridge leaves no seam at a kink of the over hypha', () => {
+    const g = r3();
+    const { o, u } = twoStyles(g, 0, 1);
+    expect([...o].some((st) => u.has(st))).toBe(false);
+    const pts: number[][] = [];
+    for (let x = -2; x <= 16; x += 0.25)
+      for (let y = 90; y <= 112; y += 0.25)
+        if (inTube(g, 0, x, y, 0.05) && inTube(g, 1, x, y, 0.05))
+          pts.push([x, y]);
+    expect(pts.length).toBeGreaterThan(100);
+    for (const top of tops(g, pts)) expect(o.has(top?.style)).toBe(true);
+  });
+
+  it('the bridge draws only within the over tube, and no wall on a lumen past its walk', () => {
+    for (const holder of [2, 5]) {
+      const g = r3(holder);
+      const r = draw(g, holder);
+      // after the holder's own wall and lumen
+      const strokes = r.strokes.slice(2);
+      expect(strokes.length).toBeGreaterThan(0);
+      for (const k of strokes)
+        for (const [x, y] of k.pts) {
+          const out = Math.min(
+            ...[1, 2, 3, 4, 5].map(
+              (q) => toSeg(g, q, x, y) + (k.width as number) / 2 - owOf(g, q),
+            ),
+          );
+          expect(out).toBeLessThanOrEqual(1e-6);
+        }
+    }
+    // held by the crossing piece: the walk ends at the kink, where piece 3 is newer; just past
+    // it, behind piece 3's lumen, the holder's own half-disc stays on top
+    const g = r3(2);
+    expect(inTube(g, 0, 8.3, 98, 0.05) && inTube(g, 1, 8.3, 98, 0.05)).toBe(
+      true,
+    );
+    const [top] = tops(g, [[8.3, 98]]);
+    expect(isLumen(top?.style)).toBe(true);
+  });
+
+  it("the bridge's fringe redraws every lumen its end caps reach", () => {
+    // over hypha 0 along y = 100 in 4 px pieces (w = 6); under hypha 1 (w = 6) on x = 30: the
+    // reach cuts at about 30 ± 5.6, within ow of a piece end, so the caps reach the next pieces
+    const nodes: number[][] = [
+      [30, 70],
+      [30, 130],
+    ];
+    for (let x = 0; x <= 64; x += 4) nodes.push([x, 100]);
+    const segs = [[0, 1, 1, 6]];
+    for (let i = 2; i < 18; i++) segs.push([i, i + 1, 0, 6]);
+    const g = graph(nodes, segs, [-1, -1]);
+    // the over piece 28 → 32 is index 8; the last piece holds the crossing
+    g.crossOver.push(8);
+    g.crossUnder.push(0);
+    g.crossX.push(30);
+    g.crossY.push(100);
+    g.crossKey.push(0);
+    g.overlayNext.push(-1);
+    g.segOverlay[segs.length - 1] = 0;
+    const reach = bridgeReach(g as unknown as G, 0, WALL);
+    const pts: number[][] = [];
+    for (const cut of [30 - reach, 30 + reach]) {
+      // the cut lies within ow of a piece end
+      expect(Math.abs(cut - 4 * Math.round(cut / 4))).toBeLessThan(1);
+      const ow = owOf(g, 1 + Math.floor(cut / 4));
+      for (let x = cut - ow; x <= cut + ow; x += 0.1)
+        for (let y = 97; y <= 103; y += 0.25) {
+          const s = 1 + Math.floor(x / 4);
+          if (
+            Math.hypot(x - cut, y - 100) < ow - 0.1 &&
+            Math.abs(y - 100) < lumenOf(g, s).hw - 0.05 &&
+            Math.abs(x - 4 * Math.round(x / 4)) > 1e-6
+          )
+            pts.push([x, y]);
+        }
+    }
+    // some lie on the pieces past the cut
+    expect(pts.some(([x]) => x < 24)).toBe(true);
+    expect(pts.some(([x]) => x > 36)).toBe(true);
+    for (const top of tops(g, pts)) expect(isLumen(top?.style)).toBe(true);
+  });
+
+  it('the bridge walls follow the over hypha past a kink (R3)', () => {
+    const g = r3();
+    const owU = owOf(g, 0);
+    const pts: number[][] = [];
+    // both wall bands of each over piece, 0.3 px in from the outline, over the under tube
+    for (let s = 1; s <= 5; s++) {
+      const ax = g.nodeX[g.segA[s]];
+      const ay = g.nodeY[g.segA[s]];
+      const ux = (g.nodeX[g.segB[s]] - ax) / g.segLen[s];
+      const uy = (g.nodeY[g.segB[s]] - ay) / g.segLen[s];
+      const off = owOf(g, s) - 0.3;
+      for (let t = 0; t <= g.segLen[s]; t += 0.25)
+        for (const side of [1, -1]) {
+          const x = ax + ux * t - side * uy * off;
+          const y = ay + uy * t + side * ux * off;
+          // not inside another piece's lumen (the inner side of the kink)
+          const lumen = [1, 2, 3, 4, 5].some(
+            (q) => toSeg(g, q, x, y) < owOf(g, q) - WALL,
+          );
+          if (Math.abs(x - 7) < owU && !lumen) pts.push([x, y]);
+        }
+    }
+    expect(pts.some(([x]) => x > 8.5)).toBe(true);
+    for (const top of tops(g, pts)) expect(isWall(top?.style)).toBe(true);
   });
   /** True if a recorded stroke paints (x, y): butt or round caps, sampled arcs excluded. */
+  const inClips = (clips: number[][][][], x: number, y: number) =>
+    clips.every((c) => c.some((poly) => inPoly(poly, x, y)));
   const covers = (
-    k: { cap: unknown; width: unknown; pts: number[][] },
+    k: {
+      cap: unknown;
+      width: unknown;
+      pts: number[][];
+      clips?: number[][][][];
+    },
     x: number,
     y: number,
   ) => {
+    if (k.clips && !inClips(k.clips, x, y)) return false;
     const r = (k.width as number) / 2;
     for (let i = 1; i < k.pts.length; i++) {
       const [ax, ay] = k.pts[i - 1];
@@ -2138,10 +2781,62 @@ describe('junctions', () => {
     return false;
   };
 
-  /** The bridge's wall reach over an under tube of width w: its outer half at most, + wall/2. */
-  const foot = (w: number) => (w / 2) * 1.06 + WALL / 2;
+  it('the recorder counts a clipped stroke only inside its clip', () => {
+    const { ctx, strokes } = recorder();
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(10, 10);
+    ctx.lineTo(0, 10);
+    ctx.closePath();
+    ctx.clip();
+    ctx.beginPath();
+    ctx.moveTo(-20, 5);
+    ctx.lineTo(30, 5);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(-20, 5);
+    ctx.lineTo(30, 5);
+    ctx.stroke();
+    expect(covers(strokes[0], 5, 5)).toBe(true);
+    expect(covers(strokes[0], 20, 5)).toBe(false);
+    expect(covers(strokes[1], 20, 5)).toBe(true);
+  });
 
-  it('bridge walls stop short of the host the over hypha fuses into', () => {
+  /** Grid points in [x0, x1] × [y0, y1] inside segment s's lumen, 0.05 px in, past neither end. */
+  const lumenPts = (
+    g: ReturnType<typeof graph>,
+    s: number,
+    [x0, x1, y0, y1]: number[],
+  ) => {
+    const ax = g.nodeX[g.segA[s]];
+    const ay = g.nodeY[g.segA[s]];
+    const ex = g.nodeX[g.segB[s]] - ax;
+    const ey = g.nodeY[g.segB[s]] - ay;
+    const l2 = ex * ex + ey * ey;
+    const hw = lumenOf(g, s).hw - 0.05;
+    const pts: number[][] = [];
+    for (let x = x0; x <= x1; x += 0.25)
+      for (let y = y0; y <= y1; y += 0.25) {
+        const t = ((x - ax) * ex + (y - ay) * ey) / l2;
+        if (t > 0 && t < 1 && toSeg(g, s, x, y) < hw) pts.push([x, y]);
+      }
+    return pts;
+  };
+  /** Asserts some points lie under the bridge's walls (reach + ow of the crossing) and all show a lumen. */
+  const open = (g: ReturnType<typeof graph>, pts: number[][]) => {
+    const r = bridgeReach(g as unknown as G, 0, WALL) + owOf(g, g.crossOver[0]);
+    expect(
+      pts.filter(([x, y]) => Math.hypot(x - g.crossX[0], y - g.crossY[0]) < r)
+        .length,
+    ).toBeGreaterThan(4);
+    for (const top of tops(g, pts)) expect(isLumen(top?.style)).toBe(true);
+  };
+
+  it("a bridge keeps the host's lumen open where the over hypha fuses into it", () => {
     // hypha 1 runs down x = 40 and fuses into host hypha 0 (y = 100) through F, 11 → 1;
     // hypha 2 (w = 6) crosses under it at y = 90, the host just past it
     const nodes = [
@@ -2167,19 +2862,11 @@ describe('junctions', () => {
     g.crossKey.push(0);
     g.overlayNext.push(-1);
     g.segOverlay[11] = 0;
-    const walls = draw(g, 11).strokes.filter(
-      (k) => isWall(k.style) && k.op === 'source-over',
-    );
-    expect(walls.length).toBeGreaterThan(0);
-    const edge = 100 - (lumenOf(g, 1).hw + WALL);
-    for (const w of walls)
-      for (const p of w.pts) {
-        expect(p[1]).toBeLessThanOrEqual(90 + foot(6) + 1e-6);
-        expect(p[1]).toBeLessThan(edge);
-      }
+    const box = [30, 50, 94, 106];
+    open(g, [...lumenPts(g, 0, box), ...lumenPts(g, 1, box)]);
   });
 
-  it('bridge walls start past the parent the over hypha buds from', () => {
+  it("a bridge keeps the parent's lumen open where the over hypha buds from it", () => {
     // parent hypha 0 on y = 100 (w = 10); branch hypha 1 up x = 40 from (40, 100);
     // hypha 2 (w = 6) crosses under it at y = 90, the parent just past it
     const nodes = [
@@ -2204,19 +2891,13 @@ describe('junctions', () => {
     g.crossKey.push(0);
     g.overlayNext.push(-1);
     g.segOverlay[8] = 0;
-    const walls = draw(g, 8).strokes.filter(
-      (k) => isWall(k.style) && k.op === 'source-over',
-    );
-    expect(walls.length).toBeGreaterThan(0);
-    const edge = 100 - (lumenOf(g, 0).hw + WALL);
-    for (const w of walls)
-      for (const p of w.pts) expect(p[1]).toBeLessThan(edge);
+    const box = [30, 50, 94, 106];
+    open(g, [...lumenPts(g, 0, box), ...lumenPts(g, 1, box)]);
   });
 
-  it("bridge walls leave a bud's mouth open, whatever the bud's width or life", () => {
+  it("a bridge keeps a bud's mouth open, whatever the bud's width", () => {
     // over hypha 0 along y = 100 in 4 px pieces (w = 8); under hypha 1 on x = 18 (w = 10);
-    // hypha 2 (w = 6) buds down from (28, 100), past the under tube; its mouth reaches into the
-    // span 18 ± 8.6
+    // hypha 2 (w = 6) buds down from (28, 100), past the under tube, within the walls' reach
     const nodes: number[][] = [];
     for (let x = 0; x <= 48; x += 4) nodes.push([x, 100]);
     nodes.push([18, 80], [18, 120], [28, 112]);
@@ -2225,9 +2906,7 @@ describe('junctions', () => {
       [7, 15, 2, 6],
     ];
     for (let i = 0; i < 12; i++) segs.push([i, i + 1, 0, 8]);
-    const g = Object.assign(graph(nodes, segs, [-1, -1, 6]), {
-      segDeath: segs.map(() => -1),
-    });
+    const g = graph(nodes, segs, [-1, -1, 6]);
     // hypha 0's piece 16 → 20 is index 6; its last piece holds the overlay
     g.crossOver.push(6);
     g.crossUnder.push(0);
@@ -2237,37 +2916,24 @@ describe('junctions', () => {
     g.overlayNext.push(-1);
     const holder = segs.length - 1;
     g.segOverlay[holder] = 0;
-    const bridge = () =>
+    // the over hypha's own strokes: its walls and its lumen style
+    const walls = () =>
       JSON.stringify(
         draw(g, holder).strokes.filter(
-          (k) => k.op === 'source-over' && k.cap === 'butt',
+          (k) => isWall(k.style) && k.op === 'source-over',
         ),
       );
-    const r = draw(g, holder);
-    const walls = r.strokes.filter(
-      (k) => isWall(k.style) && k.op === 'source-over',
-    );
-    expect(walls.length).toBeGreaterThan(1);
-    const open = 28 - (lumenOf(g, 1).hw + WALL);
-    for (const w of walls)
-      for (const p of w.pts) expect(p[0]).toBeLessThan(open);
-    // the lumen still runs on over the span
-    const lumens = r.strokes.filter(
-      (k) => isLumen(k.style) && k.op === 'source-over' && k.cap === 'butt',
-    );
-    expect(lumens.some((k) => covers(k, 26, 100))).toBe(true);
-    // the bridge reads only the crossing's own tubes: a wider or dead bud changes nothing
-    const before = bridge();
-    g.segWidth[1] = 9;
-    expect(bridge()).toBe(before);
-    g.segDeath[1] = 0;
-    expect(bridge()).toBe(before);
+    const before = walls();
+    for (const w of [6, 9]) {
+      g.segWidth[1] = w;
+      open(g, lumenPts(g, 1, [20, 36, 100, 108]));
+      expect(walls()).toBe(before);
+    }
   });
 
-  it("bridge walls leave a bud's mouth open at an oblique crossing", () => {
+  it("a bridge keeps a bud's mouth open at an oblique crossing", () => {
     // over hypha 0 along y = 100 in 4 px pieces (w = 8); under hypha 1 at 45° through (18, 100)
-    // (w = 10); hypha 2 (w = 6) buds down (+y) from (8, 100), on the obtuse side, past the tube:
-    // the +y wall line lies over hypha 1 from x ≈ 13.9, its inner edge from x ≈ 12.2
+    // (w = 10); hypha 2 (w = 6) buds down (+y) from (8, 100), on the obtuse side, past the tube
     const nodes: number[][] = [];
     for (let x = 0; x <= 48; x += 4) nodes.push([x, 100]);
     nodes.push([-2, 80], [38, 120], [8, 112]);
@@ -2277,7 +2943,6 @@ describe('junctions', () => {
     ];
     for (let i = 0; i < 12; i++) segs.push([i, i + 1, 0, 8]);
     const g = graph(nodes, segs, [-1, -1, 3]);
-    // hypha 0's piece 16 → 20 is index 6; its last piece holds the overlay
     g.crossOver.push(6);
     g.crossUnder.push(0);
     g.crossX.push(18);
@@ -2286,44 +2951,151 @@ describe('junctions', () => {
     g.overlayNext.push(-1);
     const holder = segs.length - 1;
     g.segOverlay[holder] = 0;
-    const walls = draw(g, holder).strokes.filter(
-      (k) => isWall(k.style) && k.op === 'source-over' && k.pts[0][1] > 100,
-    );
-    expect(walls.length).toBeGreaterThan(0);
-    const open = 8 + lumenOf(g, 1).hw + WALL;
-    for (const w of walls)
-      for (const p of w.pts) expect(p[0]).toBeGreaterThan(open);
+    open(g, lumenPts(g, 1, [0, 16, 100, 108]));
   });
 
-  it('bridge walls stop short of a tube the over hypha runs into', () => {
-    // over hypha 0 along y = 100 (w = 8) to x = 40; its bridge over hypha 1 on x = 17 (w = 10)
-    // reaches 17 ± 8.6, into hypha 2 on x = 29 (w = 10) whose lumen starts at 29 − 5.3
+  it('a bridge keeps open the tube the over hypha runs into', () => {
+    // over hypha 0 along y = 100 (w = 8) runs into hypha 2 (w = 10) on x = 29, split at
+    // (29, 100); its bridge over hypha 1 on x = 17 (w = 10) reaches 17 ± 8.6, its caps past 29 − 5.3
     const nodes: number[][] = [];
-    for (let x = 0; x <= 40; x += 8) nodes.push([x, 100]);
-    nodes.push([17, 80], [17, 120], [29, 60], [29, 140]);
+    for (let x = 0; x <= 24; x += 8) nodes.push([x, 100]);
+    nodes.push([29, 100], [17, 80], [17, 120], [29, 60], [29, 140]);
     const segs = [
-      [6, 7, 1, 10],
-      [8, 9, 2, 10],
+      [5, 6, 1, 10],
+      [7, 4, 2, 10],
+      [4, 8, 2, 10],
     ];
-    for (let i = 0; i < 5; i++) segs.push([i, i + 1, 0, 8]);
+    for (let i = 0; i < 4; i++) segs.push([i, i + 1, 0, 8]);
     const g = graph(nodes, segs, [-1, -1, -1]);
-    g.crossOver.push(4);
+    g.segFusion[6] = 0;
+    g.fusionNode.push(4);
+    g.crossOver.push(5);
     g.crossUnder.push(0);
     g.crossX.push(17);
     g.crossY.push(100);
     g.crossKey.push(0);
     g.overlayNext.push(-1);
     g.segOverlay[6] = 0;
-    const walls = draw(g, 6).strokes.filter(
-      (q) => isWall(q.style) && q.op === 'source-over',
-    );
-    expect(walls.length).toBeGreaterThan(0);
-    const edge = 29 - (lumenOf(g, 1).hw + WALL);
-    for (const w of walls)
-      for (const p of w.pts) {
-        expect(p[0]).toBeLessThanOrEqual(17 + foot(10) + 1e-6);
-        expect(p[0]).toBeLessThan(edge);
-      }
+    const box = [20, 38, 90, 110];
+    open(g, [...lumenPts(g, 1, box), ...lumenPts(g, 2, box)]);
+  });
+
+  it("a bridge's walls leave the parent's lumen at the over hypha's start", () => {
+    // parent hypha 0 along y = 100 in 4 px pieces (w = 10); bud hypha 1 from its node (40, 100)
+    // at `deg` in 4 px pieces (w = 10); hypha 2 (w = 6) crosses under it 22 px out at 17°, so the
+    // walk reaches the bud's start
+    for (const deg of [90, 135]) {
+      const k = (deg * Math.PI) / 180;
+      const d = [Math.cos(k), -Math.sin(k)];
+      const e = [
+        d[0] * Math.cos(0.3) - d[1] * Math.sin(0.3),
+        d[0] * Math.sin(0.3) + d[1] * Math.cos(0.3),
+      ];
+      const c = [40 + 22 * d[0], 100 + 22 * d[1]];
+      const nodes: number[][] = [];
+      for (let x = 0; x <= 80; x += 4) nodes.push([x, 100]);
+      nodes.push(
+        [c[0] - 8 * e[0], c[1] - 8 * e[1]],
+        [c[0] + 8 * e[0], c[1] + 8 * e[1]],
+      );
+      for (let i = 1; i <= 10; i++)
+        nodes.push([40 + 4 * i * d[0], 100 + 4 * i * d[1]]);
+      const segs: number[][] = [];
+      for (let i = 0; i < 20; i++) segs.push([i, i + 1, 0, 10]);
+      segs.push([21, 22, 2, 6]);
+      for (let i = 22; i < 32; i++)
+        segs.push([i === 22 ? 10 : i, i + 1, 1, 10]);
+      const g = graph(nodes, segs, [-1, 9, -1]);
+      // the bud's piece 26 (20–24 px out) over hypha 2, held by its last piece
+      g.crossOver.push(26);
+      g.crossUnder.push(20);
+      g.crossX.push(c[0]);
+      g.crossY.push(c[1]);
+      g.crossKey.push(0);
+      g.overlayNext.push(-1);
+      g.segOverlay[30] = 0;
+      // on the parent's lumen past the pieces that share the bud's start node: within the bud's
+      // round wall cap there, or (at 135°) within its wall's corner
+      const b = owOf(g, 21) - WALL / 2;
+      const pt =
+        deg === 90
+          ? [35.3, 100.5]
+          : [40 + 1.2 * d[0] + b * d[1], 100 + 1.2 * d[1] - b * d[0]];
+      expect(pt[0]).toBeLessThan(36);
+      expect(Math.hypot(pt[0] - 40, pt[1] - 100)).toBeGreaterThan(
+        lumenOf(g, 9).hw,
+      );
+      const [top] = tops(g, [pt]);
+      expect(isLumen(top?.style)).toBe(true);
+    }
+  });
+
+  /**
+   * Host U (hypha 0, w = 10) on x + y = 141 in 4 px steps through J = (38, 103); T (hypha 1,
+   * w = 10) along y = 100 over U at (41, 100); F (hypha 2, w = 4) on x = 38 over T at (38, 100),
+   * budding up from U at J or fusing down into it there, inside T's tube. U's piece 3 ends at J
+   * and crosses nothing.
+   */
+  const mouthUnder = (bud: boolean) => {
+    const nodes: number[][] = [];
+    for (let x = 22; x <= 62; x += 4) nodes.push([x, 141 - x]);
+    for (let x = 0; x <= 80; x += 8) nodes.push([x, 100]);
+    if (bud) for (let y = 99; y >= 63; y -= 4) nodes.push([38, y]);
+    else for (let y = 62; y <= 102; y += 4) nodes.push([38, y]);
+    const segs: number[][] = [];
+    for (let i = 0; i < 10; i++) segs.push([i, i + 1, 0, 10]);
+    for (let i = 11; i < 21; i++) segs.push([i, i + 1, 1, 10]);
+    // a bud starts at J (node 4); a fusion ends there
+    if (bud) segs.push([4, 22, 2, 4]);
+    for (let i = 22; i < (bud ? 31 : 32); i++) segs.push([i, i + 1, 2, 4]);
+    if (!bud) segs.push([32, 4, 2, 4]);
+    // F's piece over T: its first ((38, 103) → (38, 99)), or (38, 98) → (38, 102)
+    const over = bud ? 20 : 29;
+    const g = Object.assign(graph(nodes, segs, [-1, -1, bud ? 3 : -1]), {
+      segCross: [] as number[],
+      crossNext: [-1, -1],
+      crossSeg: [15, over],
+    });
+    g.segCross = g.segA.map(() => -1);
+    if (!bud) {
+      g.segFusion[30] = 0;
+      g.fusionNode.push(4);
+    }
+    // crossing 0: T's piece 15 (40–48) over U's piece 4 (J → (42, 99)), held by T's last piece;
+    // crossing 1: F over T's piece 14, held by F's last piece
+    for (const [o, u, x, holder] of [
+      [15, 4, 41, 19],
+      [over, 14, 38, segs.length - 1],
+    ]) {
+      const c = g.crossOver.length;
+      g.crossOver.push(o);
+      g.crossUnder.push(u);
+      g.crossX.push(x);
+      g.crossY.push(100);
+      g.crossKey.push(c);
+      g.overlayNext.push(-1);
+      g.segOverlay[holder] = c;
+      g.segCross[u] = c;
+    }
+    return g;
+  };
+
+  it("a bridge leaves a tube's wall on a parent or host that lies under it near the mouth", () => {
+    for (const bud of [true, false]) {
+      const g = mouthUnder(bud);
+      // T's lower wall where it lies over U, left of F's tube, inside U's piece 3's lumen
+      const y = 100 + owOf(g, 14) - WALL / 2;
+      const pts = [32.5, 33.5, 34.5, 35.2].map((x) => [x, y]);
+      for (const [x] of pts) expect(toSeg(g, 3, x, y)).toBeLessThan(4);
+      for (const top of tops(g, pts)) expect(isWall(top?.style)).toBe(true);
+      // F's end at J, with no lumen of U there, shows no solid wall cap past J: a bud's start
+      // is flat, a fusion closes like a dead end
+      for (const top of tops(g, [
+        [38, 103.6],
+        [37.4, 103.3],
+      ]))
+        expect(isLumen(top?.style)).toBe(true);
+    }
   });
 
   it('the bridge covers the bottom tube, also after a later split of it', () => {
@@ -2344,6 +3116,7 @@ describe('junctions', () => {
       [-1, -1],
     );
     split.segPos[9] = 40;
+    const bridges: string[] = [];
     for (const [g, under, holder] of [
       [whole, 0, 8],
       [split, 9, 9],
@@ -2355,33 +3128,138 @@ describe('junctions', () => {
       g.crossKey.push(0);
       g.overlayNext.push(-1);
       g.segOverlay[holder] = 0;
-      const r = recorder();
-      drawHyphae(r.ctx, recorder().ctx, g as G, 0, g.segA.length, palette, 1);
-      const top2 = (x: number, y: number) =>
-        r.strokes
-          .filter((k) => k.op === 'source-over' && covers(k, x, y))
-          .slice(-2);
-      const [wall, lumen] = top2(20, 100);
-      expect(isWall(wall.style)).toBe(true);
-      expect(wall.cap).toBe('butt');
-      expect(lumen.style).toBe(lumenOf(g, 3).style);
-      for (const p of lumen.pts) expect(p[1]).toBeCloseTo(100, 9);
-      // the walls: a half-stroke per side and piece (8–16, 16–24, 24–32) over the under tube,
-      // 20 ± its outer half + wall/2
-      const walls = r.strokes.filter(
-        (k) => isWall(k.style) && k.op === 'source-over',
-      );
-      expect(walls).toHaveLength(6);
-      const xs = walls.flatMap((k) => k.pts.map((p) => p[0]));
-      expect(Math.min(...xs)).toBeCloseTo(20 - foot(10), 9);
-      expect(Math.max(...xs)).toBeCloseTo(20 + foot(10), 9);
-      // both borders over the under tube are the over hypha's wall, unbroken
-      const ow = wall.width as number;
+      const ow = owOf(g, 3);
+      const pts = [[20, 100]];
       for (const side of [1, -1])
-        for (const x of [15.5, 20, 24.5]) {
-          const last = top2(x, 100 + side * (ow - 0.3)).at(-1);
-          expect(isWall(last?.style)).toBe(true);
-        }
+        for (const x of [15.5, 20, 24.5])
+          pts.push([x, 100 + side * (ow - 0.3)]);
+      const [lumen, ...walls] = tops(g, pts);
+      expect(lumen?.style).toBe(lumenOf(g, 3).style);
+      for (const w of walls) expect(isWall(w?.style)).toBe(true);
+      // what the holder's bridge draws, and where
+      const k = draw(g, holder).strokes.slice(2);
+      bridges.push(
+        JSON.stringify(
+          k.map((q) => [q.style, q.width, q.cap, q.pts]),
+          (_, v) => (typeof v === 'number' ? Number(v.toFixed(9)) : v),
+        ),
+      );
+    }
+    expect(bridges[0].length).toBeGreaterThan(2);
+    expect(bridges[1]).toBe(bridges[0]);
+  });
+
+  it('a later bridge of a hypha leaves the tube it went under on top', () => {
+    // older tubes A (x = 20) and B (x = 30), w = 10; hypha 2 along y = 100 in 8 px pieces (w = 8)
+    // goes under A, then over B: B's bridge reaches back over A's crossing
+    const nodes = [
+      [20, 60],
+      [20, 140],
+      [30, 60],
+      [30, 140],
+    ];
+    for (let x = 0; x <= 64; x += 8) nodes.push([x, 100]);
+    const top = [];
+    for (let i = 4; i < 12; i++) top.push([i, i + 1, 2, 8]);
+    const g = Object.assign(
+      graph(nodes, [[0, 1, 0, 10], [2, 3, 1, 10], ...top], [-1, -1, -1]),
+      { segCross: [] as number[], crossNext: [-1, -1], crossSeg: [4, 5] },
+    );
+    g.segCross = g.segA.map(() => -1);
+    // crossing 0: A over piece 4 (16–24), held by piece 6; crossing 1: piece 5 (24–32) over B, by 7
+    for (const [o, u, x, holder] of [
+      [0, 4, 20, 6],
+      [5, 1, 30, 7],
+    ]) {
+      const c = g.crossOver.length;
+      g.crossOver.push(o);
+      g.crossUnder.push(u);
+      g.crossX.push(x);
+      g.crossY.push(100);
+      g.crossKey.push(c);
+      g.overlayNext.push(-1);
+      g.segOverlay[holder] = c;
+      g.segCross[u] = c;
+    }
+    const r = recorder();
+    drawHyphae(r.ctx, recorder().ctx, g as G, 0, g.segA.length, palette, 1);
+    // the top stroke's direction: vertical is A or B, horizontal is hypha 2
+    const vertical = (x: number) => {
+      const k = r.strokes
+        .filter((k) => k.op === 'source-over' && covers(k, x, 100))
+        .at(-1);
+      return k?.pts[0][0] === k?.pts.at(-1)?.[0];
+    };
+    expect(vertical(23)).toBe(true);
+    expect(vertical(30)).toBe(false);
+  });
+
+  it('a bridge reaching over a crossing its hypha goes under leaves that tube on top, also after a repaint', () => {
+    // older tubes A (x = 20) and B (x = 34), w = 10; hypha 2 along y = 100 in 8 px pieces (w = 8)
+    // goes under A, then over B: the wall cap and fringe of B's bridge reach back into A
+    const nodes = [
+      [20, 60],
+      [20, 140],
+      [34, 60],
+      [34, 140],
+    ];
+    for (let x = 0; x <= 64; x += 8) nodes.push([x, 100]);
+    const top = [];
+    for (let i = 4; i < 12; i++) top.push([i, i + 1, 2, 8]);
+    const segs = [[0, 1, 0, 10], [2, 3, 1, 10], ...top];
+    const g = Object.assign(graph(nodes, segs, [-1, -1, -1]), {
+      segCross: [] as number[],
+      crossNext: [-1, -1],
+      crossSeg: [4, 6],
+      segDeath: segs.map(() => -1),
+      query: (
+        _x0: number,
+        _y0: number,
+        _x1: number,
+        _y1: number,
+        out: number[],
+      ) => {
+        segs.forEach((_, s) => {
+          out[s] = s;
+        });
+        return segs.length;
+      },
+    });
+    g.segCross = g.segA.map(() => -1);
+    for (const [o, u, x, holder] of [
+      [0, 4, 20, 6],
+      [6, 1, 34, 8],
+    ]) {
+      const c = g.crossOver.length;
+      g.crossOver.push(o);
+      g.crossUnder.push(u);
+      g.crossX.push(x);
+      g.crossY.push(100);
+      g.crossKey.push(c);
+      g.overlayNext.push(-1);
+      g.segOverlay[holder] = c;
+      g.segCross[u] = c;
+    }
+    const gg = g as unknown as G;
+    const pts: number[][] = [];
+    for (let x = 14; x <= 42; x += 0.25)
+      for (const y of [96.5, 100, 103.5]) pts.push([x, y]);
+    const full = ordered();
+    drawHyphae(full.ctx, recorder().ctx, gg, 0, segs.length, palette, 1);
+    // a width repaint of B, its clip clear of A's crossing
+    const inc = ordered();
+    drawHyphae(inc.ctx, recorder().ctx, gg, 0, segs.length, palette, 1);
+    const clip = [34, 60, 34, 140, 9];
+    inc.clear(clip);
+    inc.clipped = clip;
+    repaint(inc.ctx, recorder().ctx, gg, clip, segs.length, palette, 1, []);
+    inc.clipped = undefined;
+    const a = showing(inc, pts);
+    expect(a).toEqual(showing(full, pts));
+    // over A's lumen, A (vertical) shows
+    for (const x of [20, 22.5, 23.5]) {
+      const i = pts.findIndex(([px, py]) => px === x && py === 100);
+      expect(Number(a[i]?.dir)).toBeCloseTo(Math.PI / 2, 6);
     }
   });
 
@@ -2488,7 +3366,12 @@ describe('junctions', () => {
               continue;
             }
             if (e.within && !inClip(e.within, x, y)) continue;
-            if (e.k ? covers(e.k, x, y) : inPoly((e.f as Fill).pts, x, y)) {
+            if (
+              e.k
+                ? covers(e.k, x, y)
+                : inClips((e.f as Fill).clips, x, y) &&
+                  inPoly((e.f as Fill).pts, x, y)
+            ) {
               const p = (e.k ?? (e.f as Fill)).pts;
               const [a, b] = [p[0], p[p.length - 1]];
               tops[i] = {
@@ -2504,85 +3387,155 @@ describe('junctions', () => {
     return tops;
   };
 
-  it('incremental equals full redraw at crossings, also past a fusion split', () => {
-    let moved = 0;
-    let samples = 0;
-    let along = 0;
-    for (const seed of [1, 2, 3, 17]) {
-      const p = { ...base, width: 1200, height: 800, fusion: 1, spread: 0.7 };
-      const g = createGrowth(p, createRandom(seed));
-      const inc = ordered();
-      const band = recorder().ctx;
-      let drawn = 0;
-      for (let i = 0; i < 60 * 300 && !g.done; i++) {
-        g.step(1 / 60);
-        // a width commit's repaint: clear its clip, redraw the segments round it in order
-        for (const h of g.widened) {
-          const clip = wclip(g, h);
-          inc.clear(clip);
-          inc.clipped = clip;
-          for (const s of repainted(g, clip, drawn))
-            drawHyphae(inc.ctx, band, g as G, s, s + 1, palette, 1);
-          inc.clipped = undefined;
+  it.each([0, 1])(
+    'incremental equals full redraw at crossings, also past a fusion split (under %s)',
+    (under) => {
+      let moved = 0;
+      let samples = 0;
+      let along = 0;
+      const big = { width: 1200, height: 800, fusion: 1, spread: 0.7 };
+      // the small ones: a crossing made after a bridge once changed which mouths it opened
+      for (const [seed, more] of [
+        [1, big],
+        [2, big],
+        [3, big],
+        [17, big],
+        [6, {}],
+        [8, {}],
+      ] as const) {
+        const p = { ...base, ...more, under };
+        const g = createGrowth(p, createRandom(seed));
+        const inc = ordered();
+        const band = recorder().ctx;
+        let drawn = 0;
+        for (let i = 0; i < 60 * 300 && !g.done; i++) {
+          g.step(1 / 60);
+          // a width commit's repaint: clear its clip, redraw the segments round it in order
+          for (const h of g.widened) {
+            const clip = wclip(g, h);
+            inc.clear(clip);
+            inc.clipped = clip;
+            for (const s of repainted(g, clip, drawn))
+              drawHyphae(inc.ctx, band, g as G, s, s + 1, palette, 1);
+            inc.clipped = undefined;
+          }
+          g.widened.length = 0;
+          drawHyphae(inc.ctx, band, g as G, drawn, g.segA.length, palette, 1);
+          drawn = g.segA.length;
         }
-        g.widened.length = 0;
-        drawHyphae(inc.ctx, band, g as G, drawn, g.segA.length, palette, 1);
-        drawn = g.segA.length;
-      }
-      const full = ordered();
-      drawHyphae(full.ctx, band, g as G, 0, drawn, palette, 1);
-      const pts: number[][] = [];
-      const dirs: number[] = [];
-      /** Sample indices at crossings whose under tube a later fusion split past them. */
-      const splitAt: number[] = [];
-      for (let c = 0; c < g.crossOver.length; c++) {
-        const o = g.crossOver[c];
-        const hu = g.segHypha[g.crossUnder[c]];
-        for (let q = o + 1; q < g.segA.length; q++) {
-          if (g.segHypha[q] !== hu) continue;
-          const ax = g.nodeX[g.segA[q]];
-          const ay = g.nodeY[g.segA[q]];
-          const ex = g.nodeX[g.segB[q]] - ax;
-          const ey = g.nodeY[g.segB[q]] - ay;
-          const t =
-            ((g.crossX[c] - ax) * ex + (g.crossY[c] - ay) * ey) /
-            (ex * ex + ey * ey);
-          const off =
-            Math.abs((g.crossX[c] - ax) * ey - (g.crossY[c] - ay) * ex) /
-            Math.hypot(ex, ey);
-          if (t >= 0 && t <= 1 && off < 1e-6) {
+        const full = ordered();
+        drawHyphae(full.ctx, band, g as G, 0, drawn, palette, 1);
+        const pts: number[][] = [];
+        const dirs: number[] = [];
+        /** Sample indices at crossings whose under tube a later fusion split past them. */
+        const splitAt: number[] = [];
+        for (let c = 0; c < g.crossOver.length; c++) {
+          const o = g.crossOver[c];
+          const hu = g.segHypha[g.crossUnder[c]];
+          for (let q = o + 1; q < g.segA.length; q++) {
+            // an under crossing's under piece is newer than the over one anyway
+            if (g.segHypha[q] !== hu || g.crossDown[c]) continue;
+            const ax = g.nodeX[g.segA[q]];
+            const ay = g.nodeY[g.segA[q]];
+            const ex = g.nodeX[g.segB[q]] - ax;
+            const ey = g.nodeY[g.segB[q]] - ay;
+            const t =
+              ((g.crossX[c] - ax) * ex + (g.crossY[c] - ay) * ey) /
+              (ex * ex + ey * ey);
+            const off =
+              Math.abs((g.crossX[c] - ax) * ey - (g.crossY[c] - ay) * ex) /
+              Math.hypot(ex, ey);
+            if (t >= 0 && t <= 1 && off < 1e-6) {
+              moved++;
+              splitAt.push(pts.length);
+            }
+          }
+          // an under crossing whose over tube a later fusion split: the over tail is the newer piece
+          if (g.crossDown[c] && o > g.crossUnder[c]) {
             moved++;
             splitAt.push(pts.length);
           }
+          const dx = g.nodeX[g.segB[o]] - g.nodeX[g.segA[o]];
+          const dy = g.nodeY[g.segB[o]] - g.nodeY[g.segA[o]];
+          const l = Math.hypot(dx, dy);
+          // the crossing, and the over hypha's two walls there
+          for (const off of [0, 0.45, -0.45]) {
+            pts.push([
+              g.crossX[c] - (dy / l) * off * g.segWidth[o],
+              g.crossY[c] + (dx / l) * off * g.segWidth[o],
+            ]);
+            dirs.push(Math.atan2(dy, dx));
+          }
         }
-        const dx = g.nodeX[g.segB[o]] - g.nodeX[g.segA[o]];
-        const dy = g.nodeY[g.segB[o]] - g.nodeY[g.segA[o]];
-        const l = Math.hypot(dx, dy);
-        // the crossing, and the over hypha's two walls there
-        for (const off of [0, 0.45, -0.45]) {
-          pts.push([
-            g.crossX[c] - (dy / l) * off * g.segWidth[o],
-            g.crossY[c] + (dx / l) * off * g.segWidth[o],
-          ]);
-          dirs.push(Math.atan2(dy, dx));
+        const a = showing(inc, pts);
+        expect(a).toEqual(showing(full, pts));
+        // junction mouths near a crossing: along each tube at a junction node, out to past the
+        // widest tube's wall there
+        const mouths: number[][] = [];
+        for (let node = 0; node < g.nodeX.length; node++) {
+          const segs = g.nodeSegs[node].filter((q) => !(g.segDeath[q] >= 0));
+          if (new Set(segs.map((q) => g.segHypha[q])).size < 2) continue;
+          const x = g.nodeX[node];
+          const y = g.nodeY[node];
+          if (
+            !g.crossX.some((cx, c) => Math.hypot(cx - x, g.crossY[c] - y) < 60)
+          )
+            continue;
+          const r = Math.max(...segs.map((q) => g.segWidth[q])) / 2 + WALL;
+          for (const q of segs) {
+            const o = g.segA[q] === node ? g.segB[q] : g.segA[q];
+            const l = Math.hypot(g.nodeX[o] - x, g.nodeY[o] - y) || 1;
+            for (let f = 0.5; f <= 2; f += 0.25)
+              mouths.push([
+                x + ((g.nodeX[o] - x) / l) * r * f,
+                y + ((g.nodeY[o] - y) / l) * r * f,
+              ]);
+          }
         }
+        expect(showing(inc, mouths)).toEqual(showing(full, mouths));
+        /** Whether a tube of a hypha other than crossing c's two covers (x, y). */
+        const third = (c: number, x: number, y: number) =>
+          g.segA.some((_, q) => {
+            const hq = g.segHypha[q];
+            if (
+              g.segDeath[q] >= 0 ||
+              hq === g.segHypha[g.crossOver[c]] ||
+              hq === g.segHypha[g.crossUnder[c]]
+            )
+              return false;
+            const ax = g.nodeX[g.segA[q]];
+            const ay = g.nodeY[g.segA[q]];
+            const ex = g.nodeX[g.segB[q]] - ax;
+            const ey = g.nodeY[g.segB[q]] - ay;
+            const t = Math.max(
+              0,
+              Math.min(
+                1,
+                ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey),
+              ),
+            );
+            return (
+              Math.hypot(x - ax - ex * t, y - ay - ey * t) <
+              (g.segWidth[q] / 2) * 1.06 + WALL
+            );
+          });
+        a.forEach((t, i) => {
+          if (third(Math.floor(i / 3), pts[i][0], pts[i][1])) return;
+          samples++;
+          // near a joint the older neighbour's round-capped wall lies on top, as in own drawing
+          if (t && Math.abs(Math.sin(Number(t.dir) - dirs[i])) < 0.05) along++;
+        });
+        // the split's newer tail never covers the bridge
+        for (const i of splitAt)
+          expect(Math.abs(Math.sin(Number(a[i]?.dir) - dirs[i]))).toBeLessThan(
+            1e-4,
+          );
       }
-      const a = showing(inc, pts);
-      expect(a).toEqual(showing(full, pts));
-      a.forEach((t, i) => {
-        samples++;
-        if (t && Math.abs(Math.sin(Number(t.dir) - dirs[i])) < 1e-4) along++;
-      });
-      // the split's newer tail never covers the bridge
-      for (const i of splitAt)
-        expect(Math.abs(Math.sin(Number(a[i]?.dir) - dirs[i]))).toBeLessThan(
-          1e-4,
-        );
-    }
-    expect(moved).toBeGreaterThan(0);
-    // what shows at a crossing is the over hypha (a few lie under a third tube or past a kink)
-    expect(along / samples).toBeGreaterThan(0.9);
-  });
+      expect(moved).toBeGreaterThan(0);
+      // what shows at a crossing, clear of third tubes, is the over hypha (a few lie past a kink)
+      expect(along / samples).toBeGreaterThan(0.95);
+    },
+  );
 
   it('a fusion wall runs to the host centre, behind the host lumen (R2)', () => {
     for (const deg of [40, 70, 90]) {
@@ -2656,8 +3609,8 @@ describe('junctions', () => {
         return 3;
       },
     });
-    // a death clip over the far end of the bridge, (w/2 + 2 wall)/0.15 + wall ≈ 50 px back
-    const clip = [-50, 0, -50, 0, 1];
+    // a death clip over the far end of the bridge, (w/2 + 2 wall + ow · cos)/0.3 + wall ≈ 41 px back
+    const clip = [-40, 0, -40, 0, 1];
     const m = fakeCtx();
     repaint(m.ctx, fakeCtx().ctx, g, clip, 3, palette, 1, []);
     expect(
@@ -2667,6 +3620,166 @@ describe('junctions', () => {
           k.op === 'source-over',
       ),
     ).toBe(true);
+  });
+
+  it("repaint reaches the owner of a bridge through a put-back's widest span", () => {
+    // all tubes 40 wide. Hypha 1 on y = 0 in 10 px pieces, over hypha 0 at x = 0 (c); hypha 2
+    // over hypha 1 at (205, 0) at |sin| 0.3 (d, put back by c's bridge), with hypha 3 budding
+    // from it there: d's span holds its reach floor and a junction lumen; c held by hypha 4
+    const W = 40;
+    const k = Math.asin(0.3);
+    const nodes: number[][] = [];
+    const segs: number[][] = [];
+    const hyphaOf = (pts: number[][], h: number) => {
+      const n0 = nodes.length;
+      nodes.push(...pts);
+      for (let i = 1; i < pts.length; i++)
+        segs.push([n0 + i - 1, n0 + i, h, W]);
+      return n0;
+    };
+    hyphaOf(
+      [
+        [0, -60],
+        [0, 60],
+      ],
+      0,
+    );
+    const h1 = hyphaOf(
+      Array.from({ length: 61 }, (_, i) => [-200 + 10 * i, 0]),
+      1,
+    );
+    const t0 = hyphaOf(
+      Array.from({ length: 41 }, (_, i) => [
+        205 + (i - 20) * 10 * Math.cos(k),
+        (i - 20) * 10 * Math.sin(k),
+      ]),
+      2,
+    );
+    const j0 = nodes.length;
+    nodes.push([205, 30]);
+    segs.push([t0 + 20, j0, 3, W]);
+    hyphaOf(
+      [
+        [-400, 0],
+        [-395, 0],
+      ],
+      4,
+    );
+    const g = graph(nodes, segs, [-1, -1, -1, 2, -1]);
+    const seg = (a: number) => segs.findIndex((s) => s[0] === a);
+    const holder = segs.length - 1;
+    Object.assign(g, {
+      crossOver: [seg(h1 + 20), seg(t0 + 20)],
+      crossUnder: [0, seg(h1 + 40)],
+      crossX: [0, 205],
+      crossY: [0, 0],
+      crossKey: [0, 1],
+      crossSeg: [holder, holder],
+      segCross: segs.map(() => -1),
+      segDeath: segs.map(() => -1),
+      overlayNext: [-1, -1],
+      query: (
+        _x0: number,
+        _y0: number,
+        _x1: number,
+        _y1: number,
+        out: number[],
+      ) => {
+        segs.forEach((_, s) => {
+          out[s] = s;
+        });
+        return segs.length;
+      },
+    });
+    g.segOverlay[holder] = 0;
+    const gg = g as unknown as G;
+    expect(putBackOf(gg, 0, holder, 1)).toEqual([1]);
+    const across = (W / 2) * (1 + WOBBLE) + WALL + 1;
+    const rc = bridgeSpan(gg, 0, WALL) + across;
+    const rd = bridgeSpan(gg, 1, WALL) + across;
+    // a clip d's span reaches, past c's own span and twice 4 w + 18
+    const x = 205 + rd - 1;
+    expect(x).toBeGreaterThan(rc + 2 * (4 * W + 18));
+    const m = fakeCtx();
+    repaint(
+      m.ctx,
+      fakeCtx().ctx,
+      gg,
+      [x, 0, x, 0, 0],
+      segs.length,
+      palette,
+      1,
+      [],
+    );
+    // only the holder's bridges draw walls source-over
+    expect(
+      m.strokes.some(
+        (k) =>
+          palette.wallLevels.includes(k.style as string) &&
+          k.op === 'source-over',
+      ),
+    ).toBe(true);
+  });
+
+  it('bridgeSpan counts a neighbour that only a newer crossing covers', () => {
+    // hypha 1 over hypha 0 at the origin (c); hypha 2, 80 wide, buds from hypha 1 at (20, 0);
+    // hypha 3 goes over hypha 2 at (20, -25) (d), made after c's holder
+    const nodes = [
+      [0, -60],
+      [0, 60],
+      [-100, 0],
+      [-50, 0],
+      [0, 0],
+      [20, 0],
+      [100, 0],
+      [20, -50],
+      [-20, -25],
+      [60, -25],
+    ];
+    const segs = [
+      [0, 1, 0, 10],
+      [2, 3, 1, 10],
+      [3, 4, 1, 10],
+      [4, 5, 1, 10],
+      [5, 6, 1, 10],
+      [5, 7, 2, 80],
+      [8, 9, 3, 10],
+    ];
+    const g = Object.assign(graph(nodes, segs, [-1, -1, 3, -1]), {
+      crossOver: [2, 6],
+      crossUnder: [0, 5],
+      crossX: [0, 20],
+      crossY: [0, -25],
+      crossKey: [0, 1],
+      crossSeg: [3, 6],
+      segCross: segs.map(() => -1),
+      segDeath: segs.map(() => -1),
+      overlayNext: [-1, -1],
+      query: (
+        _x0: number,
+        _y0: number,
+        _x1: number,
+        _y1: number,
+        out: number[],
+      ) => {
+        segs.forEach((_, s) => {
+          out[s] = s;
+        });
+        return segs.length;
+      },
+    });
+    g.segOverlay[3] = 0;
+    g.segOverlay[6] = 1;
+    const gg = g as unknown as G;
+    drawHyphae(recorder().ctx, recorder().ctx, gg, 0, segs.length, palette, 1);
+    const withD = bridgeSpan(gg, 0, WALL);
+    // without d no crossing covers the neighbour
+    Object.assign(g, { crossOver: [2], crossUnder: [0], crossSeg: [3] });
+    g.segOverlay[6] = -1;
+    drawHyphae(recorder().ctx, recorder().ctx, gg, 0, segs.length, palette, 1);
+    const alone = bridgeSpan(gg, 0, WALL);
+    expect(alone).toBeGreaterThan(40);
+    expect(withD).toBe(alone);
   });
 });
 
@@ -2870,13 +3983,14 @@ describe('death', () => {
     expect(expected).toContain(parent);
     const r = recorder();
     repaint(r.m, r.b, g, clip, limit, palette, 1, []);
-    expect(r.log.filter((l) => l === 'm.clip()')).toHaveLength(1);
-    expect(r.log.filter((l) => l === 'b.clip()')).toHaveLength(1);
+    const start = r.log.findIndex((l) => l.startsWith('b.clearRect')) + 1;
+    // the repaint's own clips; bridges in the body clip too
+    const head = r.log.slice(0, start);
+    expect(head.filter((l) => l === 'm.clip()')).toHaveLength(1);
+    expect(head.filter((l) => l === 'b.clip()')).toHaveLength(1);
     expect(r.log.filter((l) => l.startsWith('m.clearRect'))).toHaveLength(1);
     expect(r.log.filter((l) => l.startsWith('b.clearRect'))).toHaveLength(1);
-    const body = r.log.slice(
-      r.log.findIndex((l) => l.startsWith('b.clearRect')) + 1,
-    );
+    const body = r.log.slice(start);
     expect(body.slice(-2)).toEqual(['m.restore()', 'b.restore()']);
     const want = recorder();
     drawSegs(want.m, want.b, g, expected, expected.length, palette, 1);
@@ -3104,7 +4218,7 @@ describe('thickening', () => {
     expect(shrinks.slice(0, 3)).toEqual([]);
   });
 
-  it("repaint's reach bounds hold: own drawing within 3 w + 14 of the box, bridges within 4 w + 18 of the crossing", () => {
+  it("repaint's reach bounds hold: own drawing within 3 w + 14 of the box, bridges within 4 w + 18 of the crossing or one it puts back", () => {
     for (const seed of [1, 2]) {
       const g = run({ ...base, width: 1200, height: 800, fusion: 1 }, seed);
       const mw = Math.max(...g.segWidth);
@@ -3115,7 +4229,8 @@ describe('thickening', () => {
         const ys = [g.nodeY[g.segA[s]], g.nodeY[g.segB[s]]];
         // the bridges: every main stroke after the segment's own wall and lumen
         const cs: number[] = [];
-        for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c]) cs.push(c);
+        for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c])
+          cs.push(c, ...putBackOf(g, c, s, 1));
         let strokes = 0;
         for (const op of ops(g, s)) {
           const over = op.key.startsWith('m.stroke') && ++strokes > 2;

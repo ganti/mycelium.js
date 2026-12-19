@@ -20,6 +20,7 @@ import {
   type GateChar,
   type Range,
 } from './characters';
+import { EVERY_MAX } from './model';
 
 export interface FitRow {
   output: CvKey | GateKey;
@@ -349,7 +350,7 @@ function tryBeats(
   let every = 0;
   for (const x of bars) {
     if (x < b0 || x > b1) continue;
-    const e = Math.min(128, Math.max(1, Math.round(4 * x)));
+    const e = Math.min(EVERY_MAX, Math.max(1, Math.round(4 * x)));
     if (outside(rate(e), g.perMin) > 0) continue;
     if (!every || Math.abs(rate(e) - mid) < Math.abs(rate(every) - mid))
       every = e;

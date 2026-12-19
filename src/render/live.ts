@@ -3,7 +3,15 @@ import { NUCLEUS_VARIANTS, type Palette } from '../options';
 import type { Growth } from '../sim/growth';
 import { HITS, type Hits, type Modulation } from '../sim/modulation';
 import { lateralRoom, type Transport } from '../sim/transport';
-import { glow, ofHypha, WALL, WOBBLE } from './hyphae';
+import {
+  glow,
+  overBand,
+  overCovers,
+  overFrame,
+  overNear,
+  WALL,
+  WOBBLE,
+} from './hyphae';
 import { GLOW_LEVELS, type Sprites } from './sprites';
 
 const ASPECT = 3.8 / 5.4; // nucleus short axis / long axis
@@ -36,6 +44,109 @@ const pulseFb = new Float64Array(HITS);
 const flashFbKind = new Int32Array(HITS);
 const flashFbKey = new Float64Array(HITS);
 const fbHash = new Float64Array(HITS);
+// The end nodes of every segment that runs under a crossing, hashed into cells as wide as a
+// nucleus's clip reach: a nucleus walks its hypha for bridge clips only when one of its own
+// hypha's nodes sits in the 3 × 3 cells around it. Exact: the walk acts only on such segments.
+const CELLS = 4096; // hash buckets (a power of 2); collisions only cost a closer look
+const cellHead = new Int32Array(CELLS);
+let nodeNext = new Int32Array(512); // grows with the crossings, never per frame
+let nodeAt = new Int32Array(512); // the node
+let nodeHy = new Int32Array(512); // its hypha
+let nodeSeg = new Int32Array(512); // the segment under the crossing
+let segStamp = new Int32Array(1024); // the nucleus stamp that last clipped a segment
+let held = new Uint8Array(64); // per crossing: 1 if a living segment holds its bridge
+const stamp = { n: 0 };
+const grid = { cell: 1 }; // object field, not a closure let: a double in a closure slot allocates
+// keyed by the hypha too: a lookup meets its own hypha's nodes, rarely another's
+const cellOf = (cx: number, cy: number, h: number) =>
+  (Math.imul(cx, 73856093) ^ Math.imul(cy, 19349663) ^ Math.imul(h, 83492791)) &
+  (CELLS - 1);
+
+function maxSize(tr: Transport): number {
+  let m = 0;
+  for (let i = 0; i < tr.count; i++) m = Math.max(m, tr.size[i]);
+  return m;
+}
+
+/** Fills the grid with the end nodes of the segments under a crossing, in cells of `cell`. */
+function underGrid(g: Growth, cell: number): void {
+  grid.cell = cell || 1;
+  cellHead.fill(-1);
+  const nc = g.crossUnder.length;
+  if (nodeNext.length < 2 * nc) {
+    nodeNext = new Int32Array(4 * nc);
+    nodeAt = new Int32Array(4 * nc);
+    nodeHy = new Int32Array(4 * nc);
+    nodeSeg = new Int32Array(4 * nc);
+  }
+  if (segStamp.length < g.segA.length) {
+    segStamp = new Int32Array(2 * g.segA.length);
+    stamp.n = 0;
+  }
+  for (let c = 0; c < nc; c++) {
+    const u = g.crossUnder[c];
+    for (let e = 0; e < 2; e++) {
+      const j = 2 * c + e;
+      const n = e ? g.segB[u] : g.segA[u];
+      const b = cellOf(
+        Math.floor(g.nodeX[n] / grid.cell),
+        Math.floor(g.nodeY[n] / grid.cell),
+        g.segHypha[u],
+      );
+      nodeAt[j] = n;
+      nodeHy[j] = g.segHypha[u];
+      nodeSeg[j] = u;
+      nodeNext[j] = cellHead[b];
+      cellHead[b] = j;
+    }
+  }
+}
+
+/**
+ * clipUnder on every other segment of hypha h that runs under a crossing and has an end node
+ * within lim (≤ the cell) of (x, y), once each: the pieces of its hypha within reach.
+ */
+function clipNear(
+  ctx: CanvasRenderingContext2D,
+  g: Growth,
+  s: number,
+  x: number,
+  y: number,
+  r: number,
+  scale: number,
+  k: number,
+  ex: number,
+  ey: number,
+  lim: number,
+): void {
+  const h = g.segHypha[s];
+  if (++stamp.n === 2 ** 30) {
+    segStamp.fill(0);
+    stamp.n = 1;
+  }
+  segStamp[s] = stamp.n; // its own segment is clipped already
+  const cx = Math.floor(x / grid.cell);
+  const cy = Math.floor(y / grid.cell);
+  for (let a = -1; a <= 1; a++)
+    for (let b = -1; b <= 1; b++)
+      for (
+        let j = cellHead[cellOf(cx + a, cy + b, h)];
+        j >= 0;
+        j = nodeNext[j]
+      ) {
+        const u = nodeSeg[j];
+        const n = nodeAt[j];
+        if (
+          nodeHy[j] !== h ||
+          segStamp[u] === stamp.n ||
+          Math.hypot(g.nodeX[n] - x, g.nodeY[n] - y) > lim
+        )
+          continue;
+        segStamp[u] = stamp.n;
+        clipUnder(ctx, g, u, x, y, r, scale, k, ex, ey, lim);
+        if (hidden.n) return;
+      }
+}
 
 /** How strongly nucleus `uid` takes the glow, swell and pulse: 0.8–1 for 80 %, the rest 0.4–0.7. */
 export function sensitivity(uid: number): number {
@@ -79,18 +190,26 @@ export function drawLive(
   if (tr.count > 0)
     for (let s = 0; s < g.segWidth.length; s++)
       mw = Math.max(mw, g.segWidth[s]);
-  // the longest footprint along an under tube: (w/2)/sin, sin at least 0.15
-  const far = mw / 0.3;
   const wallW = WALL * sprites.scale;
+  // the farthest an over band reaches from its crossing: the longest walk (bridgeReach at
+  // |sin| 0.3), the widest outer half and the band's pad
+  const far =
+    ((1 + WOBBLE) * mw + 2 * wallW) / 0.3 +
+    wallW +
+    ((1 + WOBBLE) / 2) * mw +
+    overFrame(k);
   const dw = width * pr; // the canvas in device px, where sx and sy are
   const dh = height * pr;
+  if (tr.count > 0) {
+    underGrid(g, far + REACH * sprites.radius * maxSize(tr));
+    heldBy(g);
+  }
 
   for (let i = 0; i < tr.count; i++) {
     const sg = tr.seg[i];
     // out of focus (|z| → 1) is dimmer
     const a = 0.75 + 0.25 * (1 - Math.abs(tr.z[i]));
-    // hidden under a bridge: clipped out of the over tubes on the segments within any footprint's reach
-    // shortcut: the over tube is taken as straight across a footprint; upgrade if bends show seams
+    // hidden under a bridge: clipped out of the over tubes of the crossings within reach
     const x = tr.x[i] + tr.ox[i];
     const y = tr.y[i] + tr.oy[i];
     const r = REACH * sprites.radius * tr.size[i];
@@ -99,10 +218,6 @@ export function drawLive(
     const sy = y * k + ey;
     const rk = r * k;
     if (sx < -rk || sy < -rk || sx > dw + rk || sy > dh + rk) continue;
-    clips = 0;
-    clipUnder(ctx, g, sg, x, y, r, wallW, k, ex, ey);
-    sideClip(ctx, g, sg, 1, x, y, r, wallW, k, ex, ey, far + r);
-    sideClip(ctx, g, sg, 0, x, y, r, wallW, k, ex, ey, far + r);
     const key = g.hyphaKey[g.segHypha[sg]];
     let pulse = 0;
     const dying = g.hyphaDeath?.[g.segHypha[sg]] >= 0;
@@ -112,21 +227,25 @@ export function drawLive(
         (picked(ps, j, key, 0) || pulseFb[j] === key)
       )
         pulse = ps.env[j];
-    drawNucleus(
-      ctx,
-      g,
-      tr,
-      sprites,
-      i,
-      k,
-      ex,
-      ey,
-      a * tr.fade[i],
-      glowCv,
-      swell,
-      pulse,
-      speed,
-    );
+    nucleusBox(g, tr, sprites, i, swell, pulse, speed);
+    clips = 0;
+    hidden.n = 0;
+    clipUnder(ctx, g, sg, x, y, r, sprites.scale, k, ex, ey, far + r);
+    if (!hidden.n)
+      clipNear(ctx, g, sg, x, y, r, sprites.scale, k, ex, ey, far + r);
+    if (!hidden.n)
+      drawNucleus(
+        ctx,
+        tr,
+        sprites,
+        i,
+        k,
+        ex,
+        ey,
+        a * tr.fade[i],
+        glowCv,
+        pulse,
+      );
     if (clips) ctx.restore();
   }
   ctx.setTransform(k, 0, 0, k, ex, ey);
@@ -365,40 +484,28 @@ function incoming(g: Growth, node: number, h: number): number {
   return -1;
 }
 
-/**
- * clipUnder over the pieces of s's hypha before (end 1) or after (end 0) it, while the joint
- * between them lies within `lim` of (x, y).
- */
-function sideClip(
-  ctx: CanvasRenderingContext2D,
-  g: Growth,
-  s: number,
-  end: number,
-  x: number,
-  y: number,
-  r: number,
-  wall: number,
-  k: number,
-  ex: number,
-  ey: number,
-  lim: number,
-): void {
-  const h = g.segHypha[s];
-  for (;;) {
-    const n = end ? g.segA[s] : g.segB[s];
-    if (Math.hypot(g.nodeX[n] - x, g.nodeY[n] - y) > lim) return;
-    s = ofHypha(g, n, h, end);
-    if (s < 0) return;
-    clipUnder(ctx, g, s, x, y, r, wall, k, ex, ey);
-  }
-}
-
 // clips on the nucleus being drawn; its first clip saves the context
 let clips = 0;
+// 1 once a band covers the whole nucleus being drawn: it is not drawn
+const hidden = { n: 0 };
 
 /**
- * Clips the nucleus at (x, y), reaching r, out of each tube crossing over segment s within its
- * reach: the over tube's outer band (widest wobble) where it overlaps s's tube, in device px.
+ * Marks in `held` the crossings in a segment's overlay chain; a dying one's too, as a nucleus
+ * still on a dying under tube lies below the living over tube.
+ */
+function heldBy(g: Growth): void {
+  const nc = g.crossOver.length;
+  if (held.length < nc) held = new Uint8Array(2 * nc);
+  else held.fill(0, 0, nc);
+  for (let s = 0; s < g.segA.length; s++)
+    for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c]) held[c] = 1;
+}
+
+/**
+ * Clips the nucleus at (x, y), reaching r, out of the over tube of each crossing over segment s
+ * whose band reaches it, in device px: an under crossing only once its bridge is drawn (held),
+ * an over one at once, as the grower's lumen already lies on top. `far`: the farthest a band
+ * reaches from its crossing, + r.
  */
 function clipUnder(
   ctx: CanvasRenderingContext2D,
@@ -407,70 +514,50 @@ function clipUnder(
   x: number,
   y: number,
   r: number,
-  wall: number,
+  scale: number,
   k: number,
   ex: number,
   ey: number,
+  far: number,
 ): void {
-  if (g.segCross[s] < 0) return;
-  const sl = g.segLen[s] || 1;
-  const ux = (g.nodeX[g.segB[s]] - g.nodeX[g.segA[s]]) / sl;
-  const uy = (g.nodeY[g.segB[s]] - g.nodeY[g.segA[s]]) / sl;
-  // the under tube's widest outer half; with the wall, as the bridge reads it
-  const uw = (g.segWidth[s] / 2) * (1 + WOBBLE) + wall;
   for (let c = g.segCross[s]; c >= 0; c = g.crossNext[c]) {
-    const o = g.crossOver[c];
-    const ol = g.segLen[o] || 1;
-    const vx = (g.nodeX[g.segB[o]] - g.nodeX[g.segA[o]]) / ol;
-    const vy = (g.nodeY[g.segB[o]] - g.nodeY[g.segA[o]]) / ol;
-    const dx = x - g.crossX[c];
-    const dy = y - g.crossY[c];
-    const ow = (g.segWidth[o] / 2) * (1 + WOBBLE);
-    // the span along the over tube where the two tubes overlap
-    const sin = Math.max(0.15, Math.abs(ux * vy - uy * vx));
-    const len = (uw + ow * Math.abs(ux * vx + uy * vy)) / sin;
     if (
-      Math.abs(dx * vy - dy * vx) > ow + r ||
-      Math.abs(dx * vx + dy * vy) > len + r
+      (!held[c] && g.crossDown?.[c]) ||
+      Math.hypot(x - g.crossX[c], y - g.crossY[c]) > far
     )
       continue;
-    if (clips++ === 0) {
-      ctx.save();
-      ctx.resetTransform();
+    const m = overNear(g, c, scale, x, y, r);
+    if (m && overCovers(g, c, corners)) {
+      hidden.n = 1;
+      return;
     }
-    // the nucleus's box minus the band (even-odd)
-    ctx.beginPath();
-    ctx.rect((x - r) * k + ex, (y - r) * k + ey, 2 * r * k, 2 * r * k);
-    for (let j = 0; j < 4; j++) {
-      const t = j === 1 || j === 2 ? len : -len;
-      const n = j < 2 ? ow : -ow;
-      const px = (g.crossX[c] + vx * t - vy * n) * k + ex;
-      const py = (g.crossY[c] + vy * t + vx * n) * k + ey;
-      if (j) ctx.lineTo(px, py);
-      else ctx.moveTo(px, py);
+    // the nucleus's box minus the band (even-odd); capsules one by one, as their overlaps would cancel
+    for (let i = 0; i < m; i++) {
+      if (clips++ === 0) {
+        ctx.save();
+        ctx.resetTransform();
+      }
+      ctx.beginPath();
+      ctx.rect((x - r) * k + ex, (y - r) * k + ey, 2 * r * k, 2 * r * k);
+      overBand(ctx, g, c, scale, k, ex, ey, i);
+      ctx.clip('evenodd');
     }
-    ctx.closePath();
-    ctx.clip('evenodd');
   }
 }
 
+// the box nucleusBox measured last, and its corners in world px
+const nb = { long: 0, short: 0, c: 1, sn: 0, gl: 0, sens: 0 };
+const corners = new Float64Array(8);
+
 /**
- * Draws nucleus i at alpha a0 and glow min(1, burst glow + s·(glow CV + pulse)): a cross-fade
- * of the two nearest baked glow levels in one box, so integer levels match the single baked draw
- * under 'lighter'.
- * The box: size, squish, swell, stretch, wobble, focus, angle and the tube cap.
+ * Measures nucleus i's drawn box into `nb` and `corners`: size, squish, swell, stretch, wobble,
+ * focus, angle and the tube cap.
  */
-function drawNucleus(
-  ctx: CanvasRenderingContext2D,
+function nucleusBox(
   g: Growth,
   tr: Transport,
   sprites: Sprites,
   i: number,
-  k: number,
-  ex: number,
-  ey: number,
-  a0: number,
-  glowCv: number,
   swell: number,
   pulse: number,
   speed: number,
@@ -512,6 +599,40 @@ function drawNucleus(
   const an = tr.angle[i] + wob;
   const c = Math.cos(an);
   const sn = Math.sin(an);
+  nb.long = long;
+  nb.short = short;
+  nb.c = c;
+  nb.sn = sn;
+  nb.gl = gl;
+  nb.sens = sens;
+  const x = tr.x[i] + tr.ox[i];
+  const y = tr.y[i] + tr.oy[i];
+  for (let j = 0; j < 4; j++) {
+    const u = (j & 1 ? long : -long) / 2;
+    const v = (j & 2 ? short : -short) / 2;
+    corners[2 * j] = x + c * u - sn * v;
+    corners[2 * j + 1] = y + sn * u + c * v;
+  }
+}
+
+/**
+ * Draws nucleus i in the box nucleusBox measured, at alpha a0 and glow min(1, burst glow +
+ * s·(glow CV + pulse)): a cross-fade of the two nearest baked glow levels in one box, so integer
+ * levels match the single baked draw under 'lighter'.
+ */
+function drawNucleus(
+  ctx: CanvasRenderingContext2D,
+  tr: Transport,
+  sprites: Sprites,
+  i: number,
+  k: number,
+  ex: number,
+  ey: number,
+  a0: number,
+  glowCv: number,
+  pulse: number,
+): void {
+  const { long, short, c, sn, gl, sens } = nb;
   ctx.setTransform(
     c * k,
     sn * k,

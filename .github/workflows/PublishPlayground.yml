@@ -1,4 +1,4 @@
-name: Pages
+name: Publish Playground
 on:
   push:
     branches: [main]

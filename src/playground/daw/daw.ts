@@ -7,6 +7,7 @@ import type {
 } from '../../audio/index';
 import { trackTags } from '../covers';
 import { fallbackCover } from '../id3';
+import { type ICONS, icon } from '../panel';
 import {
   fmtHz,
   type Ropes,
@@ -28,7 +29,7 @@ import {
   type Sig,
   sigOf,
 } from './model';
-import { createOutputs, evenRows, padJack } from './outputs';
+import { createOutputs, padJack } from './outputs';
 import { TV_BACK } from './tvback';
 
 type Track = { name: string; url: string };
@@ -41,6 +42,8 @@ export interface DawDeps {
   pickTrack(t: Track | File): void;
   onBack(): void;
   onReady(): void;
+  /** The sidebar's Random: a new seed, theme, background and shape. */
+  random(): void;
 }
 export interface DawTrack {
   title: string;
@@ -138,9 +141,10 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   const scrub = q<HTMLCanvasElement>('.scrub');
   const outsEl = q('.outputs');
   const outs = createOutputs(outsEl, { jump: (out) => jumpTo(out) });
+  const svg = (n: keyof typeof ICONS) => icon(n).outerHTML;
   outsEl.insertAdjacentHTML(
     'beforeend',
-    `<div class="pv dock"><div class="bar"><button tabindex="-1" class="pvgrow" title="Make the preview big">big</button><button tabindex="-1" class="pvfloat" title="Float the preview">float</button><button tabindex="-1" class="pvdock" title="Dock the preview in the top bar" hidden>dock</button><button tabindex="-1" class="pvback" title="Back to the mycelium (Esc)">Back to Mycelium</button></div><div class="stage"></div></div><div class="tvback">${TV_BACK}</div>`,
+    `<div class="pv dock"><div class="bar"><button tabindex="-1" class="pvrand" title="Surprise me: a new seed, theme, background and shape" aria-label="Random mycelium">${svg('die')}<span>Random mycelium</span></button><span class="pvkeys"><button tabindex="-1" class="pvgrow" title="Make the preview taller">${svg('taller')}</button><button tabindex="-1" class="pvfloat" title="Float the preview">${svg('float')}</button><button tabindex="-1" class="pvdock" title="Dock the preview in the top bar" hidden>${svg('dock')}</button><button tabindex="-1" class="pvback" title="Back to the mycelium (Esc)" aria-label="Back to mycelium"><span class="lbl">Back to mycelium <kbd>Esc</kbd></span>${svg('full')}</button></span></div><div class="stage"></div></div><div class="tvback">${TV_BACK}</div>`,
   );
   const pv = q('.pv');
   const tv = q('.tvback');
@@ -160,7 +164,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     if (pv.style.left)
       place(parseFloat(pv.style.left), parseFloat(pv.style.top));
   };
-  // capped so the sticky top bar leaves the lanes at least 40% of a short window, never below the small strip so big rows are never wider
+  // capped so the sticky top bar leaves the lanes at least 40% of a short window, never below the small strip, so big is never shorter than small
   const bigH = () =>
     Math.max(SMALL, Math.min(2 * base, 0.6 * innerHeight - 40));
   const sizeDock = () => {
@@ -169,10 +173,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     const bus = q('.obus');
     if (pv.classList.contains('dock')) pv.style.height = tall ? `${h}px` : '';
     app.classList.toggle('pvbig', tall);
-    const { r, rh } = evenRows(h);
     bus.style.setProperty('--bus', `${h}px`);
-    bus.style.setProperty('--rh', `${rh}px`);
-    bus.style.setProperty('--rows', String(r));
     outs.measure();
     paintScrub();
   };
@@ -181,7 +182,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     pv.classList.toggle('dock', on);
     pv.classList.toggle('float', !on);
     for (const b of pv.querySelectorAll<HTMLElement>(
-      '.bar button:not(.pvback)',
+      '.bar button:not(.pvback, .pvrand)',
     ))
       b.hidden = b.matches('.pvgrow, .pvfloat') !== on;
     if (on) {
@@ -198,7 +199,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   };
   let userFloat = false;
   // without room beside the strip the preview floats until the room is back; happy-dom has no layout, so 0 counts as room
-  // floating measures the small rows, never narrower than the big ones it docks into, so it cannot flip back and forth
+  // floating measures the small strip, never narrower than the big one it docks into, so it cannot flip back and forth
   const fitDock = () => {
     const bus = q('.obus');
     const o = outsEl.getBoundingClientRect();
@@ -230,11 +231,13 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     dock(true);
   };
   q('.pvback').onclick = () => deps.onBack();
+  previewSlot.ondblclick = () => deps.onBack();
+  q('.pvrand').onclick = () => deps.random();
   growBtn.onclick = () => {
     if (!big) base = pv.getBoundingClientRect().height;
     big = !big;
-    growBtn.textContent = big ? 'small' : 'big';
-    growBtn.title = `Make the preview ${growBtn.textContent}`;
+    growBtn.title = `Make the preview ${big ? 'shorter' : 'taller'}`;
+    growBtn.replaceChildren(icon(big ? 'shorter' : 'taller'));
     sizeDock();
   };
   pv.addEventListener('pointerdown', (e) => {
@@ -795,16 +798,20 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     else audio.pause();
   };
   playBtn.onclick = toggle;
+  // emptied fires on a track swap with no pause event, so the key reads paused instead of trusting the event
+  const playKey = () => {
+    playBtn.textContent = audio.paused ? '▶' : '❚❚';
+    playBtn.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+  };
   audio.addEventListener('play', () => {
-    playBtn.textContent = '❚❚';
-    playBtn.setAttribute('aria-label', 'Pause');
+    playKey();
     if (!root.hidden) startTick();
   });
   audio.addEventListener('pause', () => {
-    playBtn.textContent = '▶';
-    playBtn.setAttribute('aria-label', 'Play');
+    playKey();
     if (!root.hidden) drawOver();
   });
+  audio.addEventListener('emptied', playKey);
   // a seek, or time that moved while the DAW was hidden, brings the playhead back into view
   const follow = () => {
     const t = head();
@@ -1185,7 +1192,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
         .filter((l) => /^https?:\/\//.test(l.url))
         .map(({ url, label }) => {
           const [n, c] = linkName(url);
-          return `<a class="${c}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${esc(label || n)} ↗</a>`;
+          return `<a class="${c}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${esc(label || n)}</a>`;
         })
         .join('');
     },

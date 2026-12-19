@@ -5,11 +5,16 @@
   "keywords": [
     "mycelium",
     "fungi",
-    "canvas",
+    "hyphae",
     "generative-art",
+    "creative-coding",
+    "canvas",
     "animation",
+    "background",
     "audio-reactive",
-    "music-visualizer"
+    "music-visualizer",
+    "web-audio",
+    "zero-dependency"
   ],
   "author": "ganti (https://github.com/ganti)",
   "homepage": "https://ganti.github.io/mycelium.js/",
@@ -31,15 +36,13 @@
     }
   },
   "types": "./dist/index.d.ts",
-  "unpkg": "./dist/mycelium.iife.js",
-  "jsdelivr": "./dist/mycelium.iife.js",
   "files": [
     "dist"
   ],
   "sideEffects": false,
   "scripts": {
     "dev": "vite -c vite.pages.config.ts --open",
-    "build": "vite build && vite build -c vite.iife.config.ts && tsc -p tsconfig.build.json",
+    "build": "vite build && tsc -p tsconfig.build.json",
     "build:playground": "vite build && vite build -c vite.pages.config.ts && rolldown dist/mycelium.js -m -o playground/mycelium.js && rolldown dist/audio.js -m -o playground/audio.js",
     "test": "vitest run",
     "check": "biome check . && tsc --noEmit",
@@ -48,7 +51,7 @@
     "check:size": "node scripts/check-size.js",
     "prepack": "npm run build",
     "prepublishOnly": "npm run check && npm test && npm run build && npm run check:size && npm run check:package",
-    "release": "gh workflow run publish.yml --ref main"
+    "release": "gh workflow run PublishNPM.yml --ref main"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
