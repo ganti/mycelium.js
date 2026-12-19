@@ -274,7 +274,3 @@ npm run check:package  # publint + are-the-types-wrong (needs a build)
 ```
 
 `npm run dev` runs the playground locally: Simple, Advanced and Expert tabs with help on every setting, color themes, zoom on the picture, and the music editor that maps parts of a song to the mycelium (press D). Every setting lives in the URL, so a copied link shows the same mycelium. It is not part of the npm package.
-
-## License
-
-MIT
