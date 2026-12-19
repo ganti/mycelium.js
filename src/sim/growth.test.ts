@@ -215,7 +215,7 @@ describe('growth', () => {
   });
 
   it('an over crossing waits for the hypha it crossed before its bridge is held', () => {
-    // shapes on develop before the holder rule changed: [segments, nodes, hash]
+    // shapes the holder rule must keep: [segments, nodes, hash]
     const shapes = [
       [4593, 4579, -1496567489],
       [5185, 5172, 1116312816],
