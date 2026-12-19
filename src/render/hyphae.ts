@@ -686,7 +686,14 @@ export function band(
   ex = 0,
   ey = 0,
 ): void {
-  for (let i = 1; i < n; i++) {
+  if (sharp(runs, 0, n))
+    for (let j = 0; j < n; j++) contour(ctx, runs, j, j + 1, g, pad, k, ex, ey);
+  else contour(ctx, runs, 0, n, g, pad, k, ex, ey);
+}
+
+/** Whether runs [i0, i1) turn past 30° at a joint. */
+function sharp(runs: Float64Array, i0: number, i1: number): boolean {
+  for (let i = i0 + 1; i < i1; i++) {
     const a = RUN * (i - 1);
     const b = RUN * i;
     const dx0 = runs[a + 2] - runs[a];
@@ -696,13 +703,186 @@ export function band(
     if (
       dx0 * dx1 + dy0 * dy1 <
       COS30 * Math.hypot(dx0, dy0) * Math.hypot(dx1, dy1)
-    ) {
-      for (let j = 0; j < n; j++)
-        contour(ctx, runs, j, j + 1, g, pad, k, ex, ey);
-      return;
-    }
+    )
+      return true;
   }
-  contour(ctx, runs, 0, n, g, pad, k, ex, ey);
+  return false;
+}
+
+// per crossing, its over walk for the nucleus clips, walked once per drawLive call: the call
+// stamp it was walked in, where its runs start in `ovRuns` (in runs), their count, and its
+// contour count (1, or one capsule per run past a 30° turn); grown by doubling
+let ovStamp = new Int32Array(64);
+let ovAt = new Int32Array(64);
+let ovN = new Int32Array(64);
+let ovM = new Int32Array(64);
+let ovRuns = new Float64Array(RUN * 256);
+// tol: how far, in px, a merged run may leave the walk (the band is that much wider)
+const ov = { stamp: 0, used: 0, tol: 0 };
+
+/**
+ * Starts a drawLive call at device scale k: the over walks of the last one are stale. Its
+ * walks merge runs within a quarter device px of a line, since each band point costs a path
+ * call per clipped nucleus.
+ */
+export function overFrame(k: number): void {
+  ov.stamp++;
+  ov.used = 0;
+  ov.tol = 0.25 / k;
+}
+
+/** Walks crossing c's over hypha within its bridge reach, once per overFrame. */
+function overWalk(g: Growth, c: number, scale: number): void {
+  const nc = g.crossOver.length;
+  if (ovStamp.length < nc) {
+    ovStamp = new Int32Array(2 * nc);
+    ovAt = new Int32Array(2 * nc);
+    ovN = new Int32Array(2 * nc);
+    ovM = new Int32Array(2 * nc);
+  }
+  if (ovStamp[c] === ov.stamp) return;
+  // outside any bridge draw, so the bridge's walk scratch is free
+  const n = walkTube(
+    g,
+    g.crossOver[c],
+    g.crossX[c],
+    g.crossY[c],
+    g.segA.length,
+    bridgeReach(g, c, WALL * scale),
+  );
+  if (RUN * (ov.used + n) > ovRuns.length) {
+    const r = new Float64Array(
+      2 * Math.max(ovRuns.length, RUN * (ov.used + n)),
+    );
+    r.set(ovRuns);
+    ovRuns = r;
+  }
+  const at = ov.used;
+  let m = 0;
+  for (let i = 0; i < n; ) {
+    // the merged run: from run i's start to run j's end, in its widest piece's width, which
+    // is within tol of the others'
+    let j = i;
+    let own = runs[RUN * i + 4];
+    let lo = outerHalf(g, own);
+    let hi = lo;
+    while (j + 1 < n && straight(i, j + 1)) {
+      const h = outerHalf(g, runs[RUN * (j + 1) + 4]);
+      if (Math.max(hi, h) - Math.min(lo, h) > ov.tol) break;
+      if (h > hi) own = runs[RUN * (j + 1) + 4];
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+      j++;
+    }
+    const o = RUN * (at + m++);
+    ovRuns[o] = runs[RUN * i];
+    ovRuns[o + 1] = runs[RUN * i + 1];
+    ovRuns[o + 2] = runs[RUN * j + 2];
+    ovRuns[o + 3] = runs[RUN * j + 3];
+    ovRuns[o + 4] = own;
+    ovRuns[o + 5] = runs[RUN * i + 5];
+    ovRuns[o + 6] = runs[RUN * j + 6];
+    i = j + 1;
+  }
+  ovStamp[c] = ov.stamp;
+  ovAt[c] = at;
+  ovN[c] = m;
+  ovM[c] = sharp(ovRuns, at, at + m) ? m : 1;
+  ov.used += m;
+}
+
+/** Whether the joints of runs [i, j] lie within ov.tol of the line from i's start to j's end. */
+function straight(i: number, j: number): boolean {
+  const ax = runs[RUN * i];
+  const ay = runs[RUN * i + 1];
+  const dx = runs[RUN * j + 2] - ax;
+  const dy = runs[RUN * j + 3] - ay;
+  const l = Math.hypot(dx, dy) || 1;
+  for (let q = i; q < j; q++)
+    if (
+      Math.abs((runs[RUN * q + 2] - ax) * dy - (runs[RUN * q + 3] - ay) * dx) >
+      ov.tol * l
+    )
+      return false;
+  return true;
+}
+
+/**
+ * The number of contours of crossing c's over band (its over hypha walked within the bridge
+ * reach, padded by the anti-alias margin) if the band comes within r of (x, y), else 0.
+ */
+export function overNear(
+  g: Growth,
+  c: number,
+  scale: number,
+  x: number,
+  y: number,
+  r: number,
+): number {
+  overWalk(g, c, scale);
+  for (let i = ovAt[c]; i < ovAt[c] + ovN[c]; i++) {
+    const q = RUN * i;
+    const ax = ovRuns[q];
+    const ay = ovRuns[q + 1];
+    const dx = ovRuns[q + 2] - ax;
+    const dy = ovRuns[q + 3] - ay;
+    const f = Math.max(
+      0,
+      Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)),
+    );
+    const half =
+      (g.segWidth[ovRuns[q + 4]] / 2) * (1 + WOBBLE) + AA * scale + ov.tol;
+    if (Math.hypot(x - ax - f * dx, y - ay - f * dy) <= half + r) return ovM[c];
+  }
+  return 0;
+}
+
+/**
+ * Whether the 4 corners (x, y pairs) lie in one run of crossing c's over walk, as far across as
+ * its outer half: inside its band (a run's box lies in it), so a box with those corners is cut
+ * away whole. Needs overNear for c first.
+ */
+export function overCovers(
+  g: Growth,
+  c: number,
+  corners: Float64Array,
+): boolean {
+  for (let i = ovAt[c]; i < ovAt[c] + ovN[c]; i++) {
+    const q = RUN * i;
+    const ax = ovRuns[q];
+    const ay = ovRuns[q + 1];
+    const dx = ovRuns[q + 2] - ax;
+    const dy = ovRuns[q + 3] - ay;
+    const l = Math.hypot(dx, dy) || 1;
+    const half = outerHalf(g, ovRuns[q + 4]);
+    let j = 0;
+    for (; j < 8; j += 2) {
+      const px = corners[j] - ax;
+      const py = corners[j + 1] - ay;
+      const t = (px * dx + py * dy) / l;
+      if (t < 0 || t > l || Math.abs(px * dy - py * dx) / l > half) break;
+    }
+    if (j === 8) return true;
+  }
+  return false;
+}
+
+/** Appends contour i of crossing c's over band (see overNear) at (x·k + ex, y·k + ey). */
+export function overBand(
+  ctx: CanvasRenderingContext2D,
+  g: Growth,
+  c: number,
+  scale: number,
+  k: number,
+  ex: number,
+  ey: number,
+  i = 0,
+): void {
+  overWalk(g, c, scale);
+  const a = ovAt[c];
+  const pad = AA * scale + ov.tol;
+  if (ovM[c] === 1) contour(ctx, ovRuns, a, a + ovN[c], g, pad, k, ex, ey);
+  else contour(ctx, ovRuns, a + i, a + i + 1, g, pad, k, ex, ey);
 }
 
 /** `band`'s contour round runs [i0, i1): one side forward, the end, the other side back, the start. */
