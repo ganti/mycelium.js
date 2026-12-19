@@ -192,18 +192,17 @@ export function drawLive(
       mw = Math.max(mw, g.segWidth[s]);
   const wallW = WALL * sprites.scale;
   // the farthest an over band reaches from its crossing: the longest walk (bridgeReach at
-  // |sin| 0.3), the widest outer half and the anti-alias margin
+  // |sin| 0.3), the widest outer half and the band's pad
   const far =
     ((1 + WOBBLE) * mw + 2 * wallW) / 0.3 +
     wallW +
     ((1 + WOBBLE) / 2) * mw +
-    sprites.scale;
+    overFrame(k);
   const dw = width * pr; // the canvas in device px, where sx and sy are
   const dh = height * pr;
   if (tr.count > 0) {
     underGrid(g, far + REACH * sprites.radius * maxSize(tr));
     heldBy(g);
-    overFrame(k);
   }
 
   for (let i = 0; i < tr.count; i++) {

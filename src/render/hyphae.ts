@@ -950,13 +950,14 @@ const ov = { stamp: 0, used: 0, tol: 0, pad: 0 };
 /**
  * Starts a drawLive call at device scale k: the over walks of the last one are stale. Its
  * walks merge runs within a quarter device px of a line, since each band point costs a path
- * call per clipped nucleus.
+ * call per clipped nucleus. Returns the bands' pad, world px.
  */
-export function overFrame(k: number): void {
+export function overFrame(k: number): number {
   ov.stamp++;
   ov.used = 0;
   ov.tol = 0.25 / k;
   ov.pad = AA / k + ov.tol;
+  return ov.pad;
 }
 
 /** Walks crossing c's over hypha within its bridge reach, once per overFrame. */
