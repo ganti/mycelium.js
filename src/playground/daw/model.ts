@@ -195,3 +195,15 @@ export function swapOutput(
         : t,
   );
 }
+
+/** The link's `daw.loop`: "start-end" in seconds, start before end. */
+export function parseLoop(s: unknown): [number, number] | null {
+  const m =
+    typeof s === 'string' && /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(s);
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  return a < b ? [a, b] : null;
+}
+export const loopText = (l: readonly [number, number]) =>
+  `${l[0].toFixed(1)}-${l[1].toFixed(1)}`;
