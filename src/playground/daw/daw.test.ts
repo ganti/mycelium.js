@@ -2091,13 +2091,19 @@ describe('loop', () => {
     tick(audio);
     expect(audio.currentTime).toBe(0);
   });
+  it('jumps back just before the loop start, so a hit on it still plays', () => {
+    // the driver skips hits at a seek; landing early lets the beat arrive by playback
+    const { audio } = setup(300, true, [100, 110]);
+    expect(audio.currentTime).toBeLessThan(100);
+    expect(audio.currentTime).toBeGreaterThan(99.8);
+  });
   it('a link loop opens on it, looping', () => {
     const { root, audio } = setup(300, true, [100, 110]);
     expect(btn(root).getAttribute('aria-pressed')).toBe('true');
-    expect(audio.currentTime).toBe(100);
+    expect(audio.currentTime).toBeCloseTo(99.9);
     audio.currentTime = 110.2;
     tick(audio);
-    expect(audio.currentTime).toBe(100);
+    expect(audio.currentTime).toBeCloseTo(99.9);
   });
   it('turning it off drops it from the link and stops wrapping', () => {
     const { root, audio, setLoop } = setup(300);
@@ -2125,7 +2131,7 @@ describe('loop', () => {
     const { root, audio, setLoop } = setup(300, true, [100, 110]);
     audio.currentTime = 105;
     (root.querySelector('.stop') as HTMLElement).click();
-    expect(audio.currentTime).toBe(100);
+    expect(audio.currentTime).toBeCloseTo(99.9);
     expect(setLoop).toHaveBeenLastCalledWith([100, 110]);
   });
   it('a seek outside moves the loop', () => {
@@ -2145,16 +2151,16 @@ describe('loop', () => {
     audio.currentTime = 300;
     audio.paused = true;
     tick(audio, 'ended');
-    expect(audio.currentTime).toBe(290);
+    expect(audio.currentTime).toBeCloseTo(289.9);
     expect(audio.play).toHaveBeenCalled();
   });
   it('the loop snaps to whole beats', () => {
     const { audio, setLoop } = setup(300, true, [1.2, 3.1]);
     expect(setLoop).toHaveBeenLastCalledWith([1, 3]);
-    expect(audio.currentTime).toBe(1);
+    expect(audio.currentTime).toBeCloseTo(0.9);
     audio.currentTime = 3.05;
     tick(audio);
-    expect(audio.currentTime).toBe(1);
+    expect(audio.currentTime).toBeCloseTo(0.9);
   });
   it('the jump back does not drag the window along', () => {
     // the window starts past a beat, so the loop starts just before it
@@ -2162,7 +2168,7 @@ describe('loop', () => {
     expect(setLoop).toHaveBeenLastCalledWith([1, 3]);
     audio.currentTime = 3.1;
     tick(audio);
-    expect(audio.currentTime).toBe(1);
+    expect(audio.currentTime).toBeCloseTo(0.9);
     tick(audio, 'seeked');
     expect(setLoop).toHaveBeenLastCalledWith([1, 3]);
   });

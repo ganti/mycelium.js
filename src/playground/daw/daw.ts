@@ -537,7 +537,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
         loop = l;
         deps.setLoop(l);
         // the wrap only catches a playhead that just passed the end
-        if (head() >= l[1]) audio.currentTime = l[0];
+        if (head() >= l[1]) audio.currentTime = loopStart();
       }
     }
     const t = head();
@@ -843,7 +843,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   const follow = () => {
     const t = head();
     // the loop may start up to half a beat left of the window, and the audio rounds a jump to it down a hair; its own jump back must not move the window
-    const a = looping ? Math.min(view[0], loop[0] - 0.01) : view[0];
+    const a = looping ? Math.min(view[0], loopStart() - 0.01) : view[0];
     const b = looping ? Math.max(view[1], loop[1]) : view[1];
     if (!A || (t >= a && t <= b)) return false;
     view = around(t);
@@ -856,7 +856,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   });
   q('.stop').onclick = () => {
     audio.pause();
-    audio.currentTime = looping ? loop[0] : 0;
+    audio.currentTime = looping ? loopStart() : 0;
     if (!looping) view = clampView([0, view[1] - view[0]]);
     redraw();
   };
@@ -864,15 +864,17 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   function wrap() {
     const t = head();
     if (looping && t >= loop[1] && t - loop[1] < 0.5)
-      audio.currentTime = loop[0];
+      audio.currentTime = loopStart();
   }
   audio.addEventListener('timeupdate', wrap);
   // a loop that ends at the track end never passes it: the audio ends instead
   audio.addEventListener('ended', () => {
     if (!looping) return;
-    audio.currentTime = loop[0];
+    audio.currentTime = loopStart();
     audio.play().catch(() => {});
   });
+  // the driver skips hits at a seek, so every jump lands a moment early and the loop's first beat arrives by playback
+  const loopStart = () => Math.max(0, loop[0] - 0.1);
   const snapped = () => (A ? snapLoop(view, A.beats) : view);
   function setLooping(on: boolean) {
     looping = on;
@@ -884,7 +886,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     if (!A) return;
     setLooping(!looping);
     const t = head();
-    if (looping && (t < loop[0] || t >= loop[1])) seekTo(loop[0]);
+    if (looping && (t < loopStart() || t >= loop[1])) seekTo(loopStart());
     paintScrub();
   };
 
@@ -1189,7 +1191,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
         view = clampView(l);
         span = view[1] - view[0];
         setLooping(true);
-        seekTo(loop[0]);
+        seekTo(loopStart());
       } else {
         if (A) view = around(head());
         else sizeCv(scrub); // resizing clears the old waveform
