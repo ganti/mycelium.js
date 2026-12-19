@@ -3393,15 +3393,17 @@ describe('junctions', () => {
       let moved = 0;
       let samples = 0;
       let along = 0;
-      for (const seed of [1, 2, 3, 17]) {
-        const p = {
-          ...base,
-          width: 1200,
-          height: 800,
-          fusion: 1,
-          spread: 0.7,
-          under,
-        };
+      const big = { width: 1200, height: 800, fusion: 1, spread: 0.7 };
+      // the small ones: a crossing made after a bridge once changed which mouths it opened
+      for (const [seed, more] of [
+        [1, big],
+        [2, big],
+        [3, big],
+        [17, big],
+        [6, {}],
+        [8, {}],
+      ] as const) {
+        const p = { ...base, ...more, under };
         const g = createGrowth(p, createRandom(seed));
         const inc = ordered();
         const band = recorder().ctx;
@@ -3467,6 +3469,30 @@ describe('junctions', () => {
         }
         const a = showing(inc, pts);
         expect(a).toEqual(showing(full, pts));
+        // junction mouths near a crossing: along each tube at a junction node, out to past the
+        // widest tube's wall there
+        const mouths: number[][] = [];
+        for (let node = 0; node < g.nodeX.length; node++) {
+          const segs = g.nodeSegs[node].filter((q) => !(g.segDeath[q] >= 0));
+          if (new Set(segs.map((q) => g.segHypha[q])).size < 2) continue;
+          const x = g.nodeX[node];
+          const y = g.nodeY[node];
+          if (
+            !g.crossX.some((cx, c) => Math.hypot(cx - x, g.crossY[c] - y) < 60)
+          )
+            continue;
+          const r = Math.max(...segs.map((q) => g.segWidth[q])) / 2 + WALL;
+          for (const q of segs) {
+            const o = g.segA[q] === node ? g.segB[q] : g.segA[q];
+            const l = Math.hypot(g.nodeX[o] - x, g.nodeY[o] - y) || 1;
+            for (let f = 0.5; f <= 2; f += 0.25)
+              mouths.push([
+                x + ((g.nodeX[o] - x) / l) * r * f,
+                y + ((g.nodeY[o] - y) / l) * r * f,
+              ]);
+          }
+        }
+        expect(showing(inc, mouths)).toEqual(showing(full, mouths));
         /** Whether a tube of a hypha other than crossing c's two covers (x, y). */
         const third = (c: number, x: number, y: number) =>
           g.segA.some((_, q) => {

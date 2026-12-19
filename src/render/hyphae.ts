@@ -703,13 +703,8 @@ function junctions(
  * a tube; returns whether it is in `nb`.
  */
 function addNb(g: Growth, q: number, holder: number, wall: number): boolean {
-  // `?.`: hand-built test graphs carry no death or crossing fields
-  if (
-    q > holder ||
-    g.segDeath?.[q] >= 0 ||
-    g.segCross?.[q] >= 0 ||
-    covered(g, q, wall)
-  )
+  // `?.`: hand-built test graphs carry no death fields
+  if (q > holder || g.segDeath?.[q] >= 0 || covered(g, q, holder, wall))
     return false;
   let j = nNb;
   for (; j > 0 && nb[j - 1] > q; j--);
@@ -725,17 +720,23 @@ function addNb(g: Growth, q: number, holder: number, wall: number): boolean {
 }
 
 /**
- * Whether a living tube crosses over segment q's hypha where its band (`bandHalf`) reaches q.
+ * Whether a living tube, crossing made no later than the holder, crosses over segment q's hypha
+ * where its band (`bandHalf`) reaches q; a later crossing would change what the holder drew.
  * Needs `indexUnder`.
  */
-function covered(g: Growth, q: number, wall: number): boolean {
+function covered(g: Growth, q: number, holder: number, wall: number): boolean {
   // hand-built test graphs carry no crossSeg, so no index
   if (!g.crossSeg) return false;
   const p1 = g.segPos[q];
   const p0 = p1 - g.segLen[q];
   for (let d = underHead[g.segHypha[q]]; d >= 0; d = underNext[d]) {
     const u = g.crossUnder[d];
-    if (g.segDeath?.[g.crossOver[d]] >= 0 || g.segDeath?.[u] >= 0) continue;
+    if (
+      g.crossSeg[d] > holder ||
+      g.segDeath?.[g.crossOver[d]] >= 0 ||
+      g.segDeath?.[u] >= 0
+    )
+      continue;
     const a = along(g, d, u);
     const half = bandHalf(g, d, wall);
     if (a > p0 - half && a < p1 + half) return true;
@@ -1426,6 +1427,7 @@ function bridge(
     g.segHypha[g.crossUnder[c]],
     wall,
   );
+  // DIAG
   // a neighbour's lumen within hw of where the bridge's strokes reach: overSpan − wall
   const rj = overSpan(g, c, wall) - wall;
   let e = 0;
@@ -1492,7 +1494,7 @@ function bridge(
     const hq = g.segFusion[q] >= 0 ? host(g, q) : -1;
     if (
       runs[r + 6] !== 1 &&
-      (capped(g, q) || (hq >= 0 && covered(g, hq, wall)))
+      (capped(g, q) || (hq >= 0 && covered(g, hq, holder, wall)))
     )
       halfRing(
         ctx,
