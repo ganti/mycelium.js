@@ -7,6 +7,7 @@ import type {
 } from '../../audio/index';
 import { trackTags } from '../covers';
 import { fallbackCover } from '../id3';
+import { icon } from '../panel';
 import {
   fmtHz,
   type Ropes,
@@ -41,6 +42,8 @@ export interface DawDeps {
   pickTrack(t: Track | File): void;
   onBack(): void;
   onReady(): void;
+  /** The sidebar's Random: a new seed, theme, background and shape. */
+  random(): void;
 }
 export interface DawTrack {
   title: string;
@@ -140,7 +143,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   const outs = createOutputs(outsEl, { jump: (out) => jumpTo(out) });
   outsEl.insertAdjacentHTML(
     'beforeend',
-    `<div class="pv dock"><div class="bar"><button tabindex="-1" class="pvgrow" title="Make the preview big">big</button><button tabindex="-1" class="pvfloat" title="Float the preview">float</button><button tabindex="-1" class="pvdock" title="Dock the preview in the top bar" hidden>dock</button><button tabindex="-1" class="pvback" title="Back to the mycelium (Esc)">Back to Mycelium</button></div><div class="stage"></div></div><div class="tvback">${TV_BACK}</div>`,
+    `<div class="pv dock"><div class="bar"><button tabindex="-1" class="pvgrow" title="Make the preview big">big</button><button tabindex="-1" class="pvfloat" title="Float the preview">float</button><button tabindex="-1" class="pvdock" title="Dock the preview in the top bar" hidden>dock</button><button tabindex="-1" class="pvrand" title="Surprise me: a new seed, theme, background and shape" aria-label="Random mycelium"><span>Random mycelium</span></button><button tabindex="-1" class="pvback" title="Back to the mycelium (Esc)">Back to mycelium</button></div><div class="stage"></div></div><div class="tvback">${TV_BACK}</div>`,
   );
   const pv = q('.pv');
   const tv = q('.tvback');
@@ -178,7 +181,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     pv.classList.toggle('dock', on);
     pv.classList.toggle('float', !on);
     for (const b of pv.querySelectorAll<HTMLElement>(
-      '.bar button:not(.pvback)',
+      '.bar button:not(.pvback, .pvrand)',
     ))
       b.hidden = b.matches('.pvgrow, .pvfloat') !== on;
     if (on) {
@@ -227,6 +230,8 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     dock(true);
   };
   q('.pvback').onclick = () => deps.onBack();
+  q('.pvrand').prepend(icon('die'));
+  q('.pvrand').onclick = () => deps.random();
   growBtn.onclick = () => {
     if (!big) base = pv.getBoundingClientRect().height;
     big = !big;

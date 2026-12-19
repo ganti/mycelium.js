@@ -3717,14 +3717,55 @@
   font: 600 12px var(--font);
   cursor: pointer;
 }
+#daw .pv .pvrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#daw .pvrand svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* the sidebar Random's drifting rainbow and rolling die (keyframes in index.html) */
+#daw .pv .pvrand:hover {
+  border-color: transparent;
+  color: #fff;
+  animation: rainbow 2s linear infinite;
+  background:
+    linear-gradient(90deg, #a8323f, #a86a1f, #2f7a46, #2a6ea0, #6a44a8, #a8323f)
+    0 0 / 200% 100%;
+}
+#daw .pvrand:hover svg {
+  animation: roll 3s ease-in-out infinite;
+}
+/* too narrow for the words: the die alone */
+@container (width < 440px) {
+  #daw .pv .bar .pvrand {
+    min-width: 0;
+    width: 26px;
+    padding: 0;
+    justify-content: center;
+  }
+  #daw .pvrand span {
+    display: none;
+  }
+}
 /* too narrow for one row: the way back takes the top row, the other keys the row below */
 #daw .pv {
   container-type: inline-size;
 }
-@container (width < 280px) {
+@container (width < 320px) {
   #daw .pv .bar {
     display: grid;
-    grid-template-columns: auto auto 1fr;
+    grid-template-columns: auto auto auto 1fr;
+  }
+  #daw .pv .bar button {
+    min-width: 0;
   }
   #daw .pv .pvback {
     grid-area: 1 / 1 / 2 / -1;

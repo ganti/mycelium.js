@@ -98,6 +98,7 @@ function setup(duration = N * DT, ready = true) {
     detach: vi.fn(),
   } as MusicHandle;
   const onBack = vi.fn();
+  const random = vi.fn();
   const onReady = vi.fn();
   const setConfig = vi.fn((c: MusicConfig) => {
     cfg = normalizeConfig(c);
@@ -115,6 +116,7 @@ function setup(duration = N * DT, ready = true) {
     pickTrack: vi.fn(),
     onBack,
     onReady,
+    random,
   });
   daw.show();
   lastDaw = daw;
@@ -129,6 +131,7 @@ function setup(duration = N * DT, ready = true) {
     setConfig,
     onBack,
     onReady,
+    random,
     handle,
     analysed,
   };
@@ -364,8 +367,8 @@ describe('createDaw', () => {
     expect(svg?.textContent).toContain('ВИДЕОКОНТРОЛЬНОЕ');
   });
 
-  it('float and dock move the preview; Back to Mycelium always at the right', () => {
-    const { root, onBack } = setup();
+  it('float and dock move the preview; Random and Back to mycelium stay in both', () => {
+    const { root, onBack, random } = setup();
     const pv = root.querySelector('.pv') as HTMLElement;
     const bar = () =>
       [...pv.querySelectorAll<HTMLButtonElement>('.bar button')].filter(
@@ -374,16 +377,25 @@ describe('createDaw', () => {
     expect(bar().map((b) => b.className)).toEqual([
       'pvgrow',
       'pvfloat',
+      'pvrand',
       'pvback',
     ]);
     const back = pv.querySelector('.pvback') as HTMLElement;
-    expect(back.textContent).toBe('Back to Mycelium');
+    expect(back.textContent).toBe('Back to mycelium');
+    const rand = pv.querySelector('.pvrand') as HTMLElement;
+    expect(rand.textContent).toBe('Random mycelium');
+    rand.click();
+    expect(random).toHaveBeenCalledTimes(1);
     back.click();
     expect(onBack).toHaveBeenCalledTimes(1);
     (pv.querySelector('.pvfloat') as HTMLElement).click();
     expect(pv.classList.contains('float')).toBe(true);
     expect(pv.closest('.topbar')).toBeNull();
-    expect(bar().map((b) => b.className)).toEqual(['pvdock', 'pvback']);
+    expect(bar().map((b) => b.className)).toEqual([
+      'pvdock',
+      'pvrand',
+      'pvback',
+    ]);
     back.click();
     expect(onBack).toHaveBeenCalledTimes(2);
     (pv.querySelector('.pvdock') as HTMLElement).click();
@@ -392,6 +404,7 @@ describe('createDaw', () => {
     expect(bar().map((b) => b.className)).toEqual([
       'pvgrow',
       'pvfloat',
+      'pvrand',
       'pvback',
     ]);
   });
