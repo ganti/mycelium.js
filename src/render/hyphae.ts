@@ -660,43 +660,53 @@ function walkFringe(
 }
 let walked = new Int32Array(64);
 let nWalked = 0;
-// junction neighbours of the walked pieces, grown by doubling
+// junction neighbours of the walked pieces, grown by doubling, and their count
 let nb = new Int32Array(16);
+let nNb = 0;
 
 /**
  * Fills `nb` with the living segments up to the holder, of neither hypha h nor hu, that share a
- * node with a walked piece, ascending, no repeats; returns the count. A segment with a crossing
- * under it is left out: its lumen, drawn unclipped, would cover that tube.
+ * node with a walked piece, and the next piece of their hypha, ascending, no repeats; returns
+ * the count. A segment with a crossing under it is left out: its lumen, drawn unclipped, would
+ * cover that tube.
  */
 function junctions(g: Growth, holder: number, h: number, hu: number): number {
-  let n = 0;
+  nNb = 0;
   for (let i = 0; i < nWalked; i++)
     for (let e = 0; e < 2; e++) {
       const node = e ? g.segB[walked[i]] : g.segA[walked[i]];
       for (const q of g.nodeSegs[node]) {
         const hq = g.segHypha[q];
-        // `?.`: hand-built test graphs carry no death or crossing fields
-        if (
-          q > holder ||
-          hq === h ||
-          hq === hu ||
-          g.segDeath?.[q] >= 0 ||
-          g.segCross?.[q] >= 0
-        )
-          continue;
-        let j = n;
-        for (; j > 0 && nb[j - 1] > q; j--);
-        if (j > 0 && nb[j - 1] === q) continue;
-        if (n === nb.length) {
-          const t = new Int32Array(2 * n);
-          t.set(nb);
-          nb = t;
-        }
-        nb.copyWithin(j + 1, j, n++);
-        nb[j] = q;
+        if (hq === h || hq === hu) continue;
+        // and the next piece of its hypha: the walk's wall can reach past a short piece
+        const next =
+          g.segA[q] === node
+            ? ofHypha(g, g.segB[q], hq, 0)
+            : ofHypha(g, g.segA[q], hq, 1);
+        if (addNb(g, q, holder) && next >= 0) addNb(g, next, holder);
       }
     }
-  return n;
+  return nNb;
+}
+
+/**
+ * Inserts q into `nb` (ascending, no repeats) unless it is newer than the holder, dead or has a
+ * crossing under it; returns whether it is in `nb`.
+ */
+function addNb(g: Growth, q: number, holder: number): boolean {
+  // `?.`: hand-built test graphs carry no death or crossing fields
+  if (q > holder || g.segDeath?.[q] >= 0 || g.segCross?.[q] >= 0) return false;
+  let j = nNb;
+  for (; j > 0 && nb[j - 1] > q; j--);
+  if (j > 0 && nb[j - 1] === q) return true;
+  if (nNb === nb.length) {
+    const t = new Int32Array(2 * nNb);
+    t.set(nb);
+    nb = t;
+  }
+  nb.copyWithin(j + 1, j, nNb++);
+  nb[j] = q;
+  return true;
 }
 
 /**
@@ -1145,7 +1155,7 @@ function side(
   else ctx.lineTo(x, y);
 }
 
-/** Wall of segment q from (x0, y0) to (x1, y1): round-capped and joined, the whole tube wide. */
+/** Wall of segment q from (x0, y0) to (x1, y1): round-capped (or `cap`), the whole tube wide. */
 function tubeWall(
   ctx: CanvasRenderingContext2D,
   g: Growth,
@@ -1155,8 +1165,9 @@ function tubeWall(
   x1: number,
   y1: number,
   palette: Palette,
+  cap: CanvasLineCap = 'round',
 ): void {
-  ctx.lineCap = 'round';
+  ctx.lineCap = cap;
   ctx.lineJoin = 'round';
   ctx.lineWidth = 2 * outerHalf(g, q);
   ctx.strokeStyle = wallStyle(g, q, palette);
@@ -1342,7 +1353,8 @@ function bridge(
       ord[j] = ord[j - 1];
     ord[j] = i;
   }
-  // descending, as own drawing's destination-over leaves the older wall on top
+  // descending, as own drawing's destination-over leaves the older wall on top; flat at the
+  // hypha's start, whose round cap own drawing hides in the parent or the root
   for (let i = n - 1; i >= 0; i--) {
     const r = RUN * ord[i];
     tubeWall(
@@ -1354,6 +1366,7 @@ function bridge(
       runs[r + 2],
       runs[r + 3],
       palette,
+      ord[i] === 0 && !runs[r + 5] ? 'butt' : 'round',
     );
   }
   // the fringe: the lumens the end caps reach, owMax past each cut by the reach

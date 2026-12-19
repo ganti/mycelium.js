@@ -2971,6 +2971,56 @@ describe('junctions', () => {
     open(g, [...lumenPts(g, 1, box), ...lumenPts(g, 2, box)]);
   });
 
+  it("a bridge's walls leave the parent's lumen at the over hypha's start", () => {
+    // parent hypha 0 along y = 100 in 4 px pieces (w = 10); bud hypha 1 from its node (40, 100)
+    // at `deg` in 4 px pieces (w = 10); hypha 2 (w = 6) crosses under it 22 px out at 17°, so the
+    // walk reaches the bud's start
+    for (const deg of [90, 135]) {
+      const k = (deg * Math.PI) / 180;
+      const d = [Math.cos(k), -Math.sin(k)];
+      const e = [
+        d[0] * Math.cos(0.3) - d[1] * Math.sin(0.3),
+        d[0] * Math.sin(0.3) + d[1] * Math.cos(0.3),
+      ];
+      const c = [40 + 22 * d[0], 100 + 22 * d[1]];
+      const nodes: number[][] = [];
+      for (let x = 0; x <= 80; x += 4) nodes.push([x, 100]);
+      nodes.push(
+        [c[0] - 8 * e[0], c[1] - 8 * e[1]],
+        [c[0] + 8 * e[0], c[1] + 8 * e[1]],
+      );
+      for (let i = 1; i <= 10; i++)
+        nodes.push([40 + 4 * i * d[0], 100 + 4 * i * d[1]]);
+      const segs: number[][] = [];
+      for (let i = 0; i < 20; i++) segs.push([i, i + 1, 0, 10]);
+      segs.push([21, 22, 2, 6]);
+      for (let i = 22; i < 32; i++)
+        segs.push([i === 22 ? 10 : i, i + 1, 1, 10]);
+      const g = graph(nodes, segs, [-1, 9, -1]);
+      // the bud's piece 26 (20–24 px out) over hypha 2, held by its last piece
+      g.crossOver.push(26);
+      g.crossUnder.push(20);
+      g.crossX.push(c[0]);
+      g.crossY.push(c[1]);
+      g.crossKey.push(0);
+      g.overlayNext.push(-1);
+      g.segOverlay[30] = 0;
+      // on the parent's lumen past the pieces that share the bud's start node: within the bud's
+      // round wall cap there, or (at 135°) within its wall's corner
+      const b = owOf(g, 21) - WALL / 2;
+      const pt =
+        deg === 90
+          ? [35.3, 100.5]
+          : [40 + 1.2 * d[0] + b * d[1], 100 + 1.2 * d[1] - b * d[0]];
+      expect(pt[0]).toBeLessThan(36);
+      expect(Math.hypot(pt[0] - 40, pt[1] - 100)).toBeGreaterThan(
+        lumenOf(g, 9).hw,
+      );
+      const [top] = tops(g, [pt]);
+      expect(isLumen(top?.style)).toBe(true);
+    }
+  });
+
   it('the bridge covers the bottom tube, also after a later split of it', () => {
     // under hypha 0 on x = 20 (w = 10); over hypha 1 along y = 100 in 8 px pieces (w = 8)
     const nodes = [
