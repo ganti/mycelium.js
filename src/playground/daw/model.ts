@@ -208,29 +208,29 @@ export function parseLoop(s: unknown): [number, number] | null {
 export const loopText = (l: readonly [number, number]) =>
   `${l[0].toFixed(1)}-${l[1].toFixed(1)}`;
 
-/** Index of the beat nearest t, or -1 when t is more than half a beat from every beat. */
+/** Index of the beat nearest t; -1 without beats. */
 function nearBeat(t: number, beats: ArrayLike<number>): number {
   let lo = 0;
   let hi = beats.length - 1;
-  if (hi < 1) return -1;
+  if (hi < 1) return hi;
   while (hi - lo > 1) {
     const m = (lo + hi) >> 1;
     if (beats[m] <= t) lo = m;
     else hi = m;
   }
-  const i = t - beats[lo] <= beats[hi] - t ? lo : hi;
-  const half = (beats[1] - beats[0]) / 2;
-  return Math.abs(t - beats[i]) <= half ? i : -1;
+  return t - beats[lo] <= beats[hi] - t ? lo : hi;
 }
-/** The loop inside a window: each end on its nearest beat, at least one beat long. */
+/** The loop inside a window: both ends on their nearest beat, at least one beat long. */
 export function snapLoop(
   v: readonly [number, number],
   beats: ArrayLike<number>,
 ): [number, number] {
-  const i = nearBeat(v[0], beats);
+  let i = nearBeat(v[0], beats);
   let j = nearBeat(v[1], beats);
-  if (i >= 0 && j === i) j = i + 1 < beats.length ? i + 1 : -1;
-  const a = i < 0 ? v[0] : beats[i];
-  const b = j < 0 ? v[1] : beats[j];
-  return b > a ? [a, b] : [v[0], v[1]];
+  if (i < 0 || beats.length < 2) return [v[0], v[1]];
+  if (j <= i) {
+    if (i + 1 < beats.length) j = i + 1;
+    else i = j - 1;
+  }
+  return [beats[i], beats[j]];
 }

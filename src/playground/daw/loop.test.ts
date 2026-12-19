@@ -31,8 +31,11 @@ describe('snapLoop', () => {
   it('keeps at least one beat', () => {
     expect(snapLoop([2.1, 2.3], beats)).toEqual([2, 2.5]);
   });
-  it('leaves ends the beat grid does not reach', () => {
-    expect(snapLoop([0.1, 30], beats)).toEqual([0.1, 30]);
+  it('never starts off the beat, even before the first one', () => {
+    expect(snapLoop([0.1, 30], beats)).toEqual([1, 10.5]);
+    expect(snapLoop([10.4, 12], beats)).toEqual([10, 10.5]);
+  });
+  it('leaves a track without beats as it is', () => {
     expect(snapLoop([2.2, 4.8], new Float64Array(0))).toEqual([2.2, 4.8]);
   });
 });

@@ -90,7 +90,9 @@ function setup(
   loop: [number, number] | null = null,
 ) {
   lastDaw?.hide();
-  let a: Analysis | null = ready ? { ...analysis(), duration } : null;
+  // a beat every 0.5 s over the whole track, as the tracker gives
+  const beats = Float64Array.from({ length: duration * 2 }, (_, i) => i / 2);
+  let a: Analysis | null = ready ? { ...analysis(), duration, beats } : null;
   let cfg: MusicConfig = DEFAULT_CONFIG;
   const handle = {
     ready: Promise.resolve(),
@@ -128,7 +130,7 @@ function setup(
   daw.show();
   lastDaw = daw;
   const analysed = () => {
-    a = { ...analysis(), duration };
+    a = { ...analysis(), duration, beats };
     daw.refresh();
   };
   return {
@@ -2147,13 +2149,40 @@ describe('loop', () => {
     expect(audio.play).toHaveBeenCalled();
   });
   it('the loop snaps to whole beats', () => {
-    // the test analysis has a beat every 0.5 s up to 3.5 s
     const { audio, setLoop } = setup(300, true, [1.2, 3.1]);
     expect(setLoop).toHaveBeenLastCalledWith([1, 3]);
     expect(audio.currentTime).toBe(1);
     audio.currentTime = 3.05;
     tick(audio);
     expect(audio.currentTime).toBe(1);
+  });
+  it('the jump back does not drag the window along', () => {
+    // the window starts past a beat, so the loop starts just before it
+    const { audio, setLoop } = setup(300, true, [1.2, 3.2]);
+    expect(setLoop).toHaveBeenLastCalledWith([1, 3]);
+    audio.currentTime = 3.1;
+    tick(audio);
+    expect(audio.currentTime).toBe(1);
+    tick(audio, 'seeked');
+    expect(setLoop).toHaveBeenLastCalledWith([1, 3]);
+  });
+  it('zooming the loop end past the playhead brings it back', () => {
+    const { root, audio } = setup(300);
+    btn(root).click();
+    audio.currentTime = 20;
+    const lane = root.querySelector('.front .lane') as HTMLElement;
+    // happy-dom drops modifier keys and clientX from a wheel event's init
+    lane.dispatchEvent(
+      Object.assign(
+        new WheelEvent('wheel', {
+          deltaY: -100,
+          cancelable: true,
+          bubbles: true,
+        }),
+        { ctrlKey: true, clientX: 0 },
+      ),
+    );
+    expect(audio.currentTime).toBe(0);
   });
   it('turning it on with the playhead elsewhere goes to the window', () => {
     const { root, audio } = setup(300);

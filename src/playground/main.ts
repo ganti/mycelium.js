@@ -252,7 +252,8 @@ async function play(
       if (id.cover) URL.revokeObjectURL(id.cover);
       return;
     }
-    if (id.skip) {
+    // a link's loop says where to start
+    if (id.skip && !v['daw.loop']) {
       const go = () => {
         if (mine === picks) audio.currentTime = id.skip as number;
       };
@@ -382,10 +383,19 @@ const daw = createDaw(dawEl, {
   onReady: () => {
     if (view === 'daw') dock();
   },
-  loop: () =>
-    v.music === '1' && TRACKS.some((t) => t.name === v['daw.track'])
-      ? parseLoop(v['daw.loop'])
-      : null,
+  loop() {
+    const l =
+      v.music === '1' && TRACKS.some((t) => t.name === v['daw.track'])
+        ? parseLoop(v['daw.loop'])
+        : null;
+    // a loop without its demo track would sit in the link unused
+    if (!l && 'daw.loop' in v) {
+      v = { ...v };
+      delete v['daw.loop'];
+      writeHash();
+    }
+    return l;
+  },
   setLoop(l) {
     v = { ...v };
     if (l) v['daw.loop'] = loopText(l);

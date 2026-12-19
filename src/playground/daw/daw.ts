@@ -116,7 +116,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
         <span class="cvbox"><button tabindex="-1" class="coverbtn" aria-haspopup="listbox" aria-expanded="false" title="Choose a track"><img alt="" hidden /><i class="caret" aria-hidden="true">▾</i></button></span><input type="file" accept="audio/*" hidden />
         <div class="meta"><div class="title"></div><div class="artist"></div><div class="album"></div><div class="links"></div></div>
       </div>
-      <div class="tr2"><button tabindex="-1" class="btn big play" aria-label="Play" disabled>▶</button><button tabindex="-1" class="stop" aria-label="Stop" title="Stop: back to the start">■</button><span class="time">00:00.0</span><button tabindex="-1" class="loop" aria-pressed="false" title="Loop what you see" aria-label="Loop" disabled>⟲</button></div>
+      <div class="tr2"><button tabindex="-1" class="btn big play" aria-label="Play" disabled>▶</button><button tabindex="-1" class="stop" aria-label="Stop" title="Stop: back to the start, or to the loop's start">■</button><span class="time">00:00.0</span><button tabindex="-1" class="loop" aria-pressed="false" title="Loop what you see" aria-label="Loop" disabled>⟲</button></div>
       <canvas class="scrub" title="The whole track: click to move around it, drag the window's edges to zoom, drag inside it to pan"></canvas><span class="spanlbl" hidden></span>
       <div class="dstatus" role="status" aria-live="polite"><div class="prog"><i></i></div><span class="msg"></span></div>
     </div>
@@ -279,7 +279,6 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   let loop: [number, number] = [0, 0];
   // the link's loop waits for its track's analysis; a pick of another track drops it
   let pending = deps.loop();
-  let sent = '';
   const colors: Record<string, string> = {};
   let devs: Dev[] = [];
   let built = '';
@@ -534,10 +533,11 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     if (!A) return;
     if (looping) {
       const l = snapped();
-      if (loopText(l) !== sent) {
+      if (loopText(l) !== loopText(loop)) {
         loop = l;
-        sent = loopText(l);
-        deps.setLoop([l[0], l[1]]);
+        deps.setLoop(l);
+        // the wrap only catches a playhead that just passed the end
+        if (head() >= l[1]) audio.currentTime = l[0];
       }
     }
     const t = head();
@@ -842,7 +842,10 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
   // a seek, or time that moved while the DAW was hidden, brings the playhead back into view
   const follow = () => {
     const t = head();
-    if (!A || (t >= view[0] && t <= view[1])) return false;
+    // the loop may start up to half a beat left of the window, and the audio rounds a jump to it down a hair; its own jump back must not move the window
+    const a = looping ? Math.min(view[0], loop[0] - 0.01) : view[0];
+    const b = looping ? Math.max(view[1], loop[1]) : view[1];
+    if (!A || (t >= a && t <= b)) return false;
     view = around(t);
     return true;
   };
@@ -875,8 +878,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
     looping = on;
     loopBtn.setAttribute('aria-pressed', String(on));
     if (on) loop = snapped();
-    sent = on ? loopText(loop) : '';
-    deps.setLoop(on ? [loop[0], loop[1]] : null);
+    deps.setLoop(on ? loop : null);
   }
   loopBtn.onclick = () => {
     if (!A) return;
