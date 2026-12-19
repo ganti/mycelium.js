@@ -11,7 +11,7 @@ import {
   normalizeConfig,
   type Trigger,
 } from '../../audio/index';
-import { createDaw } from './daw';
+import { createDaw, type Daw } from './daw';
 import { drawLane } from './draw';
 import { createFront, detentDrag, knob } from './front';
 import { beatsText, gapText, RULES, SIGNALS, swapOutput } from './model';
@@ -82,7 +82,10 @@ function fakeAudio() {
   return t;
 }
 
+// every DAW keeps its window listeners; hidden, an old one skips the rebuild each resize asks for, which ran the file out of memory
+let lastDaw: Daw | null = null;
 function setup(duration = N * DT, ready = true) {
+  lastDaw?.hide();
   let a: Analysis | null = ready ? { ...analysis(), duration } : null;
   let cfg: MusicConfig = DEFAULT_CONFIG;
   const handle = {
@@ -114,6 +117,7 @@ function setup(duration = N * DT, ready = true) {
     onReady,
   });
   daw.show();
+  lastDaw = daw;
   const analysed = () => {
     a = { ...analysis(), duration };
     daw.refresh();
