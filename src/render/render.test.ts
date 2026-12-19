@@ -3720,6 +3720,67 @@ describe('junctions', () => {
       ),
     ).toBe(true);
   });
+
+  it('bridgeSpan counts a neighbour that only a newer crossing covers', () => {
+    // hypha 1 over hypha 0 at the origin (c); hypha 2, 80 wide, buds from hypha 1 at (20, 0);
+    // hypha 3 goes over hypha 2 at (20, -25) (d), made after c's holder
+    const nodes = [
+      [0, -60],
+      [0, 60],
+      [-100, 0],
+      [-50, 0],
+      [0, 0],
+      [20, 0],
+      [100, 0],
+      [20, -50],
+      [-20, -25],
+      [60, -25],
+    ];
+    const segs = [
+      [0, 1, 0, 10],
+      [2, 3, 1, 10],
+      [3, 4, 1, 10],
+      [4, 5, 1, 10],
+      [5, 6, 1, 10],
+      [5, 7, 2, 80],
+      [8, 9, 3, 10],
+    ];
+    const g = Object.assign(graph(nodes, segs, [-1, -1, 3, -1]), {
+      crossOver: [2, 6],
+      crossUnder: [0, 5],
+      crossX: [0, 20],
+      crossY: [0, -25],
+      crossKey: [0, 1],
+      crossSeg: [3, 6],
+      segCross: segs.map(() => -1),
+      segDeath: segs.map(() => -1),
+      overlayNext: [-1, -1],
+      query: (
+        _x0: number,
+        _y0: number,
+        _x1: number,
+        _y1: number,
+        out: number[],
+      ) => {
+        segs.forEach((_, s) => {
+          out[s] = s;
+        });
+        return segs.length;
+      },
+    });
+    g.segOverlay[3] = 0;
+    g.segOverlay[6] = 1;
+    const gg = g as unknown as G;
+    drawHyphae(recorder().ctx, recorder().ctx, gg, 0, segs.length, palette, 1);
+    const withD = bridgeSpan(gg, 0, WALL);
+    // without d no crossing covers the neighbour
+    Object.assign(g, { crossOver: [2], crossUnder: [0], crossSeg: [3] });
+    g.segOverlay[6] = -1;
+    drawHyphae(recorder().ctx, recorder().ctx, gg, 0, segs.length, palette, 1);
+    const alone = bridgeSpan(gg, 0, WALL);
+    expect(alone).toBeGreaterThan(40);
+    expect(withD).toBe(alone);
+  });
 });
 
 describe('death', () => {

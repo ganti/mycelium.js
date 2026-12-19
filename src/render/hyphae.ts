@@ -568,6 +568,7 @@ export function bridgeSpan(g: Growth, c: number, wall: number): number {
     g.segHypha[o],
     g.segHypha[g.crossUnder[c]],
     wall,
+    -1, // no crossing covers: a neighbour any older holder's bridge draws counts
   );
   let hw = wall / 2;
   for (let i = 0; i < n; i++) hw = Math.max(hw, outerHalf(g, nb[i]) - wall);
@@ -678,6 +679,7 @@ function junctions(
   h: number,
   hu: number,
   wall: number,
+  coverHolder = holder,
 ): number {
   nNb = 0;
   for (let i = 0; i < nWalked; i++)
@@ -691,8 +693,8 @@ function junctions(
           g.segA[q] === node
             ? ofHypha(g, g.segB[q], hq, 0)
             : ofHypha(g, g.segA[q], hq, 1);
-        if (addNb(g, q, holder, wall) && next >= 0)
-          addNb(g, next, holder, wall);
+        if (addNb(g, q, holder, wall, coverHolder) && next >= 0)
+          addNb(g, next, holder, wall, coverHolder);
       }
     }
   return nNb;
@@ -702,9 +704,15 @@ function junctions(
  * Inserts q into `nb` (ascending, no repeats) unless it is newer than the holder, dead or under
  * a tube; returns whether it is in `nb`.
  */
-function addNb(g: Growth, q: number, holder: number, wall: number): boolean {
+function addNb(
+  g: Growth,
+  q: number,
+  holder: number,
+  wall: number,
+  coverHolder: number,
+): boolean {
   // `?.`: hand-built test graphs carry no death fields
-  if (q > holder || g.segDeath?.[q] >= 0 || covered(g, q, holder, wall))
+  if (q > holder || g.segDeath?.[q] >= 0 || covered(g, q, coverHolder, wall))
     return false;
   let j = nNb;
   for (; j > 0 && nb[j - 1] > q; j--);
@@ -1427,7 +1435,6 @@ function bridge(
     g.segHypha[g.crossUnder[c]],
     wall,
   );
-  // DIAG
   // a neighbour's lumen within hw of where the bridge's strokes reach: overSpan − wall
   const rj = overSpan(g, c, wall) - wall;
   let e = 0;
