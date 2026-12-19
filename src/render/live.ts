@@ -490,14 +490,16 @@ let clips = 0;
 // 1 once a band covers the whole nucleus being drawn: it is not drawn
 const hidden = { n: 0 };
 
-/** Marks in `held` the crossings in a living segment's overlay chain. */
+/**
+ * Marks in `held` the crossings in a segment's overlay chain; a dying one's too, as its bridge
+ * still fades on a slot canvas.
+ */
 function heldBy(g: Growth): void {
   const nc = g.crossOver.length;
   if (held.length < nc) held = new Uint8Array(2 * nc);
   else held.fill(0, 0, nc);
   for (let s = 0; s < g.segA.length; s++)
-    if (!(g.segDeath?.[s] >= 0))
-      for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c]) held[c] = 1;
+    for (let c = g.segOverlay[s]; c >= 0; c = g.overlayNext[c]) held[c] = 1;
 }
 
 /**
