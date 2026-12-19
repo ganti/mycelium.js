@@ -88,6 +88,12 @@ export const ICONS = {
     '<path d="M2.2 11.5a6 6 0 1 1 11.6 0"/><path d="M8 9.6 4.6 7.4"/><circle cx="8" cy="9.8" r=".9" fill="currentColor" stroke="none"/><path d="M3.6 6.2l.7.4M8 3.8v.8M12.4 6.2l-.7.4" stroke-width="1.2"/>',
   firework:
     '<circle cx="8" cy="8" r="1.75"/><path d="M8 1.5V4M8 12v2.5M1.5 8H4M12 8h2.5"/><g fill="currentColor" stroke="none"><circle cx="3.6" cy="3.6" r=".9"/><circle cx="12.4" cy="3.6" r=".9"/><circle cx="3.6" cy="12.4" r=".9"/><circle cx="12.4" cy="12.4" r=".9"/></g>',
+  taller: '<path d="M8 2v12M5 4.5l3-3 3 3M5 11.5l3 3 3-3"/>',
+  shorter: '<path d="M5 2.5l3 3 3-3M5 13.5l3-3 3 3M3 8h10"/>',
+  float:
+    '<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><rect x="8" y="7.75" width="4.5" height="3.5" rx=".75" fill="currentColor" stroke="none"/>',
+  dock: '<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><rect x="3.5" y="4.5" width="9" height="2.25" rx=".75" fill="currentColor" stroke="none"/>',
+  full: '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>',
 };
 type Icon = keyof typeof ICONS;
 
