@@ -3021,6 +3021,74 @@ describe('junctions', () => {
     }
   });
 
+  /**
+   * Host U (hypha 0, w = 10) on x + y = 141 in 4 px steps through J = (38, 103); T (hypha 1,
+   * w = 10) along y = 100 over U at (41, 100); F (hypha 2, w = 4) on x = 38 over T at (38, 100),
+   * budding up from U at J or fusing down into it there, inside T's tube. U's piece 3 ends at J
+   * and crosses nothing.
+   */
+  const mouthUnder = (bud: boolean) => {
+    const nodes: number[][] = [];
+    for (let x = 22; x <= 62; x += 4) nodes.push([x, 141 - x]);
+    for (let x = 0; x <= 80; x += 8) nodes.push([x, 100]);
+    if (bud) for (let y = 99; y >= 63; y -= 4) nodes.push([38, y]);
+    else for (let y = 62; y <= 102; y += 4) nodes.push([38, y]);
+    const segs: number[][] = [];
+    for (let i = 0; i < 10; i++) segs.push([i, i + 1, 0, 10]);
+    for (let i = 11; i < 21; i++) segs.push([i, i + 1, 1, 10]);
+    // a bud starts at J (node 4); a fusion ends there
+    if (bud) segs.push([4, 22, 2, 4]);
+    for (let i = 22; i < (bud ? 31 : 32); i++) segs.push([i, i + 1, 2, 4]);
+    if (!bud) segs.push([32, 4, 2, 4]);
+    // F's piece over T: its first ((38, 103) → (38, 99)), or (38, 98) → (38, 102)
+    const over = bud ? 20 : 29;
+    const g = Object.assign(graph(nodes, segs, [-1, -1, bud ? 3 : -1]), {
+      segCross: [] as number[],
+      crossNext: [-1, -1],
+      crossSeg: [15, over],
+    });
+    g.segCross = g.segA.map(() => -1);
+    if (!bud) {
+      g.segFusion[30] = 0;
+      g.fusionNode.push(4);
+    }
+    // crossing 0: T's piece 15 (40–48) over U's piece 4 (J → (42, 99)), held by T's last piece;
+    // crossing 1: F over T's piece 14, held by F's last piece
+    for (const [o, u, x, holder] of [
+      [15, 4, 41, 19],
+      [over, 14, 38, segs.length - 1],
+    ]) {
+      const c = g.crossOver.length;
+      g.crossOver.push(o);
+      g.crossUnder.push(u);
+      g.crossX.push(x);
+      g.crossY.push(100);
+      g.crossKey.push(c);
+      g.overlayNext.push(-1);
+      g.segOverlay[holder] = c;
+      g.segCross[u] = c;
+    }
+    return g;
+  };
+
+  it("a bridge leaves a tube's wall on a parent or host that lies under it near the mouth", () => {
+    for (const bud of [true, false]) {
+      const g = mouthUnder(bud);
+      // T's lower wall where it lies over U, left of F's tube, inside U's piece 3's lumen
+      const y = 100 + owOf(g, 14) - WALL / 2;
+      const pts = [32.5, 33.5, 34.5, 35.2].map((x) => [x, y]);
+      for (const [x] of pts) expect(toSeg(g, 3, x, y)).toBeLessThan(4);
+      for (const top of tops(g, pts)) expect(isWall(top?.style)).toBe(true);
+      // F's end at J, with no lumen of U there, shows no solid wall cap past J: a bud's start
+      // is flat, a fusion closes like a dead end
+      for (const top of tops(g, [
+        [38, 103.6],
+        [37.4, 103.3],
+      ]))
+        expect(isLumen(top?.style)).toBe(true);
+    }
+  });
+
   it('the bridge covers the bottom tube, also after a later split of it', () => {
     // under hypha 0 on x = 20 (w = 10); over hypha 1 along y = 100 in 8 px pieces (w = 8)
     const nodes = [

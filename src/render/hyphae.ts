@@ -128,6 +128,7 @@ export function widthClip(
     }
   }
   let n = clipSegs(g, wSegs, ns, scale, out, 0);
+  indexUnder(g);
   for (let c = 0; c < g.crossOver.length; c++) {
     const o = g.crossOver[c];
     const u = g.crossUnder[c];
@@ -566,6 +567,7 @@ export function bridgeSpan(g: Growth, c: number, wall: number): number {
     g.segA.length,
     g.segHypha[o],
     g.segHypha[g.crossUnder[c]],
+    wall,
   );
   let hw = wall / 2;
   for (let i = 0; i < n; i++) hw = Math.max(hw, outerHalf(g, nb[i]) - wall);
@@ -667,10 +669,16 @@ let nNb = 0;
 /**
  * Fills `nb` with the living segments up to the holder, of neither hypha h nor hu, that share a
  * node with a walked piece, and the next piece of their hypha, ascending, no repeats; returns
- * the count. A segment with a crossing under it is left out: its lumen, drawn unclipped, would
- * cover that tube.
+ * the count. A segment that lies under a tube is left out: its lumen, drawn unclipped, would
+ * cover that tube. Needs `indexUnder`.
  */
-function junctions(g: Growth, holder: number, h: number, hu: number): number {
+function junctions(
+  g: Growth,
+  holder: number,
+  h: number,
+  hu: number,
+  wall: number,
+): number {
   nNb = 0;
   for (let i = 0; i < nWalked; i++)
     for (let e = 0; e < 2; e++) {
@@ -683,19 +691,26 @@ function junctions(g: Growth, holder: number, h: number, hu: number): number {
           g.segA[q] === node
             ? ofHypha(g, g.segB[q], hq, 0)
             : ofHypha(g, g.segA[q], hq, 1);
-        if (addNb(g, q, holder) && next >= 0) addNb(g, next, holder);
+        if (addNb(g, q, holder, wall) && next >= 0)
+          addNb(g, next, holder, wall);
       }
     }
   return nNb;
 }
 
 /**
- * Inserts q into `nb` (ascending, no repeats) unless it is newer than the holder, dead or has a
- * crossing under it; returns whether it is in `nb`.
+ * Inserts q into `nb` (ascending, no repeats) unless it is newer than the holder, dead or under
+ * a tube; returns whether it is in `nb`.
  */
-function addNb(g: Growth, q: number, holder: number): boolean {
+function addNb(g: Growth, q: number, holder: number, wall: number): boolean {
   // `?.`: hand-built test graphs carry no death or crossing fields
-  if (q > holder || g.segDeath?.[q] >= 0 || g.segCross?.[q] >= 0) return false;
+  if (
+    q > holder ||
+    g.segDeath?.[q] >= 0 ||
+    g.segCross?.[q] >= 0 ||
+    covered(g, q, wall)
+  )
+    return false;
   let j = nNb;
   for (; j > 0 && nb[j - 1] > q; j--);
   if (j > 0 && nb[j - 1] === q) return true;
@@ -707,6 +722,25 @@ function addNb(g: Growth, q: number, holder: number): boolean {
   nb.copyWithin(j + 1, j, nNb++);
   nb[j] = q;
   return true;
+}
+
+/**
+ * Whether a living tube crosses over segment q's hypha where its band (`bandHalf`) reaches q.
+ * Needs `indexUnder`.
+ */
+function covered(g: Growth, q: number, wall: number): boolean {
+  // hand-built test graphs carry no crossSeg, so no index
+  if (!g.crossSeg) return false;
+  const p1 = g.segPos[q];
+  const p0 = p1 - g.segLen[q];
+  for (let d = underHead[g.segHypha[q]]; d >= 0; d = underNext[d]) {
+    const u = g.crossUnder[d];
+    if (g.segDeath?.[g.crossOver[d]] >= 0 || g.segDeath?.[u] >= 0) continue;
+    const a = along(g, d, u);
+    const half = bandHalf(g, d, wall);
+    if (a > p0 - half && a < p1 + half) return true;
+  }
+  return false;
 }
 
 /**
@@ -1260,21 +1294,29 @@ function cover(
       g.segDeath?.[u] >= 0
     )
       continue;
-    // the over tube's band along the under one: its outer half + wall across, shifted by the
-    // under tube's outer half · |cot| at its edges (widest wobble)
-    const sin = crossSin(g, d);
-    const half =
-      ((g.segWidth[o] / 2) * (1 + WOBBLE) +
-        wall +
-        (g.segWidth[u] / 2) * (1 + WOBBLE) * Math.sqrt(1 - sin * sin)) /
-      sin;
-    if (Math.abs(along(g, d, u) - at) >= reach + half) continue;
+    if (Math.abs(along(g, d, u) - at) >= reach + bandHalf(g, d, wall)) continue;
     let seen = false;
     for (let j = 0; j < n && !seen; j++) seen = again[j] === d;
     // shortcut: past REDO crossings a bridge leaves the rest under it; raise REDO if seen
     if (!seen && n < REDO) again[n++] = d;
   }
   return n;
+}
+
+/**
+ * Half-length of crossing d's over tube's band along the under one: its outer half + wall
+ * across, shifted by the under tube's outer half · |cot| at its edges (widest wobble).
+ */
+function bandHalf(g: Growth, d: number, wall: number): number {
+  const sin = crossSin(g, d);
+  return (
+    ((g.segWidth[g.crossOver[d]] / 2) * (1 + WOBBLE) +
+      wall +
+      (g.segWidth[g.crossUnder[d]] / 2) *
+        (1 + WOBBLE) *
+        Math.sqrt(1 - sin * sin)) /
+    sin
+  );
 }
 
 /** Position along its hypha of crossing c, which lies on that hypha's segment s. */
@@ -1392,7 +1434,13 @@ function bridge(
         fr[FR * (j - 1) + k] = t;
       }
   const o = g.crossOver[c];
-  const nj = junctions(g, holder, g.segHypha[o], g.segHypha[g.crossUnder[c]]);
+  const nj = junctions(
+    g,
+    holder,
+    g.segHypha[o],
+    g.segHypha[g.crossUnder[c]],
+    wall,
+  );
   // a neighbour's lumen within hw of where the bridge's strokes reach: overSpan − wall
   const rj = overSpan(g, c, wall) - wall;
   let e = 0;
@@ -1455,7 +1503,12 @@ function bridge(
       palette,
       scale,
     );
-    if (runs[r + 6] !== 1 && capped(g, q))
+    // a fusion whose host lies under a tube there (no junction lumen) closes like a dead end
+    const hq = g.segFusion[q] >= 0 ? host(g, q) : -1;
+    if (
+      runs[r + 6] !== 1 &&
+      (capped(g, q) || (hq >= 0 && covered(g, hq, wall)))
+    )
       halfRing(
         ctx,
         g,
