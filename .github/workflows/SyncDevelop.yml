@@ -1,0 +1,15 @@
+name: Sync develop
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # a plain push only fast-forwards; if develop moved on, it fails and changes nothing
+      - run: git push origin HEAD:develop
