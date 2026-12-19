@@ -1744,6 +1744,13 @@ describe('render', () => {
     const reachOut = (Math.max(...g.segWidth) / 2) * (1 + WOBBLE) + 2;
     let cut = 0;
     let shown = 0;
+    let hidden = 0;
+    /** The drawn outer half of piece s (its wobble at its start). */
+    const outerHalf = (g: Growth, s: number) =>
+      (g.segWidth[s] / 2) *
+      (1 +
+        WOBBLE *
+          noise1(g.hyphaKey[g.segHypha[s]], (g.segPos[s] - g.segLen[s]) / 40));
     for (const k of cutting.slice(0, 6)) {
       const cx = g.crossX[k];
       const cy = g.crossY[k];
@@ -1792,7 +1799,32 @@ describe('render', () => {
           // every point of the drawn box: hidden inside the over tube, drawn clear of every band
           // (its anti-alias margin, and 3 × the quarter px its merged runs may stray: in line, in
           // width and as their own margin)
-          for (const { tf, d, clips } of draw()) {
+          const boxes = draw();
+          // hidden: drawn without the bridges, every point of its box lies under an over tube
+          if (!boxes.length) {
+            const kept = [...g.segCross];
+            g.segCross.fill(-1);
+            const bare = draw();
+            kept.forEach((v, q) => {
+              g.segCross[q] = v;
+            });
+            expect(bare.length).toBeGreaterThan(0);
+            for (const { tf, d } of bare)
+              for (let i = 0; i <= 8; i++)
+                for (let j = 0; j <= 8; j++) {
+                  const lx = d[0] + (d[2] * i) / 8;
+                  const ly = d[1] + (d[3] * j) / 8;
+                  const X = tf[0] * lx + tf[2] * ly + tf[4];
+                  const Y = tf[1] * lx + tf[3] * ly + tf[5];
+                  expect(
+                    othersNear.some(
+                      (s) => segDist(g, s, X, Y) <= outerHalf(g, s) + 0.5,
+                    ),
+                  ).toBe(true);
+                }
+            hidden++;
+          }
+          for (const { tf, d, clips } of boxes) {
             const [a, b, c, dd, e, f] = tf;
             const [x0, y0, w, h] = d;
             for (let i = 0; i <= 8; i++)
@@ -1826,6 +1858,7 @@ describe('render', () => {
     }
     expect(cut).toBeGreaterThan(100);
     expect(shown).toBeGreaterThan(100);
+    expect(hidden).toBeGreaterThan(0);
   });
 
   /**
@@ -1994,6 +2027,13 @@ describe('render', () => {
     expect(r.rec.clips).toBe(0);
     expect(r.boxes.length).toBe(1);
     expect(r.boxes[0].clips.length).toBe(0);
+  });
+
+  it('a nucleus across a joint of the over hypha is drawn', () => {
+    // over runs meet at (26, 100), turning 25°; this box reaches either side of the joint
+    const r = liveClips(bent(25), 18.5, 0.4);
+    expect(r.boxes.length).toBe(1);
+    expect(r.rec.clips).toBe(1);
   });
 
   it('drawLive grows no scratch once grown, on a network with crossings', () => {
