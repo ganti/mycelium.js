@@ -12,7 +12,6 @@ import {
 import { base, run } from '../sim/test-utils';
 import { createTransport, lateralRoom } from '../sim/transport';
 import {
-  band,
   bridgeReach,
   bridgeSpan,
   deathClip,
@@ -2654,37 +2653,6 @@ describe('junctions', () => {
           pts.push([x, y]);
     expect(pts.length).toBeGreaterThan(100);
     for (const top of tops(g, pts)) expect(o.has(top?.style)).toBe(true);
-  });
-
-  it('a band is one contour round a gentle walk, a capsule per run past a 30° turn', () => {
-    for (const [deg, polys] of [
-      [20, 1],
-      [45, 2],
-    ]) {
-      const g = r3(5, deg);
-      // runs [x0, y0, x1, y1, own, open0, open1] along pieces 2 and 3, both ends open
-      const run = (s: number, o0: number, o1: number) => [
-        g.nodeX[g.segA[s]],
-        g.nodeY[g.segA[s]],
-        g.nodeX[g.segB[s]],
-        g.nodeY[g.segB[s]],
-        s,
-        o0,
-        o1,
-      ];
-      const runs = new Float64Array([...run(2, 1, 0), ...run(3, 0, 1)]);
-      let n = 0;
-      const ctx = new Proxy(
-        {},
-        {
-          get: (_, k: string) => () => {
-            if (k === 'moveTo') n++;
-          },
-        },
-      ) as unknown as CanvasRenderingContext2D;
-      band(ctx, runs, 2, g as unknown as G, 1);
-      expect(n).toBe(polys);
-    }
   });
 
   it('the bridge draws only within the over tube, and no wall on a lumen past its walk', () => {

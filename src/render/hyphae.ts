@@ -895,28 +895,6 @@ function walkTube(
 
 const COS30 = Math.cos(Math.PI / 6);
 
-/**
- * Appends one closed contour round a walked tube (runs[0..n)): its centre line offset on each
- * side by the owner's outer half + `pad` (at a joint the larger, along the bisector), flat
- * across open ends, round at the hypha's real ends; at (x·k + ex, y·k + ey). Past a 30° turn
- * the inner offsets could cross, so it appends a capsule per run instead (same winding: a
- * nonzero union).
- */
-export function band(
-  ctx: CanvasRenderingContext2D,
-  runs: Float64Array,
-  n: number,
-  g: Growth,
-  pad: number,
-  k = 1,
-  ex = 0,
-  ey = 0,
-): void {
-  if (sharp(runs, 0, n))
-    for (let j = 0; j < n; j++) contour(ctx, runs, j, j + 1, g, pad, k, ex, ey);
-  else contour(ctx, runs, 0, n, g, pad, k, ex, ey);
-}
-
 /** Whether runs [i0, i1) turn past 30° at a joint. */
 function sharp(runs: Float64Array, i0: number, i1: number): boolean {
   for (let i = i0 + 1; i < i1; i++) {
@@ -1112,7 +1090,13 @@ export function overBand(
   else contour(ctx, ovRuns, a + i, a + i + 1, g, ov.pad, k, ex, ey);
 }
 
-/** `band`'s contour round runs [i0, i1): one side forward, the end, the other side back, the start. */
+/**
+ * Appends one closed contour round runs [i0, i1): their centre line offset on each side by the
+ * owner's outer half + `pad` (at a joint the larger, along the bisector), flat across open ends,
+ * round at the hypha's real ends; at (x·k + ex, y·k + ey). One side forward, the end, the other
+ * side back, the start. Past a 30° turn (`sharp`) the inner offsets could cross, so callers
+ * take a capsule per run (same winding: a nonzero union).
+ */
 function contour(
   ctx: CanvasRenderingContext2D,
   runs: Float64Array,
