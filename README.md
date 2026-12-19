@@ -6,7 +6,7 @@
 
 A living mycelium for your canvas. Red threads (hyphae) grow from a single point, branch and join, while glowing dots (nuclei) stream through them in pulses. One seed, one mycelium: the same number always grows the same way.
 
-[![Red threads with glowing dots: a mycelium grown by mycelium.js. Opens the playground.](https://raw.githubusercontent.com/ganti/mycelium.js/main/docs/hero.jpg)](https://ganti.github.io/mycelium.js/)
+[![A mycelium growing out from the center to music. Opens the playground.](https://raw.githubusercontent.com/ganti/mycelium.js/main/docs/hero.gif)](https://ganti.github.io/mycelium.js/)
 
 **Start in the [playground](https://ganti.github.io/mycelium.js/).** Try the settings, colors and modulations, play it to your own song, and copy the embed code when it looks right. No need to work out the options by hand.
 
