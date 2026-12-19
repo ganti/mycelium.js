@@ -490,8 +490,8 @@ let clips = 0;
 const hidden = { n: 0 };
 
 /**
- * Marks in `held` the crossings in a segment's overlay chain; a dying one's too, as its bridge
- * still fades on a slot canvas.
+ * Marks in `held` the crossings in a segment's overlay chain; a dying one's too, as a nucleus
+ * still on a dying under tube lies below the living over tube.
  */
 function heldBy(g: Growth): void {
   const nc = g.crossOver.length;

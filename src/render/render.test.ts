@@ -2001,7 +2001,7 @@ describe('render', () => {
     g.crossDown[0] = 1;
     expect(liveClips(g, 12, 2).rec.clips).toBe(0);
     g.segOverlay[4] = 0;
-    // a dying holder still holds: its bridge fades on a slot canvas over the nuclei
+    // a dying holder still holds: a nucleus on a dying under tube lies below the living over tube
     g.segDeath[4] = 0;
     expect(liveClips(g, 12, 2).rec.clips).toBe(1);
     g.segDeath[4] = -1;
