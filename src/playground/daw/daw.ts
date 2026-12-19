@@ -1186,7 +1186,7 @@ export function createDaw(root: HTMLElement, deps: DawDeps): Daw {
         .filter((l) => /^https?:\/\//.test(l.url))
         .map(({ url, label }) => {
           const [n, c] = linkName(url);
-          return `<a class="${c}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${esc(label || n)} ↗</a>`;
+          return `<a class="${c}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${esc(label || n)}</a>`;
         })
         .join('');
     },
