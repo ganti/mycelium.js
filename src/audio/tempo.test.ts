@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { createRandom } from '../random';
+import { findTempo } from './tempo';
+
+const SR = 44100;
+
+/** A drum kit over a quiet noise floor; each part lists where it hits within a bar, in beats. */
+function song(
+  seconds: number,
+  bpm: number,
+  first: number,
+  parts: {
+    bar?: number;
+    kick?: [at: number, amp: number][];
+    snare?: number[];
+    hats?: number[];
+    tone?: number;
+    pause?: [number, number];
+  } = {},
+) {
+  const { bar = 1, kick = [[0, 0.8]], snare = [], hats = [], tone = 0 } = parts;
+  const [p0, p1] = parts.pause ?? [seconds, seconds];
+  const rnd = createRandom(3);
+  const x = new Float32Array(seconds * SR).map(
+    (_, i) =>
+      (rnd() - 0.5) * 0.01 + tone * Math.sin((2 * Math.PI * 55 * i) / SR),
+  );
+  const put = (t: number, len: number, wave: (i: number) => number) => {
+    const s = Math.round(t * SR);
+    const n = len * SR;
+    for (let i = 0; i < n && s + i < x.length; i++)
+      x[s + i] += wave(i) * (1 - i / n);
+  };
+  const sine = (hz: number, amp: number) => (i: number) =>
+    amp * Math.sin((2 * Math.PI * hz * i) / SR);
+  const beat = 60 / bpm;
+  const times: number[] = [];
+  for (let k = 0; first + k * beat < seconds; k++) {
+    const t = first + k * beat;
+    times.push(t);
+    if (k % bar) continue;
+    for (const [at, amp] of kick) {
+      const u = t + at * beat;
+      if (u < p0 || u > p1) put(u, 0.12, sine(60, amp));
+    }
+    for (const at of snare) put(t + at * beat, 0.1, () => (rnd() - 0.5) * 0.8);
+    for (const at of hats) put(t + at * beat, 0.03, sine(6000, 0.3));
+  }
+  return { x, times };
+}
+
+const worst = (times: number[], beats: ArrayLike<number>) => {
+  const b = Array.from(beats);
+  return Math.max(
+    ...times.map((t) => Math.min(...b.map((v) => Math.abs(v - t)))),
+  );
+};
+
+describe('findTempo', () => {
+  for (const bpm of [97.3, 113.035, 121, 132, 170])
+    it(`stays on the kick for a whole song at ${bpm} BPM`, () => {
+      const { x, times } = song(180, bpm, 0.206);
+      const t = findTempo(x, SR);
+      expect(Math.abs(t.bpm - bpm)).toBeLessThan(0.01);
+      expect(worst(times, t.beats)).toBeLessThan(0.008);
+      expect(Math.abs(t.beats.length - times.length)).toBeLessThanOrEqual(1);
+    });
+
+  it('locks to the kick, not the off-beat hats, and holds through a break', () => {
+    const { x, times } = song(120, 116, 0.31, { hats: [0.5], pause: [50, 70] });
+    expect(worst(times, findTempo(x, SR).beats)).toBeLessThan(0.008);
+  });
+
+  it('is not fooled by a syncopated kick', () => {
+    const { x, times } = song(120, 170, 0.2, {
+      kick: [
+        [0, 0.8],
+        [0.625, 0.4],
+      ],
+    });
+    const t = findTempo(x, SR);
+    expect(Math.abs(t.bpm - 170)).toBeLessThan(0.01);
+    expect(worst(times, t.beats)).toBeLessThan(0.008);
+  });
+
+  it('finds the beat without any bass', () => {
+    const { x, times } = song(60, 124, 0.1, { kick: [], hats: [0] });
+    const t = findTempo(x, SR);
+    expect(Math.abs(t.bpm - 124)).toBeLessThan(0.05);
+    expect(worst(times, t.beats)).toBeLessThan(0.008);
+  });
+
+  it('follows the snare when the bass is a held tone', () => {
+    const { x, times } = song(60, 120, 0.2, {
+      kick: [],
+      snare: [0],
+      hats: [0.5],
+      tone: 0.2,
+    });
+    const t = findTempo(x, SR);
+    expect(Math.abs(t.bpm - 120)).toBeLessThan(0.05);
+    expect(worst(times, t.beats)).toBeLessThan(0.015);
+  });
+
+  for (const [bpm, bar, snare] of [
+    [150, 3, [1, 2]],
+    [100, 3, [1, 2]],
+    [140, 4, [2]],
+  ] as const)
+    it(`counts beats with one kick per bar of ${bar} at ${bpm} BPM`, () => {
+      const { x, times } = song(120, bpm, 0.2, { bar, snare: [...snare] });
+      const t = findTempo(x, SR);
+      expect(Math.abs(t.bpm - bpm)).toBeLessThan(0.05);
+      expect(worst(times, t.beats)).toBeLessThan(0.015);
+    });
+
+  it('keeps a beat at the very start', () => {
+    expect(findTempo(song(60, 120, 0).x, SR).beats[0]).toBeLessThan(0.008);
+  });
+
+  it('works at 48 kHz', () => {
+    const n = 60 * 48000;
+    const x = new Float32Array(n);
+    for (let t = 0.25; t < 60; t += 0.5)
+      for (let i = 0; i < 4800 && t * 48000 + i < n; i++)
+        x[t * 48000 + i] = Math.sin((2 * Math.PI * 60 * i) / 48000);
+    const r = findTempo(x, 48000);
+    expect(Math.abs(r.bpm - 120)).toBeLessThan(0.02);
+    expect(Math.abs(r.beats[0] - 0.25)).toBeLessThan(0.008);
+  });
+
+  it('has no tempo in silence or a fragment', () => {
+    for (const n of [0, 100, SR / 2, 5 * SR]) {
+      const t = findTempo(new Float32Array(n), SR);
+      expect(t.bpm).toBe(0);
+      expect(t.beats.length).toBe(0);
+    }
+  });
+});
