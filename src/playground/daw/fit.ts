@@ -306,27 +306,6 @@ function tryCv(
   };
 }
 
-/** Onset strength near a beat against what chance would put there; about 1 on a beatless track. */
-export function beatConfidence(a: Analysis): number {
-  const b = a.beats;
-  const n = b.length;
-  if (n < 2) return 0;
-  const near = 2 * a.dt;
-  let all = 0;
-  let on = 0;
-  let j = 0;
-  for (let i = 0; i < a.onsets.length; i++) {
-    const t = a.onsets[i];
-    while (j < n - 2 && b[j + 1] < t) j++;
-    const d = Math.min(Math.abs(t - b[j]), Math.abs(t - b[j + 1]));
-    all += a.onsetStrength[i];
-    if (d <= near) on += a.onsetStrength[i];
-  }
-  const bpm = (60 * (n - 1)) / (b[n - 1] - b[0]);
-  const chance = Math.min(1, (4 * a.dt * bpm) / 60);
-  return all > 0 && chance > 0 ? on / all / chance : 0;
-}
-
 interface GateCandidate {
   source: Source;
   trigger: Trigger;
@@ -578,7 +557,6 @@ export function fit(
     const found: GateCandidate[] = [];
     for (const s of g.sources) {
       if (s === 'beats') {
-        if (beatConfidence(a) < ch.beatConfidence) continue;
         const x = tryBeats(a, k, g, mid);
         if (x) found.push(x);
         continue;

@@ -153,6 +153,65 @@ describe('findTempo', () => {
     expect(Math.abs(r.beats[0] - 0.25)).toBeLessThan(0.008);
   });
 
+  it('keeps the tempo of soft drums played by hand', () => {
+    const rnd = createRandom(11);
+    const x = new Float32Array(120 * SR).map(() => (rnd() - 0.5) * 0.02);
+    const late = () => (rnd() - 0.5) * 0.04;
+    const put = (t: number, len: number, wave: (i: number) => number) => {
+      const s = Math.round(t * SR);
+      const n = len * SR;
+      for (let i = 0; i < n && s + i < x.length; i++)
+        x[s + i] += wave(i) * Math.min(1, i / 400) * (1 - i / n);
+    };
+    for (let k = 0; k < 238; k++) {
+      const t = 0.3 + k * 0.5;
+      if (k % 2) put(t + late(), 0.12, () => (rnd() - 0.5) * 0.15);
+      else
+        put(
+          t + late(),
+          0.15,
+          (i) => 0.2 * Math.sin((2 * Math.PI * 60 * i) / SR),
+        );
+      put(t + 0.25 + late(), 0.05, () => (rnd() - 0.5) * 0.06);
+    }
+    expect(Math.abs(findTempo(x, SR).bpm - 120)).toBeLessThan(0.1);
+  });
+
+  const beatless: Record<string, () => Float32Array> = {
+    'white noise': () => {
+      const rnd = createRandom(2);
+      return new Float32Array(120 * SR).map(() => rnd() - 0.5);
+    },
+    'bass hits at random times': () => {
+      const rnd = createRandom(2);
+      const x = new Float32Array(120 * SR);
+      for (let t = 0.2; t < 119; t += 0.1 + rnd() * 0.9) {
+        const s = Math.round(t * SR);
+        const hz = 50 + rnd() * 50;
+        for (let i = 0; i < 5000; i++)
+          x[s + i] +=
+            0.6 * Math.sin((2 * Math.PI * hz * i) / SR) * (1 - i / 5000);
+      }
+      return x;
+    },
+    'a slow pad': () => {
+      const rnd = createRandom(2);
+      return new Float32Array(120 * SR).map(
+        (_, i) =>
+          0.3 *
+            Math.sin((2 * Math.PI * 220 * i) / SR) *
+            (1 + 0.5 * Math.sin((0.7 * i) / SR)) +
+          (rnd() - 0.5) * 0.02,
+      );
+    },
+  };
+  for (const [name, make] of Object.entries(beatless))
+    it(`finds no beat in ${name}`, () => {
+      const t = findTempo(make(), SR);
+      expect(t.bpm).toBe(0);
+      expect(t.beats.length).toBe(0);
+    });
+
   it('has no tempo in silence or a fragment', () => {
     for (const n of [0, 100, SR / 2, 5 * SR]) {
       const t = findTempo(new Float32Array(n), SR);

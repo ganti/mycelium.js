@@ -7,8 +7,8 @@ const ATTACK_MS = 20;
 const SMOOTH_MS = 6;
 /** Bass power below this share of the treble power is leakage, not bass. */
 const NO_BASS = 0.05;
-/** How far the bass attacks must pile up over an even spread to carry a beat; held tones stay near 1 to 2. */
-const BASS_BEAT = 2.5;
+/** How far a band's attacks must pile up over an even spread to carry a beat; noise, pads and random hits stay near 1 to 2. */
+const MIN_PILE = 2.5;
 /** Beats over which the rough tempo has to repeat. */
 const REPEATS = 4;
 const TREBLE_WEIGHT = 2;
@@ -214,10 +214,11 @@ export function findTempo(
     beat = onSteady;
   }
   // one band sets the start: mixed, off-beat hats would pull it away from the kick
-  if (!hasBass || beat.over < BASS_BEAT) {
+  if (!hasBass || beat.over < MIN_PILE) {
     period = steady;
     beat = pile(treble, steady);
   }
+  if (beat.over < MIN_PILE) return none;
   // just before the end of the period is a beat at 0
   const first = period - beat.at <= SMOOTH_MS ? 0 : beat.at;
   const beats: number[] = [];

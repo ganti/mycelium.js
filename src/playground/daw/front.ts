@@ -161,8 +161,10 @@ const tube = () =>
   `<span class="tube">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<i>${d}</i>`).join('')}</span>`;
 const bpmOf = (a: Analysis | null) =>
   a ? Math.max(0, Math.min(999, Math.round(a.bpm))) : 0;
+const bpmLabel = (a: Analysis | null) =>
+  !a ? 'No BPM yet' : a.bpm ? `${bpmOf(a)} BPM` : 'No steady beat';
 const bpmTubes = (a: Analysis | null) =>
-  `<div class="bpm idle" role="img" title="${a ? `${bpmOf(a)} BPM` : 'No BPM yet'}" aria-label="${a ? `${bpmOf(a)} BPM` : 'No BPM yet'}">${tube() + tube() + tube()}<small>BPM</small><span class="dots"><i></i><i></i><i></i><i></i></span></div>`;
+  `<div class="bpm idle" role="img" title="${bpmLabel(a)}" aria-label="${bpmLabel(a)}">${tube() + tube() + tube()}<small>BPM</small><span class="dots"><i></i><i></i><i></i><i></i></span></div>`;
 
 export function createFront(ctx: FrontCtx): Front {
   const el = document.createElement('div');

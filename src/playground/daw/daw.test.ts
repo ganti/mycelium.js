@@ -1928,6 +1928,16 @@ describe('BPM nixie tubes', () => {
     expect(front.el.querySelector('.bpm.idle')).not.toBeNull();
   });
 
+  it('says so when the song has no steady beat', () => {
+    a = { ...A1, bpm: 0, beats: new Float64Array(0) };
+    front.build();
+    const box = front.el.querySelector('.bpm');
+    expect(box?.getAttribute('title')).toBe('No steady beat');
+    expect(box?.getAttribute('aria-label')).toBe('No steady beat');
+    a = A1;
+    front.build();
+  });
+
   it('counts up to the BPM and the beat dots follow the beats', () => {
     now = 1000;
     front.live(0.7, true);

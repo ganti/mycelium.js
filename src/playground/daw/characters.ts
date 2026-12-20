@@ -31,7 +31,6 @@ export interface GateChar {
 export interface Characters {
   maxR: number;
   tie: number;
-  beatConfidence: number;
   energy: { onsets: Range; bpm: Range };
   /** mean number of CVs away from rest at once */
   busy: Range;
@@ -43,7 +42,6 @@ export interface Characters {
 export const CHARACTERS: Characters = {
   maxR: 0.85,
   tie: 0.05,
-  beatConfidence: 1.5,
   energy: { onsets: [120, 200], bpm: [80, 140] },
   busy: [2.7, 3],
   cv: {

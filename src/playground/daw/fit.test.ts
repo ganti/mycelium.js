@@ -16,13 +16,7 @@ import {
   type GateChar,
 } from './characters';
 // biome reads a bare autofit() call as a focused test
-import {
-  fit as autofit,
-  beatConfidence,
-  cvCurve,
-  energy,
-  measure,
-} from './fit';
+import { fit as autofit, cvCurve, energy, measure } from './fit';
 
 const dt = 0.02;
 function an(over: Partial<Analysis> = {}, frames = 1500): Analysis {
@@ -212,7 +206,7 @@ const randomOnsets = () => {
   const r = createRandom(7);
   const onsets = Float64Array.from({ length: 600 }, () => r() * 300).sort();
   return an(
-    { beats, onsets, onsetStrength: Float64Array.from(onsets, () => r()) },
+    { onsets, onsetStrength: Float64Array.from(onsets, () => r()) },
     LONG,
   );
 };
@@ -229,9 +223,16 @@ const flash = CHARACTERS.gate.flash as GateChar;
 const gateOf = (c: MusicConfig, k: string) =>
   c.triggers.find((t) => t.output === k);
 
-it('beat confidence is high on a steady beat and low on random onsets', () => {
-  expect(beatConfidence(onBeat())).toBeGreaterThan(2);
-  expect(beatConfidence(randomOnsets())).toBeLessThan(1.3);
+it('trusts the grid even when the onsets fall between its beats', () => {
+  const onsets = beats.map((t) => t + 0.25);
+  const { config } = autofit(
+    onBeat({ onsets }),
+    gates({ pulse: CHARACTERS.gate.pulse as GateChar }),
+  );
+  expect(gateOf(config, 'pulse')).toMatchObject({
+    source: 'beats',
+    rule: 'every',
+  });
 });
 
 it("burst lands on every 8 bars, the Every knob's top", () => {
@@ -517,7 +518,6 @@ const lively = () =>
 const BUDGET: Characters = {
   maxR: 0.85,
   tie: 0.05,
-  beatConfidence: 1.5,
   energy: { onsets: [120, 200], bpm: [80, 140] },
   busy: [2.7, 3],
   cv: {
