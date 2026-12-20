@@ -463,12 +463,8 @@
 #daw .front .tmod.cvmod {
   background-color: #26313b;
 }
-#daw .front .tmod .lane {
-  padding-right: 0;
-}
 #daw .front .tmod .screen {
   border-radius: 0;
-  margin-right: 6px;
 }
 #daw .front .tface {
   display: grid;
