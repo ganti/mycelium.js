@@ -7,8 +7,12 @@ const ATTACK_MS = 20;
 const SMOOTH_MS = 6;
 /** Bass power below this share of the treble power is leakage, not bass. */
 const NO_BASS = 0.05;
-/** How far a band's attacks must pile up over an even spread to carry a beat; noise, pads and random hits stay near 1 to 2. */
-const MIN_PILE = 2.5;
+/** How far the bass attacks must pile up over an even spread to set the beat; under a held tone they stay near 1 to 2. */
+const BASS_LEADS = 2.5;
+/** Attacks closer together than this count as one hit. */
+const HIT_MS = 50;
+/** Evidence a beat needs: chance reaches about 5, whole songs start at about 20, short clips at about 8. */
+const MIN_EVIDENCE = 7.5;
 /** Beats over which the rough tempo has to repeat. */
 const REPEATS = 4;
 const TREBLE_WEIGHT = 2;
@@ -168,14 +172,17 @@ function exactPeriod(env: Float32Array, rough: number): number {
   return COARSE_MS / (base + scan(near, width / 4, width / 32, 4));
 }
 
-/** Where in the period the attacks pile up, ms, and how far over an even spread. */
+/**
+ * Where in the period the attacks pile up, ms, how far over an even spread, and the evidence for a beat: the
+ * log of how unlikely it is that so many hits meet there by chance. A few notes line up with some grid easily.
+ */
 function pile(env: Float32Array, period: number) {
   const n = Math.ceil(period);
   const fold = new Float64Array(n);
-  let total = 0;
+  const hits = new Float64Array(Math.ceil(env.length / HIT_MS));
   for (let i = 0; i < env.length; i++) {
     fold[Math.floor(i % period)] += env[i];
-    total += env[i];
+    hits[Math.floor(i / HIT_MS)] += env[i];
   }
   let best = 0;
   let at = 0;
@@ -187,8 +194,23 @@ function pile(env: Float32Array, period: number) {
       at = j;
     }
   }
-  const even = (total * (2 * SMOOTH_MS + 1)) / n;
-  return { at, over: even > 0 ? best / even : 0 };
+  let total = 0;
+  let square = 0;
+  for (const h of hits) {
+    total += h;
+    square += h * h;
+  }
+  if (!(square > 0)) return { at, over: 0, evidence: 0 };
+  // as many equal hits as these of mixed strength are worth
+  const count = (total * total) / square;
+  const expected = (count * (2 * SMOOTH_MS + 1)) / n;
+  const found = (count * best) / total;
+  const over = found / expected;
+  return {
+    at,
+    over,
+    evidence: found * Math.log(over) - (found - expected),
+  };
 }
 
 /** The song's steady tempo and its beat times in seconds; bpm 0 and no beats when there is none. */
@@ -214,11 +236,11 @@ export function findTempo(
     beat = onSteady;
   }
   // one band sets the start: mixed, off-beat hats would pull it away from the kick
-  if (!hasBass || beat.over < MIN_PILE) {
+  if (!hasBass || beat.over < BASS_LEADS) {
     period = steady;
     beat = pile(treble, steady);
   }
-  if (beat.over < MIN_PILE) return none;
+  if (beat.evidence < MIN_EVIDENCE) return none;
   // just before the end of the period is a beat at 0
   const first = period - beat.at <= SMOOTH_MS ? 0 : beat.at;
   const beats: number[] = [];

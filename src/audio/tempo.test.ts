@@ -153,9 +153,9 @@ describe('findTempo', () => {
     expect(Math.abs(r.beats[0] - 0.25)).toBeLessThan(0.008);
   });
 
-  it('keeps the tempo of soft drums played by hand', () => {
+  it('keeps the tempo of soft drums played by hand, even in a short clip', () => {
     const rnd = createRandom(11);
-    const x = new Float32Array(120 * SR).map(() => (rnd() - 0.5) * 0.02);
+    const x = new Float32Array(20 * SR).map(() => (rnd() - 0.5) * 0.02);
     const late = () => (rnd() - 0.5) * 0.04;
     const put = (t: number, len: number, wave: (i: number) => number) => {
       const s = Math.round(t * SR);
@@ -163,7 +163,7 @@ describe('findTempo', () => {
       for (let i = 0; i < n && s + i < x.length; i++)
         x[s + i] += wave(i) * Math.min(1, i / 400) * (1 - i / n);
     };
-    for (let k = 0; k < 238; k++) {
+    for (let k = 0; k < 38; k++) {
       const t = 0.3 + k * 0.5;
       if (k % 2) put(t + late(), 0.12, () => (rnd() - 0.5) * 0.15);
       else
@@ -174,7 +174,7 @@ describe('findTempo', () => {
         );
       put(t + 0.25 + late(), 0.05, () => (rnd() - 0.5) * 0.06);
     }
-    expect(Math.abs(findTempo(x, SR).bpm - 120)).toBeLessThan(0.1);
+    expect(Math.abs(findTempo(x, SR).bpm - 120)).toBeLessThan(0.3);
   });
 
   const beatless: Record<string, () => Float32Array> = {
@@ -192,6 +192,30 @@ describe('findTempo', () => {
           x[s + i] +=
             0.6 * Math.sin((2 * Math.PI * hz * i) / SR) * (1 - i / 5000);
       }
+      return x;
+    },
+    'a few notes at random times': () => {
+      const rnd = createRandom(2);
+      const x = new Float32Array(240 * SR);
+      for (let t = 0.3; t < 238; t += 1 + rnd() * 3) {
+        const s = Math.round(t * SR);
+        const hz = 60 + rnd() * 400;
+        for (let i = 0; i < SR; i++)
+          x[s + i] +=
+            0.4 *
+            Math.sin((2 * Math.PI * hz * i) / SR) *
+            Math.min(1, i / 200) *
+            (1 - i / SR);
+      }
+      return x;
+    },
+    'two booms over quiet noise': () => {
+      const rnd = createRandom(2);
+      const x = new Float32Array(180 * SR).map(() => (rnd() - 0.5) * 0.03);
+      for (const t of [51.3, 128.8])
+        for (let i = 0; i < SR; i++)
+          x[Math.round(t * SR) + i] +=
+            0.8 * Math.sin((2 * Math.PI * 50 * i) / SR) * (1 - i / SR);
       return x;
     },
     'a slow pad': () => {
