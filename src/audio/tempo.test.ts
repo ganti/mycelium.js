@@ -114,6 +114,30 @@ describe('findTempo', () => {
       expect(worst(times, t.beats)).toBeLessThan(0.015);
     });
 
+  it('stays on the beat when a bassline plays long before the kick', () => {
+    const { x, times } = song(240, 126, 0.2, {
+      snare: [0],
+      hats: [0.5],
+      pause: [0, 192],
+    });
+    const rnd = createRandom(1);
+    for (const beat of times.slice(0, -4)) {
+      const from = Math.round(
+        (beat + (Math.floor(rnd() * 8) / 8) * (60 / 126)) * SR,
+      );
+      const n = (60 / 126) * (0.3 + rnd()) * SR;
+      const hz = 40 + rnd() * 50;
+      for (let i = 0; i < n; i++)
+        x[from + i] +=
+          0.35 *
+          Math.sin((2 * Math.PI * hz * i) / SR) *
+          Math.min(1, i / 100, (n - i) / 400);
+    }
+    const t = findTempo(x, SR);
+    expect(Math.abs(t.bpm - 126)).toBeLessThan(0.01);
+    expect(worst(times, t.beats)).toBeLessThan(0.015);
+  });
+
   it('keeps a beat at the very start', () => {
     expect(findTempo(song(60, 120, 0).x, SR).beats[0]).toBeLessThan(0.008);
   });

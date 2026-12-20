@@ -204,12 +204,19 @@ export function findTempo(
   const trebleSteps = coarsen(treble);
   const rough = roughPeriod(bassSteps, trebleSteps) * COARSE_MS;
   if (!rough) return none;
-  // one band sets the beat: mixed, off-beat hats would pull it away from the kick
+  const steady = exactPeriod(trebleSteps, rough);
   let period = exactPeriod(bassSteps, rough);
   let beat = pile(bass, period);
+  // a bassline without a kick drifts off the beat: the treble's tempo wins where the bass fits it better
+  const onSteady = pile(bass, steady);
+  if (onSteady.over > beat.over) {
+    period = steady;
+    beat = onSteady;
+  }
+  // one band sets the start: mixed, off-beat hats would pull it away from the kick
   if (!hasBass || beat.over < BASS_BEAT) {
-    period = exactPeriod(trebleSteps, rough);
-    beat = pile(treble, period);
+    period = steady;
+    beat = pile(treble, steady);
   }
   // just before the end of the period is a beat at 0
   const first = period - beat.at <= SMOOTH_MS ? 0 : beat.at;
