@@ -3,6 +3,7 @@ import { createRandom } from '../random';
 import { analyze, createAnalyzer, mixDown, setCrossover } from './analyze';
 // @ts-expect-error plain JS oracle without types
 import { analyse, eqCurves } from './mockup-reference.js';
+import { findTempo } from './tempo';
 
 const SR = 44100;
 
@@ -62,7 +63,16 @@ describe('analyze', () => {
     expect(Array.from(a.beats)).toEqual(Array.from(b.beats));
   });
 
-  it('parity with the mockup', () => {
+  it('takes tempo and beats from findTempo', () => {
+    const x = mix(20);
+    const a = analyze(x, SR);
+    const t = findTempo(x, SR);
+    expect(t.beats.length).toBeGreaterThan(30);
+    expect(a.bpm).toBe(t.bpm);
+    expect(Array.from(a.beats)).toEqual(Array.from(t.beats));
+  });
+
+  it('parity with the mockup, except the tempo', () => {
     const x = mix(20);
     const ref = analyse({
       sampleRate: SR,
@@ -72,10 +82,6 @@ describe('analyze', () => {
     });
     eqCurves(ref, [150, 2000]);
     const a = analyze(x, SR, [150, 2000]);
-    expect(Math.abs(a.bpm - ref.bpm)).toBeLessThan(1e-6);
-    expect(a.beats.length).toBe(ref.beats.length);
-    for (let i = 0; i < ref.beats.length; i++)
-      expect(Math.abs(a.beats[i] - ref.beats[i])).toBeLessThan(1e-9);
     expect(a.onsets.length).toBe(ref.onsets.length);
     for (let i = 0; i < ref.onsets.length; i++) {
       const [t, s] = ref.onsets[i];

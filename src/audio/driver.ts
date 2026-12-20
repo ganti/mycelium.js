@@ -35,16 +35,18 @@ export function createDriver(p: Program): Driver {
       for (let k = 0; k < cvKeys.length; k++) values[cvKeys[k]] = cvArrs[k][i];
       const step = t - tPrev;
       const live = playing && step > 0 && step < MAX_STEP;
+      // a hit at 0 has no frame before it to count from
+      const from = tPrev === 0 ? -1 : tPrev;
       for (let k = 0; k < gateKeys.length; k++) {
         let hit = 0;
         if (live) {
           const h = gateArrs[k];
-          // first hit after tPrev
+          // first hit after from
           let lo = 0;
           let hi = h.length;
           while (lo < hi) {
             const mid = (lo + hi) >> 1;
-            if (h[mid] > tPrev) hi = mid;
+            if (h[mid] > from) hi = mid;
             else lo = mid + 1;
           }
           if (lo < h.length && h[lo] <= t) hit = 1;

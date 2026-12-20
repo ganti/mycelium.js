@@ -1,4 +1,5 @@
 import { createFft } from './fft.js';
+import { findTempo } from './tempo.js';
 
 const NFFT = 1024;
 const BANDS = 56;
@@ -98,9 +99,6 @@ export function createAnalyzer(
     );
   const spec = new Float32Array(nF * BANDS);
   const rmsDb = new Float32Array(nF);
-  const lowDb = new Float32Array(nF);
-  const midDb = new Float32Array(nF);
-  const highDb = new Float32Array(nF);
   const cent = new Float32Array(nF);
   const flux = new Float32Array(nF);
   const wmin = new Float32Array(nF);
@@ -115,11 +113,8 @@ export function createAnalyzer(
   const re = new Float32Array(NFFT);
   const im = new Float32Array(NFFT);
   const prev = new Float32Array(NFFT / 2);
-  const bin = (hz: number) => Math.round(hz / binHz);
-  const b150 = bin(150);
-  const b2k = bin(2000);
-  const b20k = Math.min(NFFT / 2, bin(20000));
   let f = 0;
+  let tempo: ReturnType<typeof findTempo> | null = null;
   let out: Analysis | null = null;
 
   function frame(f: number) {
@@ -142,18 +137,12 @@ export function createAnalyzer(
       im[i] = 0;
     }
     fft(re, im);
-    let lo = 0;
-    let md = 0;
-    let hi = 0;
     let num = 0;
     let den = 0;
     let fl = 0;
     for (let k = 1; k < NFFT / 2; k++) {
       const p = re[k] * re[k] + im[k] * im[k];
       const m = Math.sqrt(p);
-      if (k <= b150) lo += p;
-      else if (k <= b2k) md += p;
-      else if (k <= b20k) hi += p;
       num += k * binHz * m;
       den += m;
       const lm = Math.log1p(m * 10);
@@ -161,9 +150,6 @@ export function createAnalyzer(
       if (d > 0) fl += d;
       prev[k] = lm;
     }
-    lowDb[f] = 10 * Math.log10(lo + 1e-12);
-    midDb[f] = 10 * Math.log10(md + 1e-12);
-    highDb[f] = 10 * Math.log10(hi + 1e-12);
     cent[f] = den > 0 ? num / den : 0;
     flux[f] = fl;
     for (let b = 0; b < BANDS; b++) {
@@ -182,13 +168,11 @@ export function createAnalyzer(
     }
   }
 
-  function finish(): Analysis {
+  function finish({ bpm, beats }: ReturnType<typeof findTempo>): Analysis {
     const sLo = pct(spec, 0.05);
     const sHi = pct(spec, 0.995);
     for (let i = 0; i < spec.length; i++)
       spec[i] = Math.max(0, Math.min(1, (spec[i] - sLo) / (sHi - sLo || 1)));
-    // fixed 150 Hz split, so tempo does not move with the crossover
-    const lowN = bandNorm(lowDb);
     const loud = normRange(rmsDb, -48, 0);
     const bright = new Float32Array(nF).map((_, i) =>
       Math.max(
@@ -229,51 +213,6 @@ export function createAnalyzer(
       }
     }
 
-    const lowRise = new Float32Array(nF);
-    for (let f = 1; f < nF; f++)
-      lowRise[f] =
-        Math.max(0, lowN[f] - lowN[f - 1]) +
-        0.5 * Math.max(0, fluxN[f] - fluxN[f - 1]);
-    const minLag = Math.round(60 / 180 / dt);
-    const maxLag = Math.round(60 / 90 / dt);
-    const ac = (lag: number) => {
-      let s = 0;
-      for (let f = lag; f < nF; f++) s += lowRise[f] * lowRise[f - lag];
-      return s / (nF - lag);
-    };
-    const beatT: number[] = [];
-    let bpm = 0;
-    // shortcut: under ~1 s of frames past the longest lag there is no tempo to find, bpm stays 0
-    if (nF > maxLag + 1) {
-      let bestLag = 0;
-      let best = -1;
-      for (let lag = minLag; lag <= maxLag; lag++) {
-        const s = ac(lag);
-        if (s > best) {
-          best = s;
-          bestLag = lag;
-        }
-      }
-      const y0 = ac(bestLag - 1);
-      const y1 = ac(bestLag);
-      const y2 = ac(bestLag + 1);
-      const adj = (y0 - y2) / (2 * (y0 - 2 * y1 + y2) || 1);
-      const period = (bestLag + Math.max(-0.5, Math.min(0.5, adj))) * dt;
-      let bestPh = 0;
-      let bs = -1;
-      for (let ph = 0; ph < period; ph += dt / 2) {
-        let s = 0;
-        for (let t = ph; t < nF * dt; t += period)
-          s += lowRise[Math.round(t / dt)] || 0;
-        if (s > bs) {
-          bs = s;
-          bestPh = ph;
-        }
-      }
-      for (let t = bestPh; t < nF * dt; t += period) beatT.push(t);
-      bpm = 60 / period;
-    }
-
     const specMean = new Float32Array(BANDS);
     for (let f = 0; f < nF; f++)
       for (let b = 0; b < BANDS; b++) specMean[b] += spec[f * BANDS + b] / nF;
@@ -283,7 +222,7 @@ export function createAnalyzer(
       frames: nF,
       duration: nF * dt,
       bpm,
-      beats: Float64Array.from(beatT),
+      beats,
       onsets: Float64Array.from(onT),
       onsetStrength: Float64Array.from(onS),
       loud,
@@ -310,8 +249,14 @@ export function createAnalyzer(
   return {
     step(n) {
       for (const end = Math.min(nF, f + n); f < end; f++) frame(f);
-      if (f >= nF && !out) out = finish();
-      return out !== null;
+      if (f < nF) return false;
+      // a step of its own, so the page gets a breath between the two long parts
+      if (!tempo) {
+        tempo = findTempo(mono, sr);
+        return false;
+      }
+      out ??= finish(tempo);
+      return true;
     },
     result() {
       if (!out) throw new Error('analysis not finished');
@@ -326,6 +271,6 @@ export function analyze(
   crossover?: [number, number],
 ): Analysis {
   const an = createAnalyzer(samples, sampleRate, crossover);
-  an.step(Number.POSITIVE_INFINITY);
+  while (!an.step(Number.POSITIVE_INFINITY));
   return an.result();
 }

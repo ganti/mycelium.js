@@ -20,6 +20,17 @@ it('a hit inside (tPrev, t] fires once', () => {
   expect(d.values.burst).toBe(0);
 });
 
+it('a hit at the very start fires once', () => {
+  const d = createDriver({
+    ...prog(),
+    gates: { burst: Float32Array.from([0, 0.5]) },
+  });
+  d.frame(0, 0.016, true);
+  expect(d.values.burst).toBe(1);
+  d.frame(0.016, 0.032, true);
+  expect(d.values.burst).toBe(0);
+});
+
 it('paused: CVs follow t, gates stay 0', () => {
   const d = createDriver(prog());
   d.frame(0.9, 1.0, false);
